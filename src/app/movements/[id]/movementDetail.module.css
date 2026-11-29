@@ -52,6 +52,7 @@
 .editActions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; }
 .editActions :global(.ant-btn) { height: 44px; font-weight: 600; }
 .remark { margin: 0 !important; padding: 12px 14px; border: 1px solid #e1e5e2; border-radius: 10px; background: #f7f9f7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.packingProduct { display: grid; gap: 7px; justify-items: start; padding: 12px; background: #f4f8f5; border: 1px solid #dfeae2; border-radius: 10px; overflow-wrap: anywhere; }
 .itemMeta { display: grid; gap: 3px; overflow-wrap: anywhere; }
 .itemMeta :global(.ant-typography) { font-size: 11px; }
 .itemMeta > :last-child { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 10px; color: #8a958e; }

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { createBusinessDatabase } from "@/composition/postgres/service";
 import { getMovementItems, movementExists, markMovementDelivered, MovementQuantityRequiredError } from "@/modules/inventory/server";
 
+import {assertPackingIdentified, movementPackingProducts, TransferError} from "@/modules/inventory/infrastructure/postgres/stock-transfers";
+
 export const runtime = "nodejs";
 
 async function GETOperation(
@@ -28,7 +30,8 @@ async function GETOperation(
         { status: 404 },
       );
     }
-    return NextResponse.json({ records });
+    const packing = await movementPackingProducts(movementMasterId);
+    return NextResponse.json(Object.keys(packing).length ? { records, packing } : { records });
   } catch (error) {
     return movementError("load", movementMasterId, error);
   }
@@ -47,6 +50,7 @@ async function PATCHOperation(
     );
   }
   try {
+    await assertPackingIdentified(movementMasterId);
     const result = await markMovementDelivered({
       storage: createBusinessDatabase(),
       movementMasterId,
@@ -59,7 +63,7 @@ async function PATCHOperation(
     }
     return NextResponse.json(result);
   } catch (error) {
-    if (error instanceof MovementQuantityRequiredError) {
+    if (error instanceof MovementQuantityRequiredError || error instanceof TransferError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
     return movementError("update", movementMasterId, error);

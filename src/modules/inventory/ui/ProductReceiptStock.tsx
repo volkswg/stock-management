@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Space, Table, Typography } from 'antd';
 import type { ProductReceiptBalance, ProductReceiptHistory } from '../receiving-contracts';
+import {ProductInventoryPositions} from './ProductInventoryPositions';
 import { readProductReceipts } from '../receiving-browser';
 export function ProductReceiptStock({ productId }: { productId: string }) {
   const [balances, setBalances] = useState<ProductReceiptBalance[]>([]), [history, setHistory] = useState<ProductReceiptHistory[]>([]);
@@ -27,7 +28,8 @@ export function ProductReceiptStock({ productId }: { productId: string }) {
     finally { if (sequence === serial.current) setBusy(false); running.current = false; }
   }
   return <Space orientation="vertical" style={{ width: '100%' }} size="middle">
-    <Alert type="info" title="Confirmed order receipts only. Transfers, sales, opening balances and older orders are not automatically included." showIcon />
+    <ProductInventoryPositions key={productId} productId={productId}/>
+    <Alert type="info" title="The receipt totals below count confirmed order receipts only." showIcon />
     {error ? <Alert type="error" title={error} showIcon /> : null}
     <Typography.Text strong>Total confirmed received: {loaded ? balances.reduce((sum, row) => sum + BigInt(row.quantity), BigInt("0")).toString() : busy ? 'Loading…' : 'Unavailable'}</Typography.Text>
     <Button loading={busy} onClick={() => void load()}>Refresh stock</Button>

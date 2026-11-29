@@ -13,3 +13,15 @@ test('required catalogue, order and shipment reads and item edits remain availab
 
 test('movement preview reads are available but mutation, nested and provider routes remain fenced',()=>{for(const path of ['/api/movements','/api/movements/UAT'])for(const method of ['GET','HEAD'])assert.equal(load(base)(req(path,method)).next,true);for(const[path,method]of[['/api/movements','POST'],['/api/movements/UAT','PATCH'],['/api/movements/UAT/items/1','PATCH'],['/api/movements/UAT/items/1/image','POST'],['/api/movements/UAT/extra','GET'],['/api/line/webhook','POST']])assert.equal(load(base)(req(path,method)).status,405);});
 test('receiving preview allows only its explicit reads and POST writes',()=>{for(const[path,method]of[['/api/orders/UAT/receiving','GET'],['/api/orders/UAT/receiving','POST'],['/api/stock/locations','GET'],['/api/stock/locations','POST'],['/api/products/1/stock','GET'],['/api/products/1/stock','HEAD']])assert.equal(load(base)(req(path,method)).next,true);for(const[path,method]of[['/api/orders/UAT/receiving','DELETE'],['/api/stock/locations/1','PATCH'],['/api/products/1/stock','POST'],['/api/stock/transfers','POST']])assert.equal(load(base)(req(path,method)).status,405);for(const path of ['/api/orders/UAT/receiving','/api/stock/locations'])assert.equal(load(base)(req(path,'POST','https://untrusted.invalid')).status,403);});
+
+test('transfer preview enables only the synthetic transfer fixture routes and read-only product inventory',()=>{
+ const route='/api/movements/UAT-TRANSFER-DEMO/items/UAT-TRANSFER-ITEM-D/stock-transfer';
+ for(const method of ['GET','HEAD','POST'])assert.equal(load(base)(req(route,method)).next,true);
+ for(const path of ['/api/movements/REAL/items/UAT-TRANSFER-ITEM-D/stock-transfer','/api/movements/UAT-TRANSFER-DEMO/items/REAL/stock-transfer'])assert.equal(load(base)(req(path,'POST')).status,405);
+ assert.equal(load(base)(req(route,'POST','https://untrusted.invalid')).status,403);
+ assert.equal(load(base)(req(route,'PATCH')).status,405);
+ assert.equal(load(base)(req('/api/movements/UAT-TRANSFER-DRAFT','PATCH')).next,true);
+ assert.equal(load(base)(req('/api/movements/UAT-TRANSFER-DEMO','PATCH')).status,405);
+ assert.equal(load(base)(req('/api/products/1/inventory','GET')).next,true);
+ assert.equal(load(base)(req('/api/products/1/inventory','POST')).status,405);
+});

@@ -349,3 +349,7 @@ pg psql -U postgres -d np_receiving_line -v ON_ERROR_STOP=1 <<'SQL'
 DO $$DECLARE names text;BEGIN SELECT string_agg(format('%I.%I',schemaname,tablename),',') INTO names FROM pg_tables WHERE schemaname='stock_operational' AND tablename NOT IN ('environment','revision');EXECUTE 'TRUNCATE TABLE '||names||' RESTART IDENTITY CASCADE';END$$;
 SQL
 STOCK_CURRENT_LOCATION_TYPE=1 native_run np_receiving_line tools/native-postgres/media-line.test.cjs
+
+# Extend the same released receipt schema on a separate disposable database.
+pg createdb -U postgres -T np_receiving_restore np_stock_transfers
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_stock_transfers tools/stock-transfers/postgres.test.cjs

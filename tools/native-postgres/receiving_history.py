@@ -13,6 +13,8 @@ def edits():
 
 
 def before_receiving(name, data):
+    from unused_compatibility_history import edits as historical_edits, restore
+    data = restore(name, data, historical_edits("stock-transfer-before.json").get(name))
     edit = edits().get(name)
     if not edit:
         return data

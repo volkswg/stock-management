@@ -1,3 +1,4 @@
+import type { MovementPacking } from '@/modules/inventory/transfer-contracts';
 import type {
   ProductMovementMasterRecord,
   ProductMovementRecord,
@@ -18,15 +19,11 @@ export async function getMovements(
   return payload.records;
 }
 
-export async function getMovement(
+export function getMovement(
   movementMasterId: string,
   signal?: AbortSignal,
-): Promise<ProductMovementRecord[]> {
-  const payload = await request<{ records: ProductMovementRecord[] }>(
-    `/api/movements/${encodeURIComponent(movementMasterId)}`,
-    { signal },
-  );
-  return payload.records;
+): Promise<{ records: ProductMovementRecord[]; packing?: MovementPacking }> {
+  return request(`/api/movements/${encodeURIComponent(movementMasterId)}`, { signal });
 }
 
 export function deliverMovement(movementMasterId: string): Promise<{

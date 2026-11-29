@@ -4,13 +4,13 @@ const scopes = {
   'src/modules/inventory/domain/receiving.ts': ['../receiving-contracts'],
   'src/modules/inventory/application/ports/receiving.ts': ['../../receiving-contracts'],
   'src/modules/inventory/application/receiving.ts': ['./ports/receiving', '../receiving-contracts', '../domain/receiving'],
-  'src/modules/inventory/infrastructure/postgres/receiving.ts': ['server-only', '@/infrastructure/persistence/postgres/database', '@/infrastructure/persistence/postgres/text', '../../application/ports/receiving', '../../receiving-contracts', '../../domain/receiving'],
+  'src/modules/inventory/infrastructure/postgres/receiving.ts': ['server-only', '@/infrastructure/persistence/postgres/database', '@/infrastructure/persistence/postgres/text', '../../application/ports/receiving', '../../receiving-contracts', '../../domain/receiving', './stock-position'],
   'src/modules/inventory/receiving-server.ts': ['server-only', './application/receiving', './infrastructure/postgres/receiving', './domain/receiving'],
   'src/modules/inventory/receiving-browser.ts': ['./receiving-contracts'],
   'src/modules/inventory/ui/ReceivingLocationForm.tsx': ['react', 'antd', '../receiving-browser', '../receiving-contracts'],
   'src/modules/inventory/ui/OrderReceivingPanel.tsx': ['react', 'antd', '../receiving-browser', '../receiving-contracts', './ReceivingLocationForm'],
   'src/modules/products/ui/ProductDetailPage.tsx': ['react', '@ant-design/icons', 'antd', '../contracts', '../browser', './productMaster.module.css', '@/modules/inventory/ui/ProductReceiptStock'],
-  'src/modules/inventory/ui/ProductReceiptStock.tsx': ['react', 'antd', '../receiving-browser', '../receiving-contracts'],
+  'src/modules/inventory/ui/ProductReceiptStock.tsx': ['react', 'antd', '../receiving-browser', '../receiving-contracts', './ProductInventoryPositions'],
 };
 export const receivingBoundaries = Object.entries(scopes).map(([file, paths]) => ({
   files: [file],
