@@ -13,7 +13,7 @@ function storage(){const data=new Map();return{getItem:key=>data.get(key)??null,
 const path='/api/orders/order-1/items/7/product';
 const input={mode:'create',expectedRevision:'1',product:{productCode:'P1',productName:'Chair',variant:'Blue'},useItemImage:true,confirmSimilar:false};
 const saved=()=>Response.json({item:{itemId:'7',orderId:'order-1',revision:'2',product:{id:'1'}}},{status:201});
-function browser(fetch,store=storage()){const globals={fetch,sessionStorage:store};const products=load('src/modules/products/browser.ts',globals);return{...load('src/modules/orders/ui/catalogue-api.ts',globals,{'@/modules/products/browser':products}),store};}
+function browser(fetch,store=storage()){const globals={fetch,sessionStorage:store};const products=load('src/modules/products/browser.ts',globals);return{...load('src/modules/orders/ui/catalogue-api.ts',globals,{'@/modules/products/browser':products}),products,store};}
 test('success and double click share one durable key; a new intentional operation gets a new identity',async()=>{
  let finish;const wait=new Promise(resolve=>finish=resolve),posts=[];
  const b=browser(async(url,init)=>{posts.push(init);await wait;return saved();});
@@ -33,7 +33,7 @@ test('uncertain catalogue edit/archive share the item recovery slot and remain r
  for(const method of ['PATCH','DELETE']){
   const store=storage(),calls=[],product={id:'9007199254740993',revision:'3'};
   const b=browser(async(url,init)=>{calls.push([url,init]);throw Error('lost');},store);
-  await assert.rejects(method==='PATCH'?b.updateCatalogueProduct(product,input.product,path):b.archiveCatalogueProduct(product,path));
+  await assert.rejects(method==='PATCH'?b.products.updateCatalogueProduct(product,input.product,path):b.products.archiveCatalogueProduct(product,path));
   await assert.rejects(b.saveItemCatalogue('order-1','7',input),/previous product operation/);
   const fresh=browser(async(url,init)=>{calls.push([url,init]);return Response.json({product:{...product,revision:'4'}});},store);
   await fresh.retryItemCatalogue('order-1','7');assert.equal(calls.length,2);assert.equal(calls[1][0],'/api/products/'+product.id);assert.equal(calls[1][1].method,method);assert.equal(calls[0][1].body,calls[1][1].body);assert.equal(calls[0][1].headers['Idempotency-Key'],calls[1][1].headers['Idempotency-Key']);assert.equal(fresh.pendingCatalogueRequest(path),null);
