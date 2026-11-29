@@ -1,0 +1,149 @@
+{
+  "baseCommit": "04399a621f07f802414c52e94f319ff3366d55ba",
+  "edits": {
+    "docs/architecture/migration-map.md": {
+      "beforeSha256": "d405448d53a186e1b8266993897fc192d20362ad259ecc551424a96041f6ef68",
+      "afterSha256": "d5a22187fd28d70aa9fd8f0450904bd40ca5780b0c527c55d5e64e6537b9c976",
+      "inverse": [
+        {
+          "start": 114,
+          "count": 6,
+          "before": "Loyverse factory are retired. Use canonical modules; do not recreate forwards.\n"
+        }
+      ]
+    },
+    "eslint/native-postgres-boundaries.mjs": {
+      "beforeSha256": "ffa8a5baed294ff382e4bb4ab6a7d601c6713ee88c27dae886824d4f06c5ba9d",
+      "afterSha256": "419606a2275b251d57b97f2e6d398ce671412326788c637f9e82232ef6dfbf2f",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 0,
+          "before": "  \"src/composition/employee-directory.ts\": [\n    \"@/composition/postgres/service\",\n    \"@/modules/hr/server\",\n    \"@/modules/inventory/application/ports/employee-directory\",\n    \"server-only\"\n  ],\n"
+        },
+        {
+          "start": 8,
+          "count": 0,
+          "before": "    \"./salary-advance-shops\",\n"
+        },
+        {
+          "start": 10,
+          "count": 0,
+          "before": "    \"@/modules/hr/application/ports/salary-advance-shops\",\n    \"@/modules/hr/payroll-server\",\n"
+        },
+        {
+          "start": 19,
+          "count": 0,
+          "before": "    \"server-only\"\n  ],\n  \"src/composition/orders.ts\": [\n    \"@/composition/postgres/service\",\n    \"@/modules/orders/contracts\",\n    \"@/modules/orders/server\",\n    \"@/modules/shipments/infrastructure/postgres/order-detail-shipment-projection\",\n"
+        }
+      ]
+    },
+    "src/composition/employee-directory.ts": {
+      "beforeSha256": "014f2b978d3136cf60c6c13aa9de6afb55248942fdad0a27275e85f8d59fc747",
+      "afterSha256": null,
+      "inverse": [
+        {
+          "start": 0,
+          "count": 0,
+          "before": "import \"server-only\";\nimport type { BusinessDatabase as Storage } from \"@/composition/postgres/service\";\nimport type { EmployeeDirectory } from \"@/modules/inventory/application/ports/employee-directory\";\nimport { readEmployeeDirectory } from \"@/modules/hr/server\";\n\nexport function createEmployeeDirectory(storage: Storage, unavailableError: () => Error): EmployeeDirectory {\n  return { listEmployees: () => readEmployeeDirectory({ storage, unavailableError }) };\n}\n"
+        }
+      ]
+    },
+    "src/composition/hr-payroll.ts": {
+      "beforeSha256": "6e0d73bc3d419a0fcbb2a83706448e47bab4251656bd62d4e250f4746d96f625",
+      "afterSha256": "a42dc1fd81bf6a7c293a5caab85d4d340cf092192c995b85eff0600b916b2723",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 0,
+          "before": "import type { SalaryAdvanceShops } from \"@/modules/hr/application/ports/salary-advance-shops\";\n"
+        },
+        {
+          "start": 3,
+          "count": 0,
+          "before": "import { calculateEmployeePayroll as executePayroll, createSalaryAdvance as executeAdvance, settleEmployeePayroll as executeSettlement } from \"@/modules/hr/payroll-server\";\n"
+        },
+        {
+          "start": 5,
+          "count": 0,
+          "before": "import { createSalaryAdvanceShops } from \"./salary-advance-shops\";\n"
+        },
+        {
+          "start": 10,
+          "count": 0,
+          "before": "export async function calculateEmployeePayroll({storage,month}: {storage: Storage; month: string}) {\n  return executePayroll({storage,month,readers:createPayrollReaders(storage)});\n}\nexport async function createSalaryAdvance(service: Storage, input: unknown, shopsReader: SalaryAdvanceShops = createSalaryAdvanceShops(service)) {\n  return executeAdvance(service,input,createPayrollReaders(service).employees,shopsReader);\n}\nexport async function settleEmployeePayroll(service: Storage, input: unknown) {\n  return executeSettlement(service,input,createPayrollReaders(service));\n}\n"
+        }
+      ]
+    },
+    "src/composition/orders.ts": {
+      "beforeSha256": "00a824cc7f09352e183f1747aca15132246639abff29883ed81c09832f6f16a1",
+      "afterSha256": null,
+      "inverse": [
+        {
+          "start": 0,
+          "count": 0,
+          "before": "import \"server-only\";\nimport type { BusinessDatabase as Storage } from \"@/composition/postgres/service\";\nimport type { OrderDetail } from \"@/modules/orders/contracts\";\nimport { getOrderDetail as executeGetOrderDetail } from \"@/modules/orders/server\";\nimport { PostgresOrderDetailShipmentProjection } from \"@/modules/shipments/infrastructure/postgres/order-detail-shipment-projection\";\nexport { type OrderListItem, type OrderProductImage, type OrderBillImage, type OrderDetail } from \"@/modules/orders/contracts\";\nexport { listOrders } from \"@/modules/orders/server\";\n\n// Orders consumes its own Shipment projection port through composition.\nexport async function getOrderDetail({\n  storage,\n  orderId,\n}: {\n  storage: Storage;\n  orderId: string;\n}): Promise<OrderDetail | undefined> {\n  return await executeGetOrderDetail({\n    storage,\n    orderId,\n    shipmentProjection: new PostgresOrderDetailShipmentProjection(storage),\n  });\n}\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/catalogue-api.ts": {
+      "beforeSha256": "d8fb88886de700a632eb16e63131c0496f0f8e5e5222e7f572d0795db5b2812c",
+      "afterSha256": "23722039ce545243d7cc3196d142410452df36ffab62820ce0ab3843c7ac3ae4",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 1,
+          "before": "export {catalogueMutation,CatalogueRequestError,pendingCatalogueRequest,searchCatalogue,updateCatalogueProduct,archiveCatalogueProduct} from '@/modules/products/browser';\n"
+        }
+      ]
+    },
+    "tools/location-type/history-copy.py": {
+      "beforeSha256": "1dffca650b748d2499fd88b038e71a939d3b35b86b44ff008815da4ad4d5c04b",
+      "afterSha256": "7495fa8f41ab1a047b61af16136d1b6862cc61a5cf48368eebba1deeff53fa15",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 10,
+          "count": 2,
+          "before": "  data=(ROOT/name).read_bytes()\n"
+        }
+      ]
+    },
+    "tools/movement-locations/history-copy.py": {
+      "beforeSha256": "d1745067ea99b70fa9cc1192be097eaf1b37bf59dd0b198dc30d6e64bcd60e4f",
+      "afterSha256": "a6b6f2c6586c595a5061ffe471065a91fcafdad7313f4fcf6550bc92a4bbf9f6",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 10,
+          "count": 2,
+          "before": "  data=(ROOT/name).read_bytes()\n"
+        }
+      ]
+    },
+    "tools/native-postgres/pooling_history.py": {
+      "beforeSha256": "f879daee8fecdcbd9c10efbddc970607489a17f77dfe8c44b06b8a066dd1a9e8",
+      "afterSha256": "4de115072f471a8343fcfcd1ef5eff532aeed52b0ab479e2d8aa65fd4266ff46",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 12,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

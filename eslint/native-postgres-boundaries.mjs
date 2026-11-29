@@ -5,18 +5,9 @@ const scopes = {
   "src/infrastructure/persistence/postgres/text.ts": ["server-only"],
   "src/modules/expenses/infrastructure/postgres/movement-shop-directory.ts": ["server-only", "@/infrastructure/persistence/postgres/database"],
   "src/modules/inventory/infrastructure/postgres/movement-shop-aliases.ts": ["server-only", "@/infrastructure/persistence/postgres/database"],
-  "src/composition/employee-directory.ts": [
-    "@/composition/postgres/service",
-    "@/modules/hr/server",
-    "@/modules/inventory/application/ports/employee-directory",
-    "server-only"
-  ],
   "src/composition/hr-payroll.ts": [
-    "./salary-advance-shops",
     "@/composition/postgres/service",
     "@/modules/hr/application/ports/payroll",
-    "@/modules/hr/application/ports/salary-advance-shops",
-    "@/modules/hr/payroll-server",
     "@/modules/hr/server",
     "@/modules/sales/server",
     "server-only"
@@ -26,13 +17,6 @@ const scopes = {
     "@/infrastructure/configuration/postgres/loyverse-accounts",
     "@/infrastructure/external/loyverse",
     "@/shared/types/loyverse-account",
-    "server-only"
-  ],
-  "src/composition/orders.ts": [
-    "@/composition/postgres/service",
-    "@/modules/orders/contracts",
-    "@/modules/orders/server",
-    "@/modules/shipments/infrastructure/postgres/order-detail-shipment-projection",
     "server-only"
   ],
   "src/composition/postgres/service.ts": [
