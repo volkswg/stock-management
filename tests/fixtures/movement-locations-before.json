@@ -309,6 +309,17 @@
         }
       ]
     },
+    "src/proxy.ts": {
+      "beforeSha256": "a8687989e0695761ddb7c377648e0266e145129ebe07d21e18255dd78c43405e",
+      "afterSha256": "5b3044cef7dff5fffe9202a6dd5f2dad672671b51472c4e2b9a9eb51a258b72b",
+      "inverse": [
+        {
+          "start": 17,
+          "count": 1,
+          "before": " const read=['GET','HEAD'].includes(method)&&/^(\\/api\\/orders(?:\\/[^/]+)?|\\/api\\/shipments(?:\\/[^/]+)?|\\/api\\/products(?:\\/[1-9][0-9]*)?|\\/api\\/orders\\/[^/]+\\/items\\/[^/]+\\/product)$/.test(path);\n"
+        }
+      ]
+    },
     "tests/helpers/scoped-reads-history.cjs": {
       "beforeSha256": "7006ef3a7f19c116f3549ec94218337daf86bdc0f2ae826ce66eb07045d8d326",
       "afterSha256": "9238a2ce009e96ba59fcebc8305054fa12c73af1b63d04188f041c6a1bd1185c",
@@ -352,6 +363,17 @@
         }
       ]
     },
+    "tests/native-postgres/product-uat-gateway.test.cjs": {
+      "beforeSha256": "38f689d6eb66e4ae5a60d024f92e17a181b93a229c70a7efeadc3a5752cba8a5",
+      "afterSha256": "c76c5dcc5f96b333d106165de0b810e49b6403b394940c69b965a48194db2409",
+      "inverse": [
+        {
+          "start": 12,
+          "count": 2,
+          "before": ""
+        }
+      ]
+    },
     "tests/native-postgres/wrapper-cleanup.test.cjs": {
       "beforeSha256": "54890d55a81591a0a88f4b1874ca0aae39311f8a707d7b1edfdeaddfe03a7b72",
       "afterSha256": "050519b2af5d9ac4f8de868964dd0ec6f12d9e63e03a761489deb7f2bb900ddb",
@@ -370,7 +392,7 @@
     },
     "tools/native-postgres/acceptance.sh": {
       "beforeSha256": "759138aa990f1a8146eaa89467b70602bf6f87285756369b50407e4a86e424b0",
-      "afterSha256": "552cec0ffb23ee9c2463a475f920d8fa8e283b9e844cabadaa38245cd41fc382",
+      "afterSha256": "d1635d7973c94fbcfe037e45e72fbd37c5260f8802867d81af05840727d477ba",
       "inverse": [
         {
           "start": 2,
@@ -394,7 +416,7 @@
         },
         {
           "start": 253,
-          "count": 36,
+          "count": 31,
           "before": ""
         }
       ]

@@ -258,12 +258,7 @@ for database in np_location_current np_location_app np_location_line; do
  pg psql -U postgres -d "$database" -v ON_ERROR_STOP=1 <<'SQL'
 DO $$DECLARE names text;BEGIN SELECT string_agg(format('%I.%I',schemaname,tablename),',') INTO names FROM pg_tables WHERE schemaname='stock_operational' AND tablename NOT IN ('environment','revision');EXECUTE 'TRUNCATE TABLE '||names||' RESTART IDENTITY CASCADE';END$$;
 SQL
- {
-  printf "SELECT set_config('stock.movement_shop_install','reviewed-movement-shop-ids-v1',false);\n"
-  printf "SELECT set_config('stock.expected_isolation_id',isolation_id::text,false),set_config('stock.expected_purpose',purpose,false) FROM stock_operational.environment;\n"
-  printf "SELECT set_config('stock.expected_revision',value::text,false) FROM stock_operational.revision;\n"
-  cat "$STOCK_NATIVE_ROOT/supabase/migrations/20261122125311_movement_shop_ids.sql"
- } | pg psql -U postgres -d "$database" -v ON_ERROR_STOP=1 > "$artifacts/locations-shops-$database.log"
+ install_movement_shop_schema "$database"
 done
 for database in np_location_app np_location_line; do
  {
