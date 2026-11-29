@@ -86,6 +86,14 @@ owns the item-specific link endpoint/modal, original item snapshots and quantiti
 `composition/order-products.ts` joins those public surfaces. UAT tools remain
 isolated verification tools; their staging migration is not production installation.
 
+The review-only order-receiving stage consumes the separate PR #115 location
+foundation and adds Inventory-owned receipt reconciliation and append-only stock entries. Its narrow PostgreSQL receiving projection
+reads stable order/item/product IDs, saved Delivered quantities and row revisions;
+it never rewrites those source records. Orders consumes `OrderReceivingPanel`, and
+Product Master consumes `ProductReceiptStock`, both from Inventory's browser-only
+surface. Inventory imports no Products/Orders implementation. Existing shop-level
+monthly counts, LINE movements and Sales calculations remain independent.
+
 Movement details use `shops.id` as destination identity, with saved names retained
 as labels. LINE choices carry movement-bound IDs; saved sessions and old text
 buttons retain guarded historical resolution. Inventory resolves the master's

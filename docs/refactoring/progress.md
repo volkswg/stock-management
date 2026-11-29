@@ -7,24 +7,29 @@ a deployment, and a retained receipt is not a new live inspection.
 
 ## Latest production release
 
-Last independently verified production release: [PR115](https://github.com/volkswg/stock-management/pull/115),
-source `5c2f6a62bb750d0dbb45b947cc55162d803a21e9`, deployment
-`dpl_EqSPGwFWLaGGEqKktk9tCyuyDe3B`, completed 29 November 2026, 15:23 Bangkok.
-[CI run149](https://github.com/volkswg/stock-management/actions/runs/46239572945)
-passed on the identical tested tree. Fresh 53-table recovery and local forward/
-inverse passed before the additive location release. Frozen/full post-change
-reconciliation, nine live read comparisons, edit tokens, initial error scan and
-missing-key/LINE-signature guards passed. App and LINE reopened after 19 minutes.
-Original business values, row revisions, credentials, pooling, cutoff and other
-protections were preserved. New recovery scope is 55 tables and five sequences;
-private mappings, snapshots and raw evidence remain on the Mac. Receiving #114 is
-still undeployed. This status update performs no new live inspection or change.
-The preceding [PR113 release evidence](https://github.com/volkswg/stock-management/pull/113)
-remains in its immutable PR and the prior ledger commit.
+[PR117](https://github.com/volkswg/stock-management/pull/117) is live on source
+`7d18d27689dbe149d1e279472d07061be795f68f`; the merged tree matched
+[CI run154](https://github.com/volkswg/stock-management/actions/runs/46260085497).
+The app and LINE stayed open. Six availability checks, request guards and the
+initial runtime scan passed. Database records, schema and protections stayed
+unchanged.
 
-The location category `type`/enum change is review-only and is **not** part of the
-production release above. Its paired schema/app rollout and rollback gates are in
-the [operations guide](../database-migration.md#location-category-enum-and-type-column-review-branch).
+The [PR116](https://github.com/volkswg/stock-management/pull/116) database release
+converted `stock_locations.kind` to the `type` enum with labels `shop` and
+`warehouse`. Verification covered 55 tables, five sequences, five live API
+comparisons, the LINE signature check and restoration of the original firewall.
+
+### Order receiving and Product Master stock — review branch only
+
+The independently authorized receiving stage adds explicit confirmation of saved
+Delivered quantities by product and receiving location. Cumulative deltas and
+reasoned reversals retain append-only receipt history; Product Master displays
+location totals and receipt history. Historical orders, LINE and current monthly
+shop calculations are not backfilled or redirected. The new schema/release still
+requires separate production approval, fresh recovery and maintenance. See
+[operation and limitations](../database-migration.md#order-receiving-and-product-stock)
+and [verification](verification.md#order-receiving-acceptance). This feature work
+makes no production change. Further egress optimization remains deferred.
 
 ## Merged documentation baseline — PR107
 

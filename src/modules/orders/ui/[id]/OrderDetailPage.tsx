@@ -1,6 +1,7 @@
 "use client";
 
 import {OrderItemCatalogue} from "../OrderItemCatalogue";
+import {OrderReceivingPanel} from "@/modules/inventory/ui/OrderReceivingPanel";
 
 import {
   ArrowLeftOutlined,
@@ -318,6 +319,8 @@ function OrderContent({
           {formatStatus(order.status)}
         </Tag>
       </header>
+
+      <OrderReceivingPanel key={order.id} orderId={order.id} disabled={productChanges.length > 0} />
 
       <Card className={styles.informationCard} title="Order information">
         <Descriptions

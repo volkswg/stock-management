@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useRef,useState} from 'react';
+import Link from 'next/link';
 import {EditOutlined} from '@ant-design/icons';
 import {Alert,Button,Checkbox,Input,Modal,Popconfirm,Select,Space,Typography} from 'antd';
 import type {Product,ProductInput} from '@/modules/products/contracts';
@@ -130,7 +131,7 @@ export function OrderItemCatalogue({orderId,itemId,onSaved,reloadVersion=0}:Prop
        optionRender={option=><span className={styles.option}>{option.label}</span>}
        onChange={id=>setSelected(available.find(product=>product.id===id))}
        notFoundContent={searching?'Searching products…':'No matching products. Try another code or name.'}/>
-      <Typography.Text type="secondary">Search by code or name. Only this order item’s link will change. Edit product details in <a href="/products">Product Master</a>.</Typography.Text>
+      <Typography.Text type="secondary">Search by code or name. Only this order item’s link will change. Edit product details in <Link href="/products">Product Master</Link>.</Typography.Text>
       {item.product?.deletedAt?<Alert type="info" title="The linked product is archived. Select an available product or unlink it."/>:null}
       <Button disabled={blocked} onClick={()=>{setFields({...empty,productCode:item.productCode});setView('create');setError('');setConfirm(false);setDuplicateReview(false);}}>Create new product</Button>
       {item.product?<Popconfirm title="Unlink this product?" description="The catalogue product and original order data will be kept." disabled={blocked} onConfirm={()=>act(()=>saveItemCatalogue(orderId,itemId,{mode:'link',productId:null,expectedRevision:item.revision}))}><Button disabled={blocked}>Unlink product</Button></Popconfirm>:null}

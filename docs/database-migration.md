@@ -198,6 +198,53 @@ fresh business-record reads, new bypass links, provider calls or a write fence.
   resources. No fresh Sheets synchronization, paid resource, role/account creation,
   permission change or provider operation is authorized by documentation.
 
+## Order receiving and product stock
+
+This is implemented on a review branch, **not installed or deployed to production**.
+On Order details, save item quantities and Product Master links first, then open
+**Reconcile received stock**. Select eligible items and their receiving location,
+review saved Delivered totals and confirm. For example, confirming 8 posts +8;
+later confirming 10 posts +2. Retrying a saved operation reuses its durable key.
+Reconfirming an unchanged total adds nothing. Both the item revision and previously
+confirmed total must still match; unrelated items do not cause a conflict.
+
+Receipt reductions need a reason. **Reverse previously confirmed receipts** posts
+counter-entries to the original products/locations, including archived products;
+it does not edit the order. A different product/location requires reversal first.
+Posted history is retained. Saved orders, product links, shipment Delivered status
+and LINE events alone do not post receipts. No old order is backfilled implicitly.
+
+Product Master → **View stock** shows net confirmed order receipts by location and
+receipt history on `/products/{id}`, with older entries loaded in batches of 50. Order receiving also
+exposes original-product receipt history so archived/relinked products remain
+reviewable. These are **received totals**, not a complete on-hand balance: opening
+stock, transfers, sales and other existing adjustments are not included.
+
+`stock_locations` identifies warehouses and optional existing `shops.id` locations.
+`order_stock_reconciliations` and `order_stock_entries` retain the source order/item,
+product/location, previous/new total, signed change, note and confirmation time.
+No business columns on existing tables are altered. RLS and private runtime/reader/
+backup roles cover the new relations. Runtime has no UPDATE/DELETE on posted ledger
+tables; a location's soft-delete column alone is updatable to permit PostgreSQL row
+locks. Existing grants, signatures, cutoff, idempotency and edit validation remain.
+
+Future production installation requires a separate approved schema/release packet,
+fresh verified full recovery, exact target/purpose/revision checks and a supervised
+maintenance window. The generated `20261129123325_order_receiving_stock_after_location_type.sql` refuses
+missing opt-in, mismatched identity/revision and unapproved production purpose. The two new tables and
+two new identity sequences bring the private recovery scope to 57 tables and
+seven sequences;
+supplement full fingerprints with `tools/order-receiving/recovery-fingerprint.sql`.
+An application rollback retains populated receipts. The receiving `rollback-empty.sql`
+refuses populated ledger tables and always preserves shared locations/settings. No backup automation is enabled.
+
+The current local/CI campaign installs the exact SQL only on fresh synthetic
+localhost copies with the released location enum, verifies guards/empty inverse, HTTP rejection, cumulative stock,
+retries, concurrency, lost COMMIT acknowledgement, archive/correction behavior and
+dump/restore of rows, constraints and sequence state. Existing application/LINE
+SQL campaigns also run with the added schema. None of this authorizes hosted UAT,
+live records, a provider canary or a production deployment.
+
 ## Product Master UAT
 
 Product Master and item linking are released (PR103). Existing UAT tools are for
@@ -214,6 +261,15 @@ Keep staging target/bearer guards separate from production. Do not put a bearer 
 page storage, use a global cross-origin header, connect a real provider or activate
 a UAT bridge on production. Recheck target/capacity before future execution;
 retained approval does not establish current UAT deployment readiness.
+
+Receiving UAT uses the same protected preview bridge and staging identity. Its
+allowlist adds only receiving GET/POST, location GET/POST and product-stock GET;
+LINE, uploads, real providers and unrelated writes remain blocked. Install the
+additive receiving migration only after independently restoring a fresh staging
+checkpoint and reconciling all retained tables/sequences. Use a separate synthetic
+receiving order/product/shop, preserve the earlier UAT and legacy records, and
+keep database credentials and verification receipts private. Preview authorization
+and temporary database-login expiry must be checked before sharing the UAT URL.
 
 ## Operator artifacts and historical procedures
 
@@ -387,7 +443,7 @@ RESTRICT. Neither receiving rollback nor app rollback may drop shared locations.
 A populated release needs its reviewed inverse/recovery packet, never an empty
 rollback. This branch reordering authorizes no hosted write or deployment.
 
-## Location category enum and `type` column (review branch)
+## Location category enum and `type` column (released in PR #116)
 
 The new guarded migration `20261129084056_stock_location_type_enum.sql` converts
 `stock_locations.kind text` into `type stock_operational.stock_location_type`.
@@ -420,9 +476,21 @@ consumers stop atomically. Coordinate the inverse with the prior app while traff
 is fenced; inspect uncertain results before any retry. No dump may overwrite
 later acknowledged work.
 
-Receiving PR #114 remains separate and undeployed. Before its release, rebase onto
-this migration and update its location SQL to `type` (alias `type AS kind` for the
-existing browser DTO). Parameterized values remain the same strings; keep its
-receiving tables/stock posting outside this PR. Prior kind/text test campaigns run
-against exact hash-checked predecessor source; current SQL, app and LINE campaigns
-run against the real type/enum layout and independently restored enum state.
+Receiving PR #114 uses the released `type` column and keeps the browser field
+`kind` via the SQL alias `type AS kind`. Historical kind/text tests still run
+against their exact predecessor code.
+
+### Receiving after the shared foundation (PR #114)
+
+PRs #115 and #116 are already live. On a new receiving installation, run
+`20261129123325_order_receiving_stock_after_location_type.sql` after the shared
+location foundation, location enum and Product Master schema. It adds only two
+ledger tables and sequences. It rejects the older `kind text` layout and does not
+infer receipts or alter existing locations, Orders, Product Master or LINE records.
+
+Existing hosted UAT already has the receiving tables and may still use the older
+location layout. Verify it on a disposable restore before any separately approved
+adjustment. Upgrade that layout without replaying receiving CREATE statements,
+resetting sequences or recreating location IDs. Keep receiving and app rollback
+separate from the shared location foundation. A populated ledger must survive a
+rollback of the app.

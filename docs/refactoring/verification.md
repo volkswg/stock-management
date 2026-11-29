@@ -74,6 +74,25 @@ fixture reduction, not exact PostgreSQL wire bytes or a production billing forec
 The existing synthetic-only Product UAT local runner includes the same campaign;
 its hash-pinned synthetic fixture is never a production recovery checkpoint.
 
+## Order receiving acceptance
+
+`tests/native-postgres/receiving.test.cjs` exercises current pure reconciliation,
+browser durable identity and exact import boundaries. `receiving-ui.test.mjs`
+executes current panel callbacks, pending recovery, reversal and read-after-save
+failure paths. Product Master CRUD and existing Orders detail tests remain active.
+The historical inverse preserves old witnesses, without substituting current SQL.
+
+`tools/order-receiving/postgres.test.cjs` is included in the native PostgreSQL
+campaign and synthetic Product UAT launcher. It checks the additive migration and
+empty-only inverse, private append-only grants, cumulative differences, same-key
+and stale-snapshot concurrency, item ownership/revisions, archived-product reversal
+and recovery after a lost COMMIT acknowledgement. Independent restore fingerprints
+cover both receiving tables/sequences plus the shared location table/sequence.
+The empty inverse is tested with a populated Home location and preserves its ID,
+default-source setting and sequence state. Existing application and LINE SQL
+tests run on copies with the receiving schema installed. No hosted target or real
+provider is involved.
+
 ## Credential-free build
 
 Next can load `.env` files even with a cleared process environment. Prepare an

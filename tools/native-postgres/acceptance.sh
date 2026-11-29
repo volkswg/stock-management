@@ -310,3 +310,42 @@ done
 cmp "$artifacts/type-np_location_type.txt" "$artifacts/type-np_location_type_restore.txt"
 rm -rf "$type_history"
 echo 'PASS: current location type enum, references, runtime/LINE behavior and full recovery'
+
+# Additive receiving schema, current routes and exact retry/concurrency behavior.
+pg createdb -U postgres -T np_movement_shops np_order_receiving
+{
+ printf "SELECT set_config('stock.stock_locations_install','reviewed-stock-locations-v1',false),set_config('stock.movement_locations_install','reviewed-movement-locations-v1',false);\n"
+ printf "SELECT set_config('stock.expected_isolation_id',isolation_id::text,false) FROM stock_operational.environment;\n"
+ printf "SELECT set_config('stock.expected_revision',value::text,false) FROM stock_operational.revision;\n"
+ cat "$STOCK_NATIVE_ROOT/supabase/migrations/20261129070649_stock_locations_foundation.sql"
+ cat "$STOCK_NATIVE_ROOT/supabase/migrations/20261129070651_movement_stock_location_ids.sql"
+} | pg psql -U postgres -d np_order_receiving -v ON_ERROR_STOP=1 > "$artifacts/receiving-foundation.log"
+{
+ printf "SELECT set_config('stock.location_type_install','reviewed-location-type-enum-v1',false);\n"
+ printf "SELECT set_config('stock.expected_isolation_id',isolation_id::text,false) FROM stock_operational.environment;\n"
+ printf "SELECT set_config('stock.expected_revision',value::text,false) FROM stock_operational.revision;\n"
+ cat "$STOCK_NATIVE_ROOT/supabase/migrations/20261129084056_stock_location_type_enum.sql"
+} | pg psql -U postgres -d np_order_receiving -v ON_ERROR_STOP=1 > "$artifacts/receiving-location-type.log"
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_order_receiving tools/order-receiving/postgres.test.cjs
+pg pg_dump -U postgres -d np_order_receiving --schema=stock_operational --schema=stock_migration --schema=stock_configuration > "$artifacts/receiving-recovery.sql"
+pg createdb -U postgres np_receiving_restore
+pg psql -U postgres -d np_receiving_restore -v ON_ERROR_STOP=1 < "$artifacts/receiving-recovery.sql" > "$artifacts/receiving-restore.log"
+for database in np_order_receiving np_receiving_restore; do
+ {
+  printf 'BEGIN READ ONLY;\n'
+  printf "SELECT set_config('stock.expected_isolation_id',isolation_id::text,true) FROM stock_operational.environment;\n"
+  cat "$STOCK_NATIVE_ROOT/tools/order-receiving/recovery-fingerprint.sql"
+  printf 'COMMIT;\n'
+ } | pg psql -U postgres -d "$database" -XqAt -v ON_ERROR_STOP=1 > "$artifacts/receiving-$database.txt"
+done
+cmp "$artifacts/receiving-np_order_receiving.txt" "$artifacts/receiving-np_receiving_restore.txt"
+pg createdb -U postgres -T np_receiving_restore np_receiving_app
+pg psql -U postgres -d np_receiving_app -v ON_ERROR_STOP=1 <<'SQL'
+DO $$DECLARE names text;BEGIN SELECT string_agg(format('%I.%I',schemaname,tablename),',') INTO names FROM pg_tables WHERE schemaname='stock_operational' AND tablename NOT IN ('environment','revision');EXECUTE 'TRUNCATE TABLE '||names||' RESTART IDENTITY CASCADE';END$$;
+SQL
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_receiving_app tools/native-postgres/application.test.cjs
+pg createdb -U postgres -T np_receiving_restore np_receiving_line
+pg psql -U postgres -d np_receiving_line -v ON_ERROR_STOP=1 <<'SQL'
+DO $$DECLARE names text;BEGIN SELECT string_agg(format('%I.%I',schemaname,tablename),',') INTO names FROM pg_tables WHERE schemaname='stock_operational' AND tablename NOT IN ('environment','revision');EXECUTE 'TRUNCATE TABLE '||names||' RESTART IDENTITY CASCADE';END$$;
+SQL
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_receiving_line tools/native-postgres/media-line.test.cjs

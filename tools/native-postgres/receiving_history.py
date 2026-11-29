@@ -1,0 +1,25 @@
+"""Exact pre-receiving inverse for historical source reconstruction only."""
+from functools import lru_cache
+from hashlib import sha256
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@lru_cache(maxsize=1)
+def edits():
+    return json.loads((ROOT / 'tests/fixtures/receiving-before.json').read_text())['edits']
+
+
+def before_receiving(name, data):
+    edit = edits().get(name)
+    if not edit:
+        return data
+    assert data is not None and sha256(data).hexdigest() == edit['afterSha256'], name
+    lines = data.decode().splitlines(keepends=True)
+    for delta in reversed(edit['inverse']):
+        lines[delta['start']:delta['start'] + delta['count']] = [delta['before']]
+    result = ''.join(lines).encode()
+    assert sha256(result).hexdigest() == edit['beforeSha256'], name
+    return result
