@@ -30,6 +30,7 @@ import {
 } from "antd";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import {MovementStockTransfer} from "@/modules/inventory/ui/MovementStockTransfer";
 import type { ProductMovementRecord } from "@/modules/inventory/contracts";
 import { isValidMovementQuantity, parseQuantity } from "@/modules/inventory/quantity";
 import {
@@ -277,6 +278,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
                     message={messages[record.movementId]}
                     onChecked={(checked) => setPackedIds((current) => checked ? new Set(current).add(record.movementId) : without(current, record.movementId))}
                     onSave={updateItem}
+                    onStockChanged={() => void refreshMovement()}
                     onDelete={() => deleteItem(record.movementId)}
                     onStockCounted={(stockCounted) => updateItem({ movementId: record.movementId, stockCounted })}
                     onNewArrival={(isNewArrival) => updateItem({ movementId: record.movementId, isNewArrival })}
@@ -317,7 +319,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
   );
 }
 
-function MovementItem({ checked, record, itemNumber, saving, uploading, deleting, actionsDisabled, message, onChecked, onSave, onStockCounted, onNewArrival, onUpdateImage, onDelete }: {
+function MovementItem({ checked, record, itemNumber, saving, uploading, deleting, actionsDisabled, message, onChecked, onSave, onStockChanged, onStockCounted, onNewArrival, onUpdateImage, onDelete }: {
   checked: boolean;
   record: ProductMovementRecord;
   itemNumber: number;
@@ -327,6 +329,7 @@ function MovementItem({ checked, record, itemNumber, saving, uploading, deleting
   actionsDisabled: boolean;
   message?: string;
   onChecked: (checked: boolean) => void;
+  onStockChanged: () => void;
   onSave: (input: { movementId: string; quantity: string; remark: string }) => Promise<void>;
   onStockCounted: (value: boolean) => Promise<void>;
   onNewArrival: (value: boolean) => Promise<void>;
@@ -410,6 +413,7 @@ function MovementItem({ checked, record, itemNumber, saving, uploading, deleting
             </div>
           ) : record.remark ? <Paragraph className={styles.remark}>{record.remark}</Paragraph> : null}
           {message ? <Text className={styles.saveMessage} role="status" type={message === "Saved." || message === "Image updated." ? "success" : busy ? "secondary" : "danger"}>{message}</Text> : null}
+          <MovementStockTransfer master={record.movementMasterId} item={record.movementId} disabled={editing||busy||actionsDisabled} onChanged={onStockChanged}/>
           <div className={styles.itemFooter}>
             <div className={styles.itemMeta}>
               <Text type="secondary">Created {formatBangkokDateTime(record.createdAt)}</Text>

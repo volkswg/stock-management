@@ -1,0 +1,16 @@
+export type TransferPosting = {
+  id: string; movementId: string; itemId: string; quantity: string;
+  from: string; to: string; reversesId: string | null; note: string; createdAt: string;
+};
+export type TransferReview = {
+  revision: string; productId: string | null; productLabel: string | null; quantity: string;
+  from: string | null; to: string | null; eligibleRoute: boolean; delivered: boolean; available: string | null;
+  last: TransferPosting | null;
+};
+export type TransferCommand = {
+  mode: 'link' | 'post' | 'reverse'; revision: string; expectedPostingId: string | null; productId?: string; note?: string;
+};
+export type ProductInventory = {
+  balances: { locationId: string; locationName: string; quantity: string }[];
+  transfers: TransferPosting[];
+};

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { createBusinessDatabase } from "@/composition/postgres/service";
 import { deleteMovementItem, updateMovementItem } from "@/modules/inventory/server";
 
+import { assertTransferEditable, TransferError } from "@/modules/inventory/infrastructure/postgres/stock-transfers";
+
 export const runtime = "nodejs";
 
 async function PATCHOperation(
@@ -42,6 +44,7 @@ async function PATCHOperation(
   }
 
   try {
+    if (quantity !== undefined || remark !== undefined) await assertTransferEditable(movementMasterId,movementId);
     const records = await updateMovementItem({
       storage: createBusinessDatabase(),
       movementId,
@@ -64,6 +67,7 @@ async function PATCHOperation(
       records,
     });
   } catch (error) {
+    if (error instanceof TransferError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Failed to update movement item", {
       error: error instanceof Error ? error.message : String(error),
       movementId,
@@ -85,6 +89,7 @@ async function DELETEOperation(
   const movementId = itemId.trim();
   if (!movementMasterId || !movementId) return badRequest("Movement and item IDs are required.");
   try {
+    await assertTransferEditable(movementMasterId,movementId);
     const records = await deleteMovementItem({
       storage: createBusinessDatabase(),
       movementMasterId,
@@ -92,6 +97,7 @@ async function DELETEOperation(
     });
     return NextResponse.json({ records });
   } catch (error) {
+    if (error instanceof TransferError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Failed to delete movement item", {
       movementId, movementMasterId,
       error: error instanceof Error ? error.message : String(error),

@@ -494,3 +494,36 @@ adjustment. Upgrade that layout without replaying receiving CREATE statements,
 resetting sequences or recreating location IDs. Keep receiving and app rollback
 separate from the shared location foundation. A populated ledger must survive a
 rollback of the app.
+
+### Home-to-shop stock transfers
+
+The existing LINE workflow still records movement items and locations. In the
+web movement details, open **Stock transfer** on an item, select its Product
+Master record, and save the link. Saving or marking a movement delivered does
+not change inventory. Post the transfer separately once the shop has received
+the items. Posting needs a positive whole-piece quantity, an active product,
+mapped Home and shop locations, and enough tracked stock at Home. An existing
+movement without a reliable product mapping is not automatically posted.
+
+The guarded `20261129153000_home_to_shop_stock_transfers.sql` runs after the
+receiving migration. It adds nullable `movement_details.productId` and one
+private, append-only `stock_transfer_postings` table. One posting is both legs
+of the move, so a partial transfer cannot occur. The existing PostgreSQL writer
+transaction serializes competing transfers and receiving corrections.
+Optimistic movement and posting witnesses reject stale confirmations, and the
+command journal replays the same request without posting twice.
+
+Product detail retains receipt totals and shows **Tracked stock by location**
+and transfer history separately. Tracked stock is confirmed receipts plus both
+legs of posted transfers. It does not include opening counts, sales or
+unposted movements. A reversal posts the opposite of the original transfer,
+requires a reason and sufficient stock on the shop side, and leaves both rows
+in history. Reverse before changing an active posted item’s quantity, product,
+location or deletion status. A receipt cannot be reduced below remaining stock
+at its location.
+
+Production requires a separate supervised release approval and verified fresh
+recovery. Do not reconstruct stock from historical movements or copy UAT
+fixtures to production. Roll back the app to the prior compatible release and
+retain transfer history and product links. Do not remove populated tables or
+overwrite later acknowledged work with a snapshot.

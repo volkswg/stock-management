@@ -1,0 +1,187 @@
+{
+  "baseCommit": "feda8c5f59d0cc0409f461cc931f48122c0b951b",
+  "scope": "Exact pre-transfer source for immutable historical witnesses only.",
+  "edits": {
+    "docs/database-migration.md": {
+      "beforeSha256": "c02b8fc6a037ac377b91aeb9af659c934c7dba5048611d0b738bfbf367268397",
+      "afterSha256": "4314e0e768d86915821b52abc013f7ad274ba58f891f7f5c714e9bc62150c6d6",
+      "inverse": [
+        {
+          "start": 496,
+          "count": 33,
+          "before": ""
+        }
+      ]
+    },
+    "eslint/receiving-boundaries.mjs": {
+      "beforeSha256": "245107a249d7d82bafedd7af018a9b9264681404a37044e96c2bc31a47130711",
+      "afterSha256": "d83b5145deda1a2bd8d1a72c3d71b36264c56cb58f59303267138f78c309e077",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 1,
+          "before": "  'src/modules/inventory/infrastructure/postgres/receiving.ts': ['server-only', '@/infrastructure/persistence/postgres/database', '@/infrastructure/persistence/postgres/text', '../../application/ports/receiving', '../../receiving-contracts', '../../domain/receiving'],\n"
+        },
+        {
+          "start": 12,
+          "count": 1,
+          "before": "  'src/modules/inventory/ui/ProductReceiptStock.tsx': ['react', 'antd', '../receiving-browser', '../receiving-contracts'],\n"
+        }
+      ]
+    },
+    "src/app/api/movements/[id]/items/[itemId]/route.ts": {
+      "beforeSha256": "b31ff2ffa1b7bd6f7ac60236d7ef4065449af1a70c8276396661f1420a716462",
+      "afterSha256": "757c225574dd745ef2ebb87c6f44c555ad3d6414034f5d6d5bbeaa562fa7ba54",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 46,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 69,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 91,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 99,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/app/movements/[id]/MovementDetailPage.tsx": {
+      "beforeSha256": "dd8c4e7d111f6f59a0ab1b54f0105197b2767c0323208441eff809e33c0e3853",
+      "afterSha256": "af1cc940bff1678d9f2238d6f35d3cf037b316c9814e4d20e100c21e744529db",
+      "inverse": [
+        {
+          "start": 32,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 280,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 321,
+          "count": 1,
+          "before": "function MovementItem({ checked, record, itemNumber, saving, uploading, deleting, actionsDisabled, message, onChecked, onSave, onStockCounted, onNewArrival, onUpdateImage, onDelete }: {\n"
+        },
+        {
+          "start": 331,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 415,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/postgres/receiving.ts": {
+      "beforeSha256": "af3f8d4ba113d597c00404f8de81f94f2253d56dbd21fd96fd39c41ce6dd2418",
+      "afterSha256": "888e0f27e81ab9209fb5d70c18f3e32d7eb1ca1ca36c6fbe76077e7651f8a860",
+      "inverse": [
+        {
+          "start": 1,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 53,
+          "count": 16,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/ui/ProductReceiptStock.tsx": {
+      "beforeSha256": "3ad608d2690b4065de62955c4377c5a96db23df0facc6abf38dce04b915fa34d",
+      "afterSha256": "c63e21c77045fc8510a94073f42cf390bc18d3c99e9d080f436a4885df41035a",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 30,
+          "count": 2,
+          "before": "    <Alert type=\"info\" title=\"Confirmed order receipts only. Transfers, sales, opening balances and older orders are not automatically included.\" showIcon />\n"
+        }
+      ]
+    },
+    "src/proxy.ts": {
+      "beforeSha256": "133a45d96f7410869690dae982f3d9b97da9588fe9f0a1ead9433ea8c8c2a9c5",
+      "afterSha256": "b5c90ff067bad68f18b2b8d547c401cefbb36adc240be9358013251b1179a245",
+      "inverse": [
+        {
+          "start": 17,
+          "count": 4,
+          "before": " const read=['GET','HEAD'].includes(method)&&/^(\\/api\\/orders(?:\\/[^/]+)?|\\/api\\/shipments(?:\\/[^/]+)?|\\/api\\/movements(?:\\/[^/]+)?|\\/api\\/products(?:\\/[1-9][0-9]*(?:\\/stock)?)?|\\/api\\/orders\\/[^/]+\\/items\\/[^/]+\\/product|\\/api\\/orders\\/[^/]+\\/receiving|\\/api\\/stock\\/locations)$/.test(path);\n const write=(method==='POST'&&/^\\/api\\/orders\\/[^/]+\\/items\\/[^/]+\\/product$/.test(path))||(['PATCH','DELETE'].includes(method)&&/^\\/api\\/products\\/[1-9][0-9]*$/.test(path))||\n"
+        }
+      ]
+    },
+    "tests/helpers/receiving-history.cjs": {
+      "beforeSha256": "f53867c1eb5659208fd9acc814f3f8b5d87d771d6886cebb3ab69ac7405f9053",
+      "afterSha256": "4ed588b8e5f4d3552eb173a9c51b332f22651aa0cabc4d71d129860d2d47bc29",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 2,
+          "before": "exports.beforeReceiving = (name, data) => {\n  const edit = JSON.parse(fs.readFileSync('tests/fixtures/receiving-before.json')).edits[name];\n"
+        },
+        {
+          "start": 12,
+          "count": 2,
+          "before": "};\n"
+        }
+      ]
+    },
+    "tests/native-postgres/product-uat-gateway.test.cjs": {
+      "beforeSha256": "ee10ac9bd82ad3462861d97c53da095071d7506e02dec022099b34f04c1168b6",
+      "afterSha256": "74074f4bf38409201ced1bbd7faa367884e56ecab87050503811b513ce9809f2",
+      "inverse": [
+        {
+          "start": 15,
+          "count": 10,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/acceptance.sh": {
+      "beforeSha256": "952c51ce92793d28bd0d8ae5044e3cd49db2bc5e6b43ed7d89f355307868f388",
+      "afterSha256": "ebef42c44e8a88362aeab028645974af0edbb514bbaefc57c7b911c4246dbd62",
+      "inverse": [
+        {
+          "start": 351,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/receiving_history.py": {
+      "beforeSha256": "1d5ce5b44d9188b96258fae2cae2a17443b7297cb17286e5bdd80ad80fb0d6dd",
+      "afterSha256": "8a34ce04612a1ee82090d1a95146290f6366e2e8dd03cfdb590ab2fe54b75f03",
+      "inverse": [
+        {
+          "start": 15,
+          "count": 2,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

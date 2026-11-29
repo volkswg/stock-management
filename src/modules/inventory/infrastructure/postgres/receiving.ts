@@ -1,4 +1,5 @@
 import 'server-only';
+import {positions, transfersInstalled} from './stock-position';
 import { currentTransaction, requireMutation, PersistenceFailure } from '@/infrastructure/persistence/postgres/database';
 import { trimmedSql } from '@/infrastructure/persistence/postgres/text';
 import type { ReceivingStore } from '../../application/ports/receiving';
@@ -50,6 +51,22 @@ export class PostgresReceiving implements ReceivingStore {
       const location = locations.rows.find(l => l.id === e.locationId);
       return !location || location.deleted || (location.shopId !== null && !shops.rows.some(s => s.id === location.shopId && s.active));
     })) throw new ReceivingError('The receiving location changed. Refresh and review before confirming.', 409);
+    // Reducing a receipt must not reclaim units already moved out of this location.
+    // Transfer postings and receiving corrections use the same writer transaction.
+    if (entries.some(e => BigInt(e.delta) < BigInt(0)) && await transfersInstalled()) {
+      const changes = new Map<string, bigint>();
+      for (const e of entries) {
+        const key = e.productId + ':' + e.locationId;
+        changes.set(key, (changes.get(key) ?? BigInt(0)) + BigInt(e.delta));
+      }
+      const stock = new Map((await positions([...new Set(entries.map(e => e.productId))])).map(
+        e => [e.productId + ':' + e.locationId, BigInt(e.quantity)],
+      ));
+      for (const [key, delta] of changes) {
+        if (delta < BigInt(0) && (stock.get(key) ?? BigInt(0)) + delta < BigInt(0))
+          throw new ReceivingError('Not enough stock remains at this location to reduce this receipt. Reverse the related stock transfer first.', 409);
+      }
+    }
     const result = await client.query<{ id: string }>('INSERT INTO stock_operational.order_stock_reconciliations("orderId",note) VALUES($1,$2) RETURNING id::text', [orderId, note]);
     for (const e of entries) await client.query('INSERT INTO stock_operational.order_stock_entries("reconciliationId","orderItemId","productId","locationId",previous,quantity,delta) VALUES($1::bigint,$2::bigint,$3::bigint,$4::bigint,$5::bigint,$6::bigint,$7::bigint)', [result.rows[0].id, e.itemId, e.productId, e.locationId, e.previous, e.quantity, e.delta]);
     return { reconciliationId: result.rows[0].id, changedItems: entries.length };
