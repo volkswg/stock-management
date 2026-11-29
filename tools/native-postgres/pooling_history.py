@@ -4,11 +4,13 @@ import json
 import base64
 import gzip
 from pathlib import Path
+from unused_compatibility_history import before_unused_compatibility
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def before_order_pagination(name, data):
+    data = before_unused_compatibility(name, data)
     typed = json.loads((ROOT / 'tests/fixtures/location-type-before.json').read_text())['edits'].get(name)
     if typed:
         assert data is not None and hashlib.sha256(data).hexdigest() == typed['afterSha256'], name

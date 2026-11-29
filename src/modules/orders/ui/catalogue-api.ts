@@ -1,6 +1,6 @@
 import type {OrderItemCatalogue,OrderItemCatalogueInput} from '../product-catalogue-contracts';
 import {catalogueMutation,CatalogueRequestError,retryCatalogueRequest} from '@/modules/products/browser';
-export {catalogueMutation,CatalogueRequestError,pendingCatalogueRequest,searchCatalogue,updateCatalogueProduct,archiveCatalogueProduct} from '@/modules/products/browser';
+export {CatalogueRequestError,pendingCatalogueRequest,searchCatalogue} from '@/modules/products/browser';
 export const itemCataloguePath=(orderId:string,itemId:string)=>`/api/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}/product`;
 export async function readItemCatalogue(orderId:string,itemId:string,{signal}:{signal?:AbortSignal}={}){
  const response=await fetch(itemCataloguePath(orderId,itemId),{headers:{Accept:'application/json','x-stock-edit-protocol':'row-v1'},cache:'no-store',signal});

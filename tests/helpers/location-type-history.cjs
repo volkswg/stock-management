@@ -1,7 +1,15 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Exact test-only predecessor reconstruction. */
 const fs=require('node:fs'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
+const cleanup=JSON.parse(fs.readFileSync('tests/fixtures/unused-compatibility-before.json')).edits;
+const hash=v=>createHash('sha256').update(v).digest('hex');
+function restore(name,data,edit){
+ if(!edit)return data;
+ assert.equal(data===null?null:hash(data),edit.afterSha256,name);
+ const lines=data===null?[]:data.toString().split(/(?<=\n)/);
+ for(const d of [...edit.inverse].reverse())lines.splice(d.start,d.count,d.before);
+ const out=Buffer.from(lines.join(''));assert.equal(hash(out),edit.beforeSha256,name);return out;
+}
 exports.beforeLocationType=(name,data)=>{
- const edit=JSON.parse(fs.readFileSync('tests/fixtures/location-type-before.json')).edits[name];if(!edit)return data;
- const hash=v=>createHash('sha256').update(v).digest('hex');assert.equal(hash(data),edit.afterSha256,name);
- const lines=data.toString().split(/(?<=\n)/);for(const d of [...edit.inverse].reverse())lines.splice(d.start,d.count,d.before);const out=Buffer.from(lines.join(''));assert.equal(hash(out),edit.beforeSha256,name);return out;
+ const edit=JSON.parse(fs.readFileSync('tests/fixtures/location-type-before.json')).edits[name];
+ return restore(name,restore(name,data,cleanup[name]),edit);
 };

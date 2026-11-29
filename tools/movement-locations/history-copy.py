@@ -2,11 +2,14 @@
 from pathlib import Path
 import hashlib,json,os,sys
 ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'tools/native-postgres'))
+from unused_compatibility_history import before_unused_compatibility
 def copy(target):
  target=Path(target);target.mkdir(parents=True,exist_ok=True);assert not any(target.iterdir())
  fixture=json.loads((ROOT/'tests/fixtures/movement-locations-before.json').read_text())
  for name,expected in fixture['files'].items():
-  data=(ROOT/name).read_bytes()
+  source=ROOT/name
+  data=before_unused_compatibility(name,source.read_bytes() if source.exists() else None)
   typed=json.loads((ROOT/'tests/fixtures/location-type-before.json').read_text())['edits'].get(name)
   if typed:
    assert hashlib.sha256(data).hexdigest()==typed['afterSha256'],name

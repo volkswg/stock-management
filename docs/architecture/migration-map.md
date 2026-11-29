@@ -112,7 +112,12 @@ all migrated. See the [movement guide](../movement-migration.md#shop-master-dest
 
 `src/externals`, `src/features`, `src/services`, business Sheets clients/worksheets,
 positional record bridges, unused LINE server wrappers and the synchronous
-Loyverse factory are retired. Use canonical modules; do not recreate forwards.
+Loyverse factory are retired. Order detail wires the shipment projection in its
+route. Unused Orders and employee-directory composition wrappers, payroll
+operation forwards and spare Product catalogue re-exports are retired. Current
+callers retain the canonical Orders, HR and Products owners and the live payroll
+reader factory. Historical witnesses reconstruct their pinned source without
+restoring these forwards to the app.
 New expense/movement responses use canonical fields, while stored command replies
 remain exact snapshots. No runtime Sheets fallback is supported.
 
