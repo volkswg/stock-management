@@ -59,8 +59,8 @@ export async function mutationRows(request: Request): Promise<RowScope[]> {
   }
   const row = await mutationRow(request); return row ? [row] : [];
 }
-export async function batchRevision(request: Request): Promise<string> {
-  const tokens = await rowTokens(await mutationRows(request));
+export async function batchRevision(request: Request, targets?: RowScope[]): Promise<string> {
+  const tokens = await rowTokens(targets ?? await mutationRows(request));
   const values = tokens.map(t => [t.scope,t.token]).sort((a,b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
   return `"stock-batch-v1-${createHash("sha256").update(JSON.stringify(values)).digest("hex")}"`;
 }
@@ -122,12 +122,11 @@ export async function rowTokens(rows: RowScope[]): Promise<{ scope: string; toke
   return output;
 }
 
-export async function withRowTokens(request: Request, response: Response): Promise<Response> {
+export async function withRowTokens(request: Request, response: Response, targets: RowScope[] = []): Promise<Response> {
   if (!response.ok || request.headers.get("x-stock-edit-protocol") !== "row-v1") return response;
   response.headers.set("x-stock-edit-protocol", "row-v1");
   if (request.method === "HEAD" || !response.headers.get("content-type")?.includes("application/json")) return response;
   const body = record(await response.clone().json());
-  const targets = ["GET","HEAD"].includes(request.method) ? [] : await mutationRows(request);
   const rows = await rowTokens([...viewedRows(request, body), ...targets]);
   return Response.json({...body, stockEditRows: rows}, {status:response.status,statusText:response.statusText,headers:response.headers});
 }

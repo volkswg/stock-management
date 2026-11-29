@@ -1,0 +1,105 @@
+{
+  "baseCommit": "7d18d27689dbe149d1e279472d07061be795f68f",
+  "edits": {
+    "src/composition/postgres/route.ts": {
+      "beforeSha256": "bb93abf9e7215c4cb63f432eb1cec01842d302b763edcbd9b75eb557f6b6980f",
+      "afterSha256": "6b8d34d7634bf8b38b3308b7109dda961af899e82a9b872ca4d1966beb099fff",
+      "inverse": [
+        {
+          "start": 105,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 112,
+          "count": 1,
+          "before": "            !/^\"stock-batch-v1-[a-f0-9]{64}\"$/.test(expected) || expected !== await batchRevision(request)) throw new EditRevisionConflict();\n"
+        },
+        {
+          "start": 117,
+          "count": 1,
+          "before": "        } else if (!expected && request.headers.get(\"x-stock-edit-protocol\") === \"row-v1\" && (await mutationRows(request)).length) {\n"
+        },
+        {
+          "start": 130,
+          "count": 1,
+          "before": "        response = await withRowTokens(request,response);\n"
+        }
+      ]
+    },
+    "src/composition/postgres/row-edits.ts": {
+      "beforeSha256": "cd646eefb790c53713c673121ed664ef5c072d2cef36b8b73a091846d0547ffc",
+      "afterSha256": "1d802f6f682da54ff2ad548ce28a773f77c01d714c080091e9b64549d5952c05",
+      "inverse": [
+        {
+          "start": 61,
+          "count": 2,
+          "before": "export async function batchRevision(request: Request): Promise<string> {\n  const tokens = await rowTokens(await mutationRows(request));\n"
+        },
+        {
+          "start": 124,
+          "count": 1,
+          "before": "export async function withRowTokens(request: Request, response: Response): Promise<Response> {\n"
+        },
+        {
+          "start": 129,
+          "count": 0,
+          "before": "  const targets = [\"GET\",\"HEAD\"].includes(request.method) ? [] : await mutationRows(request);\n"
+        }
+      ]
+    },
+    "tests/helpers/location-type-history.cjs": {
+      "beforeSha256": "0bd091350e1c1370650fe08bc70eb87d4ed2c2531cd1bb9f33cb2a8cce53c3b4",
+      "afterSha256": "0cb65e1074eec165bb951d0e08f1d36a5b97a02e5664b692b31e79ad1ce124fc",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 14,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/application.test.cjs": {
+      "beforeSha256": "5e938750b32bc4e1603b3a18580201efe8f405bd98107b28f84e83c9ecbb59e7",
+      "afterSha256": "ce6f0dcf6fe2ad78c76d39104c2bb403894bfe9fa66104f3eb05a032ff627ea3",
+      "inverse": [
+        {
+          "start": 386,
+          "count": 47,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/unused_compatibility_history.py": {
+      "beforeSha256": "224de7a0a3cf4d037e26c5b44c4a3e3fc8399f74f83ce5d0e26decb7d19645d8",
+      "afterSha256": "26b9bd33324a80e558714f539d4f605a05043545f44ef2f55e31dfbcdd5a6319",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 1,
+          "before": "\"\"\"Reconstruct retired compatibility source only in pinned historical test copies.\"\"\"\n"
+        },
+        {
+          "start": 9,
+          "count": 3,
+          "before": "@lru_cache(maxsize=1)\ndef edits():\n    return json.loads((ROOT / 'tests/fixtures/unused-compatibility-before.json').read_text())['edits']\n"
+        },
+        {
+          "start": 14,
+          "count": 1,
+          "before": "def before_unused_compatibility(name, data):\n    edit = edits().get(name)\n"
+        },
+        {
+          "start": 25,
+          "count": 5,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
