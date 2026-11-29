@@ -277,7 +277,7 @@ pg pg_dump -U postgres -d np_location_current --schema=stock_operational --schem
 pg createdb -U postgres np_location_restored
 pg psql -U postgres -d np_location_restored -v ON_ERROR_STOP=1 < "$artifacts/movement-locations-recovery.sql" > "$artifacts/movement-locations-restore.log"
 for database in np_location_current np_location_restored; do
- pg psql -U postgres -d "$database" -XqAt -v ON_ERROR_STOP=1 -f "$STOCK_NATIVE_ROOT/tools/movement-locations/recovery-fingerprint.sql" > "$artifacts/locations-$database.txt"
+ pg psql -U postgres -d "$database" -XqAt -v ON_ERROR_STOP=1 < "$STOCK_NATIVE_ROOT/tools/movement-locations/recovery-fingerprint.sql" > "$artifacts/locations-$database.txt"
 done
 cmp "$artifacts/locations-np_location_current.txt" "$artifacts/locations-np_location_restored.txt"
 rm -rf "$location_history"
