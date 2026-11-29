@@ -7,35 +7,24 @@ a deployment, and a retained receipt is not a new live inspection.
 
 ## Latest production release
 
-Last independently verified application release: [PR112](https://github.com/volkswg/stock-management/pull/112),
-source `60df2a1e530e1a0d71430a36ed07224195fae28c`, deployment
-`dpl_9EoGzftxxTqoJRwmm1A9sb4kcBYJ`, at
-`https://inventra-beta-one.vercel.app`, completed 26 November 2026.
-The release added synchronized mobile/desktop pagination above and below Orders.
-Users were cleared to resume the app and LINE after successful checks.
+Last independently verified production release: [PR115](https://github.com/volkswg/stock-management/pull/115),
+source `5c2f6a62bb750d0dbb45b947cc55162d803a21e9`, deployment
+`dpl_EqSPGwFWLaGGEqKktk9tCyuyDe3B`, completed 29 November 2026, 15:23 Bangkok.
+[CI run149](https://github.com/volkswg/stock-management/actions/runs/46239572945)
+passed on the identical tested tree. Fresh 53-table recovery and local forward/
+inverse passed before the additive location release. Frozen/full post-change
+reconciliation, nine live read comparisons, edit tokens, initial error scan and
+missing-key/LINE-signature guards passed. App and LINE reopened after 19 minutes.
+Original business values, row revisions, credentials, pooling, cutoff and other
+protections were preserved. New recovery scope is 55 tables and five sequences;
+private mappings, snapshots and raw evidence remain on the Mac. Receiving #114 is
+still undeployed. This status update performs no new live inspection or change.
+The preceding [PR113 release evidence](https://github.com/volkswg/stock-management/pull/113)
+remains in its immutable PR and the prior ledger commit.
 
-The exact merged tree matched tested head `7991f4c934a414dfc9144d5c7287f9e82e7fe880`;
-[CI run138](https://github.com/volkswg/stock-management/actions/runs/45691166176) passed.
-Local 909 Node + 3 Python tests, types/lint (two inherited warnings), isolated build
-and synthetic Chrome layouts at 320–1440 pixels passed. The protected production
-build in `hnd1` was promoted after source/settings checks, then passed six HEAD
-availability checks, missing-key 428, invalid-signature 401, static-helper comparison
-and configuration/protection drift guards. The initial error/fatal count scan was
-empty. Schema, records, pool settings, credentials, LINE cutoff and protections were
-preserved. Retained recovery was rehashed; no fresh database backup, accepted write
-or real-provider canary was claimed. Private receipts remain on the Mac.
-
-### Scoped-query optimization — not deployed
-
-The review branch scopes sales by report date/account, movement/LINE reads by
-parent/user/flow, and Orders by page plus existing filters. It preserves financial
-calculations, payment splits, native projections, ordering, row revisions and the
-unpaged Orders response. Synthetic SQL acceptance compares complete predecessor
-results and measures reduced returned data; current UI tests cover pagination,
-filters, reload, debounce and request races. The
-[verification guide](verification.md#scoped-query-acceptance) records the test scope
-and measurement limits. This preparation makes no production change. Merge and
-application deployment require separate owner approval.
+The location category `type`/enum change is review-only and is **not** part of the
+production release above. Its paired schema/app rollout and rollback gates are in
+the [operations guide](../database-migration.md#location-category-enum-and-type-column-review-branch).
 
 ## Merged documentation baseline — PR107
 

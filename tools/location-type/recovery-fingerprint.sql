@@ -1,0 +1,11 @@
+BEGIN READ ONLY;
+SELECT to_jsonb(t)::text FROM stock_operational.stock_locations t ORDER BY id;
+SELECT to_jsonb(t)::text FROM stock_operational.movement_location_settings t ORDER BY singleton;
+SELECT to_jsonb(t)::text FROM stock_operational.movement_details t ORDER BY id;
+SELECT to_jsonb(t)::text FROM stock_operational.user_state t ORDER BY id;
+SELECT * FROM stock_operational.revision;
+SELECT last_value,is_called FROM stock_operational.stock_locations_id_seq;
+SELECT t.typname,pg_get_userbyid(t.typowner),t.typacl::text,e.enumlabel,e.enumsortorder FROM pg_type t JOIN pg_enum e ON e.enumtypid=t.oid WHERE t.oid='stock_operational.stock_location_type'::regtype ORDER BY e.enumsortorder;
+SELECT conname,pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid IN ('stock_operational.stock_locations'::regclass,'stock_operational.movement_details'::regclass,'stock_operational.movement_location_settings'::regclass) ORDER BY conrelid::regclass::text,conname;
+SELECT attname,attacl::text,format_type(atttypid,atttypmod) FROM pg_attribute WHERE attrelid='stock_operational.stock_locations'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum;
+COMMIT;
