@@ -75,6 +75,15 @@ not borrowed. Only synthetic fixture wrappers select disposable local databases.
 
 ## Dependency rules
 
+The receiving stage adds two named browser-only consumers: Orders detail may import
+`Inventory/ui/OrderReceivingPanel`, and Product Master may import
+`Inventory/ui/ProductReceiptStock` (using the actual lowercase module paths).
+Inventory owns their contracts/client, pure reconciliation port and scoped SQL read
+model. It introduces no Inventory→Orders/Products code dependency or browser→SQL
+edge. `eslint/receiving-boundaries.mjs` protects each new file's exact imports and
+keeps clocks, random IDs, framework/configuration and provider effects out of the
+pure receiving application/domain. Source order/item writes remain with Orders.
+
 Rules cover static/relative/alias imports, re-exports, erased types, import-type, dynamic import and require. An erased import can violate ownership; a legacy intermediary does not make private cross-feature access public.
 
 | Importer | Allowed | Forbidden |

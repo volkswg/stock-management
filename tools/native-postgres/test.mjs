@@ -12,6 +12,8 @@ try {
  console.log('Historical regression and type witnesses: pinned pre-native source (not current acceptance)');
  run('npm',['test'],owned);run('npm',['run','typecheck'],owned);
  console.log('Current native PostgreSQL source checks');
+ run('node',['--test','tests/native-postgres/receiving.test.cjs']);
+ run('node',['--test','tests/native-postgres/receiving-ui.test.mjs']);
  run('node',['--test','tests/native-postgres/scoped-reads.test.cjs']);
  run('node',['--test','tests/native-postgres/scoped-order-pagination.test.mjs']);
  run('node',['--test','tests/native-postgres/order-page-size.test.mjs']);

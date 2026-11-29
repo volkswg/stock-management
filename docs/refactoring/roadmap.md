@@ -19,7 +19,15 @@ release/recovery gates; this roadmap grants no live execution authority.
 Consolidate current documentation, link completed procedures to immutable history,
 and correct outdated status. Keep production and all existing user/LINE behavior
 unchanged. No new feature, authentication implementation, database migration,
-provider action, paid resource or deployment is included.
+provider action, paid resource or deployment is included by that documentation work.
+
+The separately authorized implementation now prepares **order receiving → Product
+Master received-stock tracking** on a local review branch. Users explicitly confirm
+saved Delivered totals for linked items into a warehouse or Shop-master location.
+Only differences are posted, with row/receipt conflict checks, durable retries and
+reasoned reversals. No automatic historical backfill, opening balances, transfers,
+LINE/POS stock deduction or production activation is included. Further egress
+optimization is deferred. See the [receiving procedure](../database-migration.md#order-receiving-and-product-stock).
 
 ## Next major milestone: user authentication
 
@@ -35,8 +43,9 @@ database grants/RLS and replay boundaries. Historical tracking remains in
 
 - Backup automation and failure alerts: deferred, not enabled by documentation.
   One-off recovery remains required for approved destructive/schema maintenance.
-- Stock-by-product and warehouse/shop balances: a separate product/schema design;
-  Product Master links do not implement an on-hand inventory ledger.
+- Full on-hand balances, warehouse/shop transfers, opening balances and product-level
+  sales deductions remain later stages. The receiving implementation tracks only
+  explicit confirmed order receipts; it is not a complete available-stock balance.
 - Broader shop-master identity conversion: LINE movements use `shops.id`, but
   stock-count/adjustment and other account-based consumers still retain Loyverse
   identities/mappings. Do not treat the entire system as converted.
