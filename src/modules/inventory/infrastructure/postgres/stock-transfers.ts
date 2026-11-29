@@ -1,6 +1,6 @@
 import 'server-only';
 import {currentTransaction, requireMutation} from '@/infrastructure/persistence/postgres/database';
-import type {ProductInventory, TransferPosting, TransferReview} from '../../transfer-contracts';
+import type {MovementPacking, ProductInventory, TransferPosting, TransferReview} from '../../transfer-contracts';
 import {positions, transfersInstalled} from './stock-position';
 
 export class TransferError extends Error {
@@ -132,4 +132,32 @@ export async function readProductInventory(productId:string,before:string|null):
     WHERE p."productId"=$1::bigint AND ($2::bigint IS NULL OR p.id<$2::bigint) ORDER BY p.id DESC LIMIT 50`,[productId,before]);
   const balances=(await positions([productId])).map(({locationId,locationName,quantity})=>({locationId,locationName,quantity}));
   return {transfers:rows.map(publicTransfer),balances};
+}
+
+
+export async function movementPackingProducts(master:string):Promise<MovementPacking> {
+  if(!await transfersInstalled())return {};
+  const {rows}=await currentTransaction().query<{itemId:string;id:string|null;label:string;imageUrl:string;active:boolean}>(`
+    SELECT m.id AS "itemId",p.id::text,concat_ws(' · ',nullif(p."productCode",''),p."productName",nullif(p.variant,'')) AS label,
+      coalesce(photo."sourceUrl",'') AS "imageUrl",p.id IS NOT NULL AND p."deletedAt" IS NULL AS active
+    FROM stock_operational.movement_details m
+    JOIN stock_operational.movement_location_settings s ON s.singleton AND s."defaultSourceLocationId"=m."fromLocationId"
+    LEFT JOIN stock_operational.products p ON p.id=m."productId"
+    LEFT JOIN stock_operational.media photo ON photo.id=p."referenceImageMediaId"
+    WHERE upper(m."movementMasterId")=$1 AND m."deletedAt" IS NULL AND m."toLocationId" IS NOT NULL
+  `,[master.toUpperCase()]);
+  return Object.fromEntries(rows.map(({itemId,id,label,imageUrl,active})=>[itemId,id?{id,label,imageUrl,active}:null]));
+}
+
+export async function assertPackingIdentified(master:string) {
+  if(!await transfersInstalled())return;
+  const {rowCount}=await requireMutation().query(`
+    SELECT 1 FROM stock_operational.movement_details m
+    JOIN stock_operational.movement_location_settings s ON s.singleton AND s."defaultSourceLocationId"=m."fromLocationId"
+    LEFT JOIN stock_operational.products p ON p.id=m."productId"
+    WHERE upper(m."movementMasterId")=$1 AND m."deletedAt" IS NULL AND m."toLocationId" IS NOT NULL
+      AND lower(coalesce(m.status,''))<>'delivered' AND (p.id IS NULL OR p."deletedAt" IS NOT NULL)
+    LIMIT 1
+  `,[master.toUpperCase()]);
+  if(rowCount)throw new TransferError('Identify the Product Master record for every Home-to-shop item before marking the movement delivered.',409);
 }

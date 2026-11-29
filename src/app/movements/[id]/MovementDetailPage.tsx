@@ -31,6 +31,7 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {MovementStockTransfer} from "@/modules/inventory/ui/MovementStockTransfer";
+import type { MovementPacking, MovementPackingProduct } from "@/modules/inventory/transfer-contracts";
 import type { ProductMovementRecord } from "@/modules/inventory/contracts";
 import { isValidMovementQuantity, parseQuantity } from "@/modules/inventory/quantity";
 import {
@@ -56,6 +57,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
   const router = useRouter();
   const searchParams = useSearchParams();
   const [records, setRecords] = useState<ProductMovementRecord[]>([]);
+  const [packing, setPacking] = useState<MovementPacking>({});
   const [packedIds, setPackedIds] = useState<Set<string>>(new Set());
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const [uploadingIds, setUploadingIds] = useState<Set<string>>(new Set());
@@ -73,8 +75,8 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
     setLoading(true);
     setError(undefined);
     getMovement(movementMasterId, controller.signal)
-      .then((nextRecords) => {
-        setRecords(nextRecords);
+      .then((next) => {
+        if(!controller.signal.aborted){setRecords(next.records);setPacking(next.packing??{});}
       })
       .catch((requestError: unknown) => {
         if (!controller.signal.aborted) setError(errorMessage(requestError));
@@ -103,6 +105,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
     : currentRecords;
   const totalQuantity = sumQuantity(records);
   const missingQuantityCount = records.filter((record) => !isValidMovementQuantity(record.quantity)).length;
+  const pendingProductCount=records.filter(record=>record.status!=="delivered"&&Object.hasOwn(packing,record.movementId)&&!packing[record.movementId]?.active).length;
   const isDelivered =
     records.length > 0 && records.every((record) => record.status === "delivered");
 
@@ -137,7 +140,8 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
     setRefreshing(true);
     setError(undefined);
     try {
-      setRecords(await getMovement(movementMasterId));
+      const next=await getMovement(movementMasterId);
+      setRecords(next.records);setPacking(next.packing??{});
     } catch (requestError) {
       setError(errorMessage(requestError));
     } finally {
@@ -240,6 +244,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
             </Tag>
           </header>
           {missingQuantityCount > 0 ? <Alert className={styles.alert} title={`${missingQuantityCount} ${missingQuantityCount === 1 ? "item needs" : "items need"} a quantity`} description="Add a note or quantity below before marking this movement delivered." showIcon type="warning" /> : null}
+          {pendingProductCount>0?<Alert className={styles.alert} title={`Identify ${pendingProductCount} restock ${pendingProductCount===1?"product":"products"} before marking delivered`} showIcon type="info"/>:null}
           {error ? <Alert className={styles.alert} title={error} showIcon type="error" /> : null}
           {notice ? <Alert className={styles.alert} title={notice} showIcon type="success" closable={{ onClose: () => setNotice(undefined) }} /> : null}
           {loading ? <Card><Skeleton active paragraph={{ rows: 9 }} /></Card> : records.length === 0 ? <Card><Empty description="No records in this movement" /></Card> : (
@@ -270,6 +275,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
                     checked={packedIds.has(record.movementId)}
                     key={record.movementId}
                     record={record}
+                    packProduct={packing[record.movementId]}
                     itemNumber={currentRecords.indexOf(record) + 1}
                     saving={savingIds.has(record.movementId)}
                     uploading={uploadingIds.has(record.movementId)}
@@ -278,7 +284,10 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
                     message={messages[record.movementId]}
                     onChecked={(checked) => setPackedIds((current) => checked ? new Set(current).add(record.movementId) : without(current, record.movementId))}
                     onSave={updateItem}
-                    onStockChanged={() => void refreshMovement()}
+                    onStockChanged={(productChanged) => {
+                      if(productChanged)setPackedIds(current=>without(current,record.movementId));
+                      void refreshMovement();
+                    }}
                     onDelete={() => deleteItem(record.movementId)}
                     onStockCounted={(stockCounted) => updateItem({ movementId: record.movementId, stockCounted })}
                     onNewArrival={(isNewArrival) => updateItem({ movementId: record.movementId, isNewArrival })}
@@ -300,13 +309,13 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
                 <Button type="primary" onClick={reviewMissingQuantities}>Add quantities</Button>
               ) : (
                 <Popconfirm
-                  disabled={isDelivered || delivering || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0 || refreshing}
+                  disabled={isDelivered || pendingProductCount>0 || delivering || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0 || refreshing}
                   title="Mark this movement as delivered?"
                   description={`All ${records.length} items across all shops will be marked delivered.`}
                   okText="Mark delivered"
                   onConfirm={markDelivered}
                 >
-                  <Button disabled={isDelivered || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0 || refreshing} icon={<CheckCircleOutlined />} loading={delivering} type="primary">
+                  <Button disabled={isDelivered || pendingProductCount>0 || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0 || refreshing} icon={<CheckCircleOutlined />} loading={delivering} type="primary">
                     {isDelivered ? "Delivered" : "Mark delivered"}
                   </Button>
                 </Popconfirm>
@@ -319,9 +328,10 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
   );
 }
 
-function MovementItem({ checked, record, itemNumber, saving, uploading, deleting, actionsDisabled, message, onChecked, onSave, onStockChanged, onStockCounted, onNewArrival, onUpdateImage, onDelete }: {
+function MovementItem({ checked, record, packProduct, itemNumber, saving, uploading, deleting, actionsDisabled, message, onChecked, onSave, onStockChanged, onStockCounted, onNewArrival, onUpdateImage, onDelete }: {
   checked: boolean;
   record: ProductMovementRecord;
+  packProduct?: MovementPackingProduct|null;
   itemNumber: number;
   saving: boolean;
   uploading: boolean;
@@ -329,7 +339,7 @@ function MovementItem({ checked, record, itemNumber, saving, uploading, deleting
   actionsDisabled: boolean;
   message?: string;
   onChecked: (checked: boolean) => void;
-  onStockChanged: () => void;
+  onStockChanged: (productChanged:boolean) => void;
   onSave: (input: { movementId: string; quantity: string; remark: string }) => Promise<void>;
   onStockCounted: (value: boolean) => Promise<void>;
   onNewArrival: (value: boolean) => Promise<void>;
@@ -346,6 +356,9 @@ function MovementItem({ checked, record, itemNumber, saving, uploading, deleting
   const nextQuantity = calculatedQuantity || quantity.trim();
   const quantityMissing = !isValidMovementQuantity(record.quantity);
   const busy = saving || uploading || deleting || actionsDisabled;
+  const hasPacking=packProduct!==undefined;
+  const needsProduct=hasPacking&&!packProduct?.active;
+  const requestPhoto=movementImageUrl(record.productImageUrl,900);
   const noteInputId = `movement-note-${record.movementId}`;
   const quantityInputId = `movement-quantity-${record.movementId}`;
   const changed = nextQuantity !== record.quantity || nextRemark !== record.remark;
@@ -370,22 +383,32 @@ function MovementItem({ checked, record, itemNumber, saving, uploading, deleting
           <Text type="secondary">{record.fromLocation} → {record.toLocation}</Text>
         </div>
         <div className={styles.itemHeaderActions}>
-          <Checkbox disabled={busy} checked={checked} onChange={(event) => onChecked(event.target.checked)}>Packed</Checkbox>
+          <Checkbox disabled={busy||needsProduct} checked={checked} onChange={(event) => onChecked(event.target.checked)}>Packed</Checkbox>
         </div>
       </div>
       <div className={styles.itemLayout}>
         <div className={styles.imageColumn}>
+          <Text strong>Staff request photo</Text>
           <Image
-            alt={`Product for item ${itemNumber}, ${record.toLocation}`}
+            alt={`Staff request photo for item ${itemNumber}`}
             className={styles.productImage}
             fallback={MOVEMENT_IMAGE_PLACEHOLDER}
-            src={movementImageUrl(record.productImageUrl, 900) || MOVEMENT_IMAGE_PLACEHOLDER}
+            src={requestPhoto || MOVEMENT_IMAGE_PLACEHOLDER}
             preview={{ src: movementImageUrl(record.productImageUrl, 1600) || MOVEMENT_IMAGE_PLACEHOLDER }}
           />
           <Text className={styles.photoHint} type="secondary">Tap photo to zoom</Text>
           {editing ? <Upload accept="image/*" beforeUpload={(file) => { void onUpdateImage(file as File); return false; }} disabled={busy} showUploadList={false}><Button block icon={<UploadOutlined />} loading={uploading} disabled={saving}>Change photo</Button></Upload> : null}
         </div>
         <div className={styles.itemBody}>
+          {hasPacking?<div className={styles.packingProduct}>
+            <Text strong>1. Identify Product Master item</Text>
+            {packProduct?<><a href={'/products/'+encodeURIComponent(packProduct.id)}>{packProduct.label}</a>
+              {packProduct.imageUrl?<div><Text type="secondary">Product Master reference</Text><br/><Image width={88} height={72} style={{objectFit:'contain'}} src={packProduct.imageUrl} alt="Product Master reference photo"/></div>:null}
+              {!packProduct.active?<Text type="warning">This product is archived. Choose an active product before packing.</Text>:null}
+            </>:<Text type="secondary">Match the staff request photo to an existing product before packing.</Text>}
+            <MovementStockTransfer master={record.movementMasterId} item={record.movementId} purpose="identify"
+              disabled={busy} requestPhoto={requestPhoto} linkedLabel={packProduct?.label} onChanged={onStockChanged}/>
+          </div>:null}
           <Space className={styles.itemBadges} size={6} wrap>
             <Tag color={quantityMissing ? "orange" : "cyan"}>{quantityMissing ? "Needs quantity" : `${record.quantity} pieces`}</Tag>
             {record.stockCounted ? <Tag color="green">Stock counted</Tag> : null}
@@ -413,7 +436,7 @@ function MovementItem({ checked, record, itemNumber, saving, uploading, deleting
             </div>
           ) : record.remark ? <Paragraph className={styles.remark}>{record.remark}</Paragraph> : null}
           {message ? <Text className={styles.saveMessage} role="status" type={message === "Saved." || message === "Image updated." ? "success" : busy ? "secondary" : "danger"}>{message}</Text> : null}
-          <MovementStockTransfer master={record.movementMasterId} item={record.movementId} disabled={editing||busy||actionsDisabled} onChanged={onStockChanged}/>
+          {hasPacking&&packProduct?<MovementStockTransfer master={record.movementMasterId} item={record.movementId} purpose="stock" disabled={editing||busy} onChanged={onStockChanged}/>:null}
           <div className={styles.itemFooter}>
             <div className={styles.itemMeta}>
               <Text type="secondary">Created {formatBangkokDateTime(record.createdAt)}</Text>

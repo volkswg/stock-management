@@ -20,6 +20,8 @@ test('transfer preview enables only the synthetic transfer fixture routes and re
  for(const path of ['/api/movements/REAL/items/UAT-TRANSFER-ITEM-D/stock-transfer','/api/movements/UAT-TRANSFER-DEMO/items/REAL/stock-transfer'])assert.equal(load(base)(req(path,'POST')).status,405);
  assert.equal(load(base)(req(route,'POST','https://untrusted.invalid')).status,403);
  assert.equal(load(base)(req(route,'PATCH')).status,405);
+ assert.equal(load(base)(req('/api/movements/UAT-TRANSFER-DRAFT','PATCH')).next,true);
+ assert.equal(load(base)(req('/api/movements/UAT-TRANSFER-DEMO','PATCH')).status,405);
  assert.equal(load(base)(req('/api/products/1/inventory','GET')).next,true);
  assert.equal(load(base)(req('/api/products/1/inventory','POST')).status,405);
 });

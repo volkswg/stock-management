@@ -498,8 +498,10 @@ rollback of the app.
 ### Home-to-shop stock transfers
 
 The existing LINE workflow still records movement items and locations. In the
-web movement details, open **Stock transfer** on an item, select its Product
-Master record, and save the link. Saving or marking a movement delivered does
+web movement details, start with **Identify product**. Compare the staff request
+photo and Product Master reference without replacing either image. Confirm the
+link to unlock packing and delivery for Home-to-shop items. Older delivered
+movements remain readable without a backfill. Saving or marking a movement delivered does
 not change inventory. Post the transfer separately once the shop has received
 the items. Posting needs a positive whole-piece quantity, an active product,
 mapped Home and shop locations, and enough tracked stock at Home. An existing

@@ -1,23 +1,25 @@
 'use client';
 
 import {useEffect,useRef,useState} from 'react';
-import {Alert,Button,Input,Modal,Popconfirm,Select,Space,Tag,Typography} from 'antd';
+import {Alert,Button,Image,Input,Modal,Popconfirm,Select,Space,Tag,Typography} from 'antd';
 import {searchCatalogue} from '@/modules/products/browser';
 import type {Product} from '@/modules/products/contracts';
 import type {TransferCommand, TransferReview} from '../transfer-contracts';
 import {pendingTransfer,readTransfer,retryTransfer,saveTransfer,transferPath} from '../transfer-browser';
 
 const message=(error:unknown)=>error instanceof Error?error.message:'Could not load stock transfer.';
-export function MovementStockTransfer({master,item,disabled,onChanged}:{
-  master:string;item:string;disabled:boolean;onChanged:()=>void;
+export function MovementStockTransfer({master,item,disabled,onChanged,purpose,requestPhoto,linkedLabel}:{
+  master:string;item:string;disabled:boolean;onChanged:(productChanged:boolean)=>void;
+  purpose:'identify'|'stock';requestPhoto?:string;linkedLabel?:string;
 }) {
+  const identifying=purpose==='identify';
   const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[review,setReview]=useState<TransferReview>();
   const [options,setOptions]=useState<Product[]>([]),[query,setQuery]=useState(''),[choice,setChoice]=useState<string>();
   const [pending,setPending]=useState(false),[error,setError]=useState(''),[searchError,setSearchError]=useState(''),[note,setNote]=useState('');
   const flight=useRef(false);
   const path=transferPath(master,item);
   useEffect(()=>{
-    if(!open||pending)return;
+    if(!identifying||!open||pending)return;
     const controller=new AbortController();
     const timer=setTimeout(()=>{
       void searchCatalogue(query,{signal:controller.signal}).then(result=>{
@@ -25,7 +27,7 @@ export function MovementStockTransfer({master,item,disabled,onChanged}:{
       }).catch(error=>{if(!controller.signal.aborted)setSearchError(message(error));});
     },query?220:0);
     return ()=>{clearTimeout(timer);controller.abort();};
-  },[open,pending,query]);
+  },[identifying,open,pending,query]);
 
   async function load() {
     if(flight.current)return;
@@ -45,7 +47,8 @@ export function MovementStockTransfer({master,item,disabled,onChanged}:{
         ...(mode==='link'?{productId:choice}:mode==='reverse'?{note}:{}),
       });
       setReview(current.review);setChoice(undefined);setNote('');setPending(false);
-      onChanged();
+      onChanged(identifying);
+      if(identifying&&(mode==='link'||mode==='retry'))setOpen(false);
     }catch(error){
       setError(message(error));
       try{setPending(!!pendingTransfer(path));}catch{setPending(true);}
@@ -55,18 +58,40 @@ export function MovementStockTransfer({master,item,disabled,onChanged}:{
   const validQty=!!review&&/^[1-9][0-9]{0,15}$/.test(review.quantity)&&BigInt(review.quantity)<=BigInt('9007199254740991');
   const enough=validQty&&review?.available!==null&&review?.available!==undefined&&BigInt(review.available)>=BigInt(review.quantity);
   const canPost=!disabled&&!busy&&!!review?.delivered&&review.eligibleRoute&&!!review.productId&&enough;
+  const selected=options.find(product=>product.id===choice);
+  const buttonLabel=identifying?(linkedLabel?'Change product':'Identify product'):'Stock transfer';
   return <>
-    <Button disabled={disabled} onClick={()=>{setOpen(true);void load();}}>Stock transfer</Button>
-    <Modal title="Stock transfer" open={open} onCancel={()=>{if(!busy)setOpen(false);}} closable={!busy} footer={null}>
+    <Button disabled={disabled} type={identifying&&!linkedLabel?'primary':'default'} onClick={()=>{setOpen(true);void load();}}>{buttonLabel}</Button>
+    <Modal title={identifying?'Identify restock product':'Stock transfer'} open={open}
+      onCancel={()=>{if(!busy)setOpen(false);}} closable={!busy} footer={null}>
       <Space orientation="vertical" style={{width:'100%'}}>
         {error?<Alert type="error" showIcon title={error}/>:null}
         {pending?<Alert type="warning" showIcon title="A previous save needs confirmation. Retry its unchanged request."/>:null}
         {pending?<Button type="primary" loading={busy} disabled={disabled} onClick={()=>void command('retry')}>Retry saved transfer</Button>:null}
-        {!pending&&review?<>
+        {!pending&&review&&identifying?<>
+          <Typography.Text type="secondary">Use the staff request photo to identify the matching Product Master record. Saving a match does not move stock.</Typography.Text>
+          {!posted?<>
+            {searchError?<Alert type="error" showIcon title={searchError}/>:null}
+            <label>Product Master<Select aria-label="Product Master" showSearch={{filterOption:false,onSearch:setQuery}} value={choice}
+              disabled={busy||disabled} style={{width:'100%'}} placeholder="Search name, code or variant"
+              options={options.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' · ')}))}
+              onChange={setChoice}/></label>
+          </>:<Alert type="info" showIcon title="Reverse the posted transfer before changing the product."/>}
+          <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}}>
+            <div><Typography.Text strong>Staff request photo</Typography.Text>
+              {requestPhoto?<Image width="100%" height={150} style={{objectFit:'contain'}} src={requestPhoto} alt="Staff request photo"/>:
+                <div><Typography.Text type="secondary">No request photo</Typography.Text></div>}</div>
+            <div><Typography.Text strong>Product Master reference</Typography.Text>
+              {selected?.imageUrl?<Image width="100%" height={150} style={{objectFit:'contain'}} src={selected.imageUrl} alt="Product Master reference photo"/>:
+                <div><Typography.Text type="secondary">{selected?'This product has no reference photo.':review.productLabel??'Choose a product to compare.'}</Typography.Text></div>}</div>
+          </div>
+          {!posted?<Button type="primary" loading={busy} disabled={!choice||choice===review.productId||disabled} onClick={()=>void command('link')}>Confirm product</Button>:null}
+        </>:null}
+        {!pending&&review&&!identifying?<>
           <Typography.Text strong>{review.from??'Unmapped source'} → {review.to??'Unmapped destination'}</Typography.Text>
           <Typography.Text>Saved quantity: {review.quantity||'Not entered'}</Typography.Text>
           {review.last?<Tag color={posted?'green':'default'}>{posted?'Stock posted':'Transfer reversed'}</Tag>:null}
-          <Typography.Text>{review.productLabel??'No Product Master record linked'}</Typography.Text>
+          <Typography.Text>{review.productLabel??'Identify the Product Master record on the movement first.'}</Typography.Text>
           {posted?<>
             <Typography.Text type="secondary">Reverse this transfer before changing the linked product or saved quantity.</Typography.Text>
             <label>Reversal reason<Input.TextArea aria-label="Reversal reason" disabled={busy||disabled} maxLength={1000} value={note} onChange={event=>setNote(event.target.value)}/></label>
@@ -74,13 +99,7 @@ export function MovementStockTransfer({master,item,disabled,onChanged}:{
               <Button danger loading={busy} disabled={!note.trim()||disabled}>Reverse stock transfer</Button>
             </Popconfirm>
           </>:<>
-            {searchError?<Alert type="error" showIcon title={searchError}/>:null}
-            <label>Product Master<Select aria-label="Product Master" showSearch={{filterOption:false,onSearch:setQuery}} value={choice}
-              disabled={busy||disabled} style={{width:'100%'}} placeholder="Search name, code or variant"
-              options={options.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' · ')}))}
-              onChange={setChoice}/></label>
-            <Button loading={busy} disabled={!choice||choice===review.productId||disabled} onClick={()=>void command('link')}>Save product link</Button>
-            <Typography.Text>Available at Home: {review.available??'Link a product to check'}</Typography.Text>
+            <Typography.Text>Available at Home: {review.available??'Identify the product to check'}</Typography.Text>
             {!review.delivered?<Typography.Text type="secondary">Mark the movement delivered before posting stock.</Typography.Text>:null}
             {!review.eligibleRoute?<Typography.Text type="secondary">This item needs mapped Home and shop locations.</Typography.Text>:null}
             {review.delivered&&review.eligibleRoute&&review.productId&&validQty&&!enough?
@@ -92,7 +111,7 @@ export function MovementStockTransfer({master,item,disabled,onChanged}:{
             </Popconfirm>
           </>}
         </>:null}
-        <Button disabled={busy} onClick={()=>void load()}>Refresh transfer details</Button>
+        <Button disabled={busy} onClick={()=>void load()}>Refresh details</Button>
       </Space>
     </Modal>
   </>;

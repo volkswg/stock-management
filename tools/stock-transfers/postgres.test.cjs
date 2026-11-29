@@ -6,6 +6,7 @@ const endpoint=new URL(process.env.STOCK_DATABASE_URL);
 assert.equal(endpoint.hostname,'127.0.0.1');endpoint.username='postgres';endpoint.password='';
 const owner=new Client({connectionString:endpoint.href});
 const transfer=require('../../src/app/api/movements/[id]/items/[itemId]/stock-transfer/route.ts');
+const movementRoute=require('../../src/app/api/movements/[id]/route.ts');
 const edit=require('../../src/app/api/movements/[id]/items/[itemId]/route.ts');
 const receiving=require('../../src/app/api/orders/[id]/receiving/route.ts');
 const inventory=require('../../src/app/api/products/[id]/inventory/route.ts');
@@ -61,8 +62,21 @@ test('authorization, idempotency and delivered-only rule reject before posting',
  const r=await review(three);
  await json(call(three,cmd(r,'post'),''),428);
  await json(call(three,cmd(r,'post')),409);
- assert.equal((await link(draft,'UAT-TRANSFER-DRAFT')).delivered,false);
- await json(call(draft,cmd(await review(draft,'UAT-TRANSFER-DRAFT'),'post'),undefined,'UAT-TRANSFER-DRAFT'),409);
+ const draftMaster='UAT-TRANSFER-DRAFT', draftPath='/api/movements/'+draftMaster;
+ const deliver=()=>{
+   const req=request(draftPath,'PATCH',{status:'delivered'});
+   req.headers.delete('x-stock-edit-protocol');
+   return movementRoute.PATCH(req,ids(draftMaster));
+ };
+ assert.equal((await json(movementRoute.GET(request(draftPath),ids(draftMaster)),200)).packing[draft],null);
+ await json(deliver(),409);
+ assert.equal((await link(draft,draftMaster)).delivered,false);
+ await json(call(draft,cmd(await review(draft,draftMaster),'post'),undefined,draftMaster),409);
+ const linked=await json(movementRoute.GET(request(draftPath),ids(draftMaster)),200);
+ assert.equal(linked.packing[draft].id,p);
+ assert.equal(linked.packing[draft].active,true);
+ assert.match(linked.packing[draft].label,/UAT Transfer Smoke Chair/);
+ await json(deliver(),200);
  assert.deepEqual(await balance(),['0','0']);
 });
 test('a receipt supplies stock and linking alone never moves it',async()=>{

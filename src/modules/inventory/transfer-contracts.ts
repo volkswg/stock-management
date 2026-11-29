@@ -14,3 +14,8 @@ export type ProductInventory = {
   balances: { locationId: string; locationName: string; quantity: string }[];
   transfers: TransferPosting[];
 };
+
+export type MovementPackingProduct = {
+  id: string; label: string; imageUrl: string; active: boolean;
+};
+export type MovementPacking = Record<string, MovementPackingProduct | null>;
