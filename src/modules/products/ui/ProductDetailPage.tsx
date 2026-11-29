@@ -3,6 +3,7 @@
 import {useEffect,useState} from 'react';
 import {ArrowLeftOutlined,ReloadOutlined} from '@ant-design/icons';
 import {Alert,Button,Card,ConfigProvider,Descriptions,Image,Space,Spin,Typography} from 'antd';
+import {drivePhotoPreview} from '@/shared/lib/drive-photo-preview';
 import type {Product} from '../contracts';
 import {CatalogueRequestError,readCatalogueProduct} from '../browser';
 import {ProductReceiptStock} from '@/modules/inventory/ui/ProductReceiptStock';
@@ -26,6 +27,7 @@ export function ProductDetailPage({productId}:{productId:string}){
  },[productId,refresh]);
  const current=result?.id===productId?result:undefined;
  const product=current?.product;
+ const photo=drivePhotoPreview(product?.imageUrl??'');
  const waiting=loading||!current;
  return <ConfigProvider theme={{token:{colorPrimary:'#157347',colorBgLayout:'#f3f5f4',colorBorderSecondary:'#e1e5e2',borderRadius:6,fontFamily:'Arial, Helvetica, sans-serif'},components:{Table:{headerBg:'#f7f8f7',headerColor:'#66716b'}}}}>
   <div className={styles.shell}><main className={styles.page}>
@@ -36,7 +38,8 @@ export function ProductDetailPage({productId}:{productId:string}){
     {waiting?<Spin tip="Loading product…"><div style={{minHeight:120}}/></Spin>:product?<>
      {product.deletedAt?<Alert type="info" showIcon title="This product is archived. Existing links and receipt history are kept."/>:null}
      <Card title="Product information"><Space align="start" wrap size="large">
-      {product.imageUrl?<Image width={144} height={144} style={{objectFit:'cover'}} src={product.imageUrl} alt={product.productName}/>:null}
+      {photo.preview?<Image width={144} height={144} style={{objectFit:'cover'}} src={photo.preview}
+        preview={{src:drivePhotoPreview(product.imageUrl,1600).preview}} alt={product.productName}/>:null}
       <Descriptions style={{maxWidth:'100%',overflowWrap:'anywhere'}} column={1} items={[
        {key:'id',label:'Product ID',children:product.id},
        {key:'code',label:'Product code',children:product.productCode||'—'},

@@ -1,0 +1,232 @@
+{
+  "baseCommit": "4a888578024fa8f224ff72a773132f36e4a2e109",
+  "scope": "Exact pre-thumbnail-preview source for immutable historical witnesses only.",
+  "edits": {
+    "eslint/receiving-boundaries.mjs": {
+      "beforeSha256": "d83b5145deda1a2bd8d1a72c3d71b36264c56cb58f59303267138f78c309e077",
+      "afterSha256": "ca23848bfd8f7fe0fb0a8aea92b092940addd36de0da51a6312f66b032c81b87",
+      "inverse": [
+        {
+          "start": 11,
+          "count": 1,
+          "before": "  'src/modules/products/ui/ProductDetailPage.tsx': ['react', '@ant-design/icons', 'antd', '../contracts', '../browser', './productMaster.module.css', '@/modules/inventory/ui/ProductReceiptStock'],\n"
+        }
+      ]
+    },
+    "src/app/movements/[id]/MovementDetailPage.tsx": {
+      "beforeSha256": "bc476aa4e02df787eab577b54f5d9a89e98c325fd03e4a20909999e3b370fa9a",
+      "afterSha256": "62fdbe50bb7068ec85ccdb99ca9673bfc751d8e8537ee50ff26f1a5c77db48c7",
+      "inverse": [
+        {
+          "start": 361,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 406,
+          "count": 1,
+          "before": "              {packProduct.imageUrl?<div><Text type=\"secondary\">Product Master reference</Text><br/><Image width={88} height={72} style={{objectFit:'contain'}} src={packProduct.imageUrl} alt=\"Product Master reference photo\"/></div>:null}\n"
+        }
+      ]
+    },
+    "src/app/movements/format.ts": {
+      "beforeSha256": "84bc6ace6f68338308206828c3a4b380029f3b338d658582b4620f8531a7df64",
+      "afterSha256": "05c31ca9ff304d875dda26c4bbdf12444f704b93e2c977eda9ceac9e90638cbe",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 37,
+          "count": 1,
+          "before": "  const driveId =\n    value.match(/[?&]id=([^&]+)/)?.[1] ||\n    value.match(/\\/file\\/d\\/([^/]+)/)?.[1];\n  return driveId\n    ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w${size}`\n    : value;\n"
+        }
+      ]
+    },
+    "src/modules/inventory/product-reference-url.ts": {
+      "beforeSha256": "5d1831f2f94fe95070ca1841a4b365f711d6aefb128d85b5ec394ec7027b86d9",
+      "afterSha256": null,
+      "inverse": [
+        {
+          "start": 0,
+          "count": 0,
+          "before": "// This is intentionally scoped to Product Master reference previews, not staff photos.\nconst driveHost='drive.google.com';\nconst token=/^[A-Za-z0-9_-]{1,200}$/;\nconst queryIdPaths=new Set(['/open','/uc','/thumbnail']);\n\nexport function productReferenceUrls(source: string): { preview: string; driveViewer?: string } {\n  let url:URL;\n  try { url=new URL(source); } catch { return {preview:source}; }\n  if(url.protocol!=='https:'||url.hostname!==driveHost||url.port||url.username||url.password) {\n    return {preview:source};\n  }\n\n  const filePath=url.pathname.match(/^\\/file\\/(?:u\\/\\d+\\/)?d\\/([A-Za-z0-9_-]+)(?:\\/view|\\/preview)?\\/?$/);\n  const id=filePath?.[1] ?? (queryIdPaths.has(url.pathname)?url.searchParams.get('id'):null);\n  if(!id||!token.test(id))return {preview:source};\n\n  const preview=new URL('https://drive.google.com/thumbnail');\n  preview.searchParams.set('id',id);\n  preview.searchParams.set('sz','w600');\n  const viewer=new URL(`https://drive.google.com/file/d/${id}/view`);\n  const key=url.searchParams.get('resourcekey');\n  if(key&&token.test(key)) {\n    preview.searchParams.set('resourcekey',key);\n    viewer.searchParams.set('resourcekey',key);\n  }\n  return {preview:preview.href,driveViewer:viewer.href};\n}\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/ProductReferencePhoto.tsx": {
+      "beforeSha256": "0288e5bf59ca50098b6f7bb7bca836fca5a7608a68d98e415b4f1c27dfd67b06",
+      "afterSha256": "caf3cd5f97d28d5f7c696f8db04da2649d23faebe6f5a186799c91ca85721365",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 1,
+          "before": "import {productReferenceUrls} from '../product-reference-url';\n"
+        },
+        {
+          "start": 8,
+          "count": 1,
+          "before": "  const {preview,driveViewer}=productReferenceUrls(source);\n"
+        },
+        {
+          "start": 11,
+          "count": 1,
+          "before": "    {failed?<div><Typography.Text type=\"secondary\" role=\"status\">Reference photo preview unavailable.</Typography.Text></div>:\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderImageCard.tsx": {
+      "beforeSha256": "c1798e461ae3e5a6c58a0ab710cc3575859cfdf32ecf8429402b491891d8fa6d",
+      "afterSha256": "d0e35f5b0b171feec894a0991af59d65e0db79c9bdd62a17c445be5806dd2173",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 44,
+          "count": 1,
+          "before": "            src={getGoogleDriveThumbnailUrl(image.imageUrl)}\n"
+        },
+        {
+          "start": 71,
+          "count": 0,
+          "before": "\nfunction getGoogleDriveThumbnailUrl(imageUrl: string, size = \"w1600\"): string {\n  const fileIdMatch = imageUrl.match(/\\/file\\/d\\/([^/]+)/) ||\n    imageUrl.match(/^https?:\\/\\/drive\\.google\\.com\\/(?:open|uc|thumbnail)\\?(?:[^&#]*&)*?id=([A-Za-z0-9_-]+)(?:[&#]|$)/);\n  if (fileIdMatch?.[1]) {\n    return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileIdMatch[1])}&sz=${size}`;\n  }\n  return imageUrl;\n}\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderImageGallery.tsx": {
+      "beforeSha256": "4218b145ca23c838153511634a629305f57d9080b1e5389e5e05d23c97af97c7",
+      "afterSha256": "65aea1ecb3e3505340a05756d9474580f7697525b6b1ca9785e768283a2ff6ce",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 63,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 103,
+          "count": 9,
+          "before": "            <div className={styles.nativeImagePreview}>\n              <img\n                alt={activeImage.title}\n                className={styles.nativeImage}\n                src={getGoogleDrivePreviewUrl(activeImage.imageUrl)}\n              />\n"
+        },
+        {
+          "start": 166,
+          "count": 0,
+          "before": "\nfunction getGoogleDrivePreviewUrl(imageUrl: string): string {\n  const fileIdMatch = imageUrl.match(/\\/file\\/d\\/([^/]+)/) ||\n    imageUrl.match(/^https?:\\/\\/drive\\.google\\.com\\/(?:open|uc|thumbnail)\\?(?:[^&#]*&)*?id=([A-Za-z0-9_-]+)(?:[&#]|$)/);\n  if (fileIdMatch?.[1]) {\n    return `https://lh3.googleusercontent.com/d/${encodeURIComponent(\n      fileIdMatch[1],\n    )}?authuser=0`;\n  }\n\n  return imageUrl;\n}\n"
+        }
+      ]
+    },
+    "src/modules/products/ui/ProductDetailPage.tsx": {
+      "beforeSha256": "bd03c429b56b8b05010b12e52eacd1d6dc6992e70636cd1b5c5135dcd3108cb5",
+      "afterSha256": "6eee1c5be896ee8cbd0f223b0db1c649d6976871f7f77e2c24703d025b409122",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 29,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 40,
+          "count": 2,
+          "before": "      {product.imageUrl?<Image width={144} height={144} style={{objectFit:'cover'}} src={product.imageUrl} alt={product.productName}/>:null}\n"
+        }
+      ]
+    },
+    "src/modules/products/ui/ProductMasterPage.tsx": {
+      "beforeSha256": "fb47c869208178e98557faa5b9ab2ab586104293b257614505bcfceeb5ebd10d",
+      "afterSha256": "91da78a34ae34665c2940735cfb3c6b52c9de20aa54cff2ab08cfdc06a2cd39f",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 82,
+          "count": 5,
+          "before": "      {title:'Photo',key:'photo',width:72,render:(_,row)=>row.imageUrl?<Image width={48} height={48} style={{objectFit:'cover'}} src={row.imageUrl} alt={row.productName}/>:<Typography.Text type=\"secondary\">—</Typography.Text>},\n"
+        }
+      ]
+    },
+    "tests/native-postgres/product-master-page.test.mjs": {
+      "beforeSha256": "4d2c79def877b722eed70b9dc6b13eed59f543804b873f64b3d2afe67abc3832",
+      "afterSha256": "380dc40d7dfb894e0d4ac8be748070cbd6c882d80d0b4582bbcfee9e2187f7f3",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 12,
+          "count": 1,
+          "before": "function setup(overrides={}){const calls=[];const api={CatalogueRequestError:RequestError,pendingCatalogueRequest:()=>null,searchCatalogue:async q=>{calls.push(['search',q]);return{products:[structuredClone(product)]};},readCatalogueProduct:async id=>{calls.push(['read',id]);return{product:{...product,revision:'9'}};},updateCatalogueProduct:async(p,input,scope)=>{calls.push(['save',p.revision,structuredClone(input),scope]);return{product:{...p,...input,revision:'10'}};},archiveCatalogueProduct:async()=>{throw Error('Unexpected archive');},retryCatalogueRequest:async()=>{throw Error('Unexpected retry');},...overrides};const h=componentHarness('src/modules/products/ui/ProductMasterPage.tsx',{load:(file,options)=>load(file,{...options,imports:{...options.imports,'../browser':api,'next/link':{__esModule:true,default:'Link'}}})});h.mount(h.module.ProductMasterPage,{});return{h,calls,get tree(){return h.render();},async ready(){await flush();return this.tree;},async edit(){const table=elements(this.tree,'Table')[0];table.props.columns.find(c=>c.key==='actions').render(null,product).props.onClick();await flush();return this.tree;}};}\n"
+        },
+        {
+          "start": 21,
+          "count": 1,
+          "before": " const calls=[];const h=componentHarness('src/modules/products/ui/ProductDetailPage.tsx',{load:(file,options)=>load(file,{...options,imports:{...options.imports,'../browser':{CatalogueRequestError:RequestError,readCatalogueProduct:async id=>{calls.push(id);return read(id);}}}})});h.mount(h.module.ProductDetailPage,{productId:product.id});return{h,calls,get tree(){return h.render();},async ready(){await flush();return this.tree;}};\n"
+        },
+        {
+          "start": 27,
+          "count": 14,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/receiving.test.cjs": {
+      "beforeSha256": "4e7f2df7ece17ad88dc921855915dde983bb6d14185fb11a96f9e3154440ed7d",
+      "afterSha256": "1cfe67a433fe63edadc1214ac81fbc10e45248a27d0ce9b668541800d78dbfcf",
+      "inverse": [
+        {
+          "start": 89,
+          "count": 1,
+          "before": "// Movement Product Master reference previews do not change staff image URLs.\nconst {productReferenceUrls}=require('../../src/modules/inventory/product-reference-url.ts');\n"
+        },
+        {
+          "start": 91,
+          "count": 1,
+          "before": "test('only recognized Drive file links go to the thumbnail and file viewer',()=>{\n"
+        },
+        {
+          "start": 93,
+          "count": 11,
+          "before": "  for(const path of ['/file/d/FILE_x-1/view','/file/u/0/d/FILE_x-1/view','/open?id=FILE_x-1','/uc?id=FILE_x-1&export=view','/thumbnail?id=FILE_x-1&sz=w400'])\n    assert.deepEqual(productReferenceUrls('https://drive.google.com'+path),result);\n"
+        },
+        {
+          "start": 106,
+          "count": 7,
+          "before": "test('preserve Drive resource keys and drop unrelated viewer query parameters',()=>{\n  assert.deepEqual(productReferenceUrls('https://drive.google.com/file/d/FILE_x-1/view?usp=sharing&resourcekey=0-PRIVATE'),{\n    preview:'https://drive.google.com/thumbnail?id=FILE_x-1&sz=w600&resourcekey=0-PRIVATE',\n    driveViewer:'https://drive.google.com/file/d/FILE_x-1/view?resourcekey=0-PRIVATE',\n  });\n"
+        },
+        {
+          "start": 115,
+          "count": 1,
+          "before": "test('direct images and non-file or lookalike URLs do not gain an Open in Drive link',()=>{\n"
+        },
+        {
+          "start": 117,
+          "count": 11,
+          "before": "    '/product-uat-demo.svg', 'https://images.example.test/photo.jpg?id=FILE_1',\n    'https://drive.google.com.evil.test/open?id=FILE_1','https://fake@drive.google.com/open?id=FILE_1',\n    'https://drive.google.com:444/open?id=FILE_1','http://drive.google.com/open?id=FILE_1',\n"
+        },
+        {
+          "start": 129,
+          "count": 3,
+          "before": "  ])assert.deepEqual(productReferenceUrls(source),{preview:source});\n"
+        }
+      ]
+    }
+  }
+}

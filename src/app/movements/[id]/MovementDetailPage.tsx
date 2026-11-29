@@ -359,6 +359,7 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
   const hasPacking=packProduct!==undefined;
   const needsProduct=hasPacking&&!packProduct?.active;
   const requestPhoto=movementImageUrl(record.productImageUrl,900);
+  const referencePhoto=movementImageUrl(packProduct?.imageUrl ?? "",600);
   const noteInputId = `movement-note-${record.movementId}`;
   const quantityInputId = `movement-quantity-${record.movementId}`;
   const changed = nextQuantity !== record.quantity || nextRemark !== record.remark;
@@ -403,7 +404,7 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
           {hasPacking?<div className={styles.packingProduct}>
             <Text strong>1. Identify Product Master item</Text>
             {packProduct?<><a href={'/products/'+encodeURIComponent(packProduct.id)}>{packProduct.label}</a>
-              {packProduct.imageUrl?<div><Text type="secondary">Product Master reference</Text><br/><Image width={88} height={72} style={{objectFit:'contain'}} src={packProduct.imageUrl} alt="Product Master reference photo"/></div>:null}
+              {referencePhoto?<div><Text type="secondary">Product Master reference</Text><br/><Image width={88} height={72} style={{objectFit:'contain'}} src={referencePhoto} preview={{src:movementImageUrl(packProduct.imageUrl,1600)}} alt="Product Master reference photo"/></div>:null}
               {!packProduct.active?<Text type="warning">This product is archived. Choose an active product before packing.</Text>:null}
             </>:<Text type="secondary">Match the staff request photo to an existing product before packing.</Text>}
             <MovementStockTransfer master={record.movementMasterId} item={record.movementId} purpose="identify"

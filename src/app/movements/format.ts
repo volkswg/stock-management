@@ -1,5 +1,6 @@
 import dayjs, { type Dayjs } from "dayjs";
 import utc from "dayjs/plugin/utc";
+import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 
 dayjs.extend(utc);
 const BANGKOK_OFFSET_MINUTES = 7 * 60;
@@ -34,10 +35,5 @@ export function toNumber(value: string): number {
 }
 
 export function movementImageUrl(value: string, size: number): string {
-  const driveId =
-    value.match(/[?&]id=([^&]+)/)?.[1] ||
-    value.match(/\/file\/d\/([^/]+)/)?.[1];
-  return driveId
-    ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w${size}`
-    : value;
+  return drivePhotoPreview(value, size).preview;
 }

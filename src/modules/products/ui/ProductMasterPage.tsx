@@ -3,6 +3,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeftOutlined,ReloadOutlined} from '@ant-design/icons';
 import {Alert,Button,Card,ConfigProvider,Empty,Image,Input,Modal,Popconfirm,Space,Table,Typography} from 'antd';
+import {drivePhotoPreview} from '@/shared/lib/drive-photo-preview';
 import type {Product,ProductInput} from '../contracts';
 import {archiveCatalogueProduct,CatalogueRequestError,pendingCatalogueRequest,readCatalogueProduct,retryCatalogueRequest,searchCatalogue,updateCatalogueProduct} from '../browser';
 import styles from './productMaster.module.css';
@@ -79,7 +80,11 @@ export function ProductMasterPage(){
     <Card>
      <div className={styles.toolbar}><Input.Search className={styles.search} aria-label="Search products" placeholder="Search by product code or name" maxLength={200} value={query} onChange={e=>setQuery(e.target.value)} onSearch={()=>void reloadList(query.trim())} enterButton="Search"/><Button icon={<ReloadOutlined/>} loading={loading} onClick={()=>void reloadList()}>Refresh</Button></div>
      <Table<Product> rowKey="id" loading={loading} dataSource={products} scroll={{x:650}} pagination={{pageSize:10,hideOnSinglePage:true}} locale={{emptyText:<Empty description="No matching products. Create a product from an order item."/>}} columns={[
-      {title:'Photo',key:'photo',width:72,render:(_,row)=>row.imageUrl?<Image width={48} height={48} style={{objectFit:'cover'}} src={row.imageUrl} alt={row.productName}/>:<Typography.Text type="secondary">—</Typography.Text>},
+      {title:'Photo',key:'photo',width:72,render:(_,row)=>{
+       const {preview}=drivePhotoPreview(row.imageUrl,320);
+       return preview?<Image width={48} height={48} style={{objectFit:'cover'}} src={preview}
+         preview={{src:drivePhotoPreview(row.imageUrl,1600).preview}} alt={row.productName}/>:<Typography.Text type="secondary">—</Typography.Text>;
+      }},
       {title:'Product name',dataIndex:'productName',render:(_,row)=><Button type="link" style={{paddingInline:0,height:'auto',maxWidth:360,whiteSpace:'normal',wordBreak:'break-word',textAlign:'left'}} href={'/products/'+encodeURIComponent(row.id)}>{row.productName}</Button>},
       {title:'Code',dataIndex:'productCode',render:value=>value||'—'},
       {title:'Variant',dataIndex:'variant',render:value=>value||'—'},
