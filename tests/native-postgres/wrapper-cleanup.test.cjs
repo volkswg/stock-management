@@ -22,12 +22,12 @@ test('LINE public surface contains only the two live webhook entrypoints',()=>{
  assert.equal(current.calls(),0);assert.equal(previous.calls(),0);
 });
 
-test('webhook composition adds only the lazy shop reader; historical cleanup callbacks stay exact',async()=>{
+test('webhook composition adds explicit shop/location capabilities; historical cleanup callbacks stay exact',async()=>{
  const current=run(fs.readFileSync(server,'utf8')),previous=run(before());
  const events=[{webhookEventId:'SYNTHETIC',type:'message'}],line={},images=()=>undefined,mode=()=> 'quantity_photo',base=()=> 'https://example.invalid';let loads=0;
  const input={events,lineBotService:line,getStorage:()=>{loads++;return {};},getGoogleDriveService:images,getCreateMode:mode,getPublicBaseUrl:base};
  const a=await current.exports.processLineWebhook(input),b=await previous.exports.processLineWebhook(input);
- assert.equal(loads,2);assert.equal(a.events,events);assert.equal(a.line,line);assert.equal(a.images,images);assert.equal(a.mode,mode);assert.equal(a.base,base);assert.deepEqual(plain({...a,contextKeys:a.contextKeys.filter(key=>key!=='shops')}),plain(b));assert.ok(a.contextKeys.includes('shops'));
+ assert.equal(loads,2);assert.equal(a.events,events);assert.equal(a.line,line);assert.equal(a.images,images);assert.equal(a.mode,mode);assert.equal(a.base,base);assert.deepEqual(a.inventoryKeys,['source','destination',...b.inventoryKeys]);assert.deepEqual(plain({...a,inventoryKeys:a.inventoryKeys.filter(key=>!['source','destination'].includes(key)),contextKeys:a.contextKeys.filter(key=>key!=='shops')}),plain(b));assert.ok(a.contextKeys.includes('shops'));
  for(const name of ['createContext','processLineWebhook'])assert.equal(compile(declaration(beforeMovementShopIds(server).toString(),name)),compile(declaration(before(),name).replace(/\bsheets\b/g,'storage')),name);
 });
 

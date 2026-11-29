@@ -10,7 +10,7 @@ a=parser.parse_args();a.artifacts=a.artifacts.resolve();a.snapshot=a.snapshot.re
 root=Path(__file__).resolve().parents[2];fixture=a.snapshot.read_bytes()
 if hashlib.sha256(fixture).hexdigest()!='8d8feb268ca551a71e2953146945fe9f8635dd94fa434bbe374654576fe8e13c':raise SystemExit('Refusing unknown snapshot; use the pinned SYNTHETIC fixture only')
 a.artifacts.mkdir(parents=True,exist_ok=True);log=(a.artifacts/'local-uat.private.log').open('w');docker=shutil.which('docker') or '/opt/homebrew/bin/docker'
-env={'PATH':os.environ['PATH'],'DOCKER_HOST':a.docker_host};container=None;children=[];app=None
+env={'PATH':os.environ['PATH'],'DOCKER_HOST':a.docker_host};container=None;children=[];app=None;history=None
 name='stock-product-uat-'+uuid.uuid4().hex[:10]
 def run(args,body=None,check=True):
  r=subprocess.run([docker,'--host='+a.docker_host,*args],input=body,text=True,capture_output=True,env=env,timeout=180);log.write(r.stdout+r.stderr);log.flush()
@@ -54,11 +54,12 @@ try:
  sql("SET stock.expected_isolation_id='"+isolation+"';"+(root/'tools/product-uat/rollback-empty.sql').read_text())
  assert sql("SELECT to_regclass('stock_operational.products') IS NULL").stdout.strip()=='t'
  sql(settings+migration)
+ history=Path(tempfile.mkdtemp(prefix='pre-location-',dir=a.artifacts));subprocess.run(['python3',str(root/'tools/movement-locations/history-copy.py'),str(history)],check=True)
  port=run(['port',container,'5432/tcp']).stdout.strip().split(':')[-1]
  childenv={'PATH':env['PATH'],'CI':'1','NEXT_TELEMETRY_DISABLED':'1','STOCK_STORAGE':'supabase','STOCK_STAGING_ENABLED':'true','STOCK_ALLOW_LOCAL_TEST_DATABASE':'true','STOCK_TARGET_ISOLATION_ID':isolation,'STOCK_DATABASE_URL':'postgres://stock_test:synthetic-only@127.0.0.1:'+port+'/uat','STOCK_STAGING_AUTH_TOKEN':secrets.token_hex(32)}
  productionenv={**childenv,'STOCK_DATABASE_URL':childenv['STOCK_DATABASE_URL'].replace('/uat','/production_packet')}
- releasecheck=subprocess.run(['node','--test','tools/product-uat/production-release.test.cjs'],cwd=root,env=productionenv,text=True,capture_output=True,timeout=180);log.write(releasecheck.stdout+releasecheck.stderr);log.flush();print(releasecheck.stdout+releasecheck.stderr,flush=True);assert releasecheck.returncode==0,'Production release SQL guards failed'
- r=subprocess.run(['node','--test','tools/product-uat/postgres.test.cjs'],cwd=root,env=childenv,text=True,capture_output=True,timeout=180);log.write(r.stdout+r.stderr);log.flush();print(r.stdout+r.stderr,flush=True);assert r.returncode==0,'Product UAT PostgreSQL tests failed'
+ releasecheck=subprocess.run(['node','--test','tools/product-uat/production-release.test.cjs'],cwd=history,env=productionenv,text=True,capture_output=True,timeout=180);log.write(releasecheck.stdout+releasecheck.stderr);log.flush();print(releasecheck.stdout+releasecheck.stderr,flush=True);assert releasecheck.returncode==0,'Production release SQL guards failed'
+ r=subprocess.run(['node','--test','tools/product-uat/postgres.test.cjs'],cwd=history,env=childenv,text=True,capture_output=True,timeout=180);log.write(r.stdout+r.stderr);log.flush();print(r.stdout+r.stderr,flush=True);assert r.returncode==0,'Product UAT PostgreSQL tests failed'
  assert sql("SET stock.expected_isolation_id='"+isolation+"';"+(root/'tools/product-uat/rollback-empty.sql').read_text(),False).returncode!=0
  # Full private logical recovery includes the new identity high-water state.
  dumped=run(['exec',container,'pg_dump','-U','postgres','-d','uat','--schema=stock_operational','--schema=stock_migration','--schema=stock_configuration']).stdout
@@ -75,7 +76,7 @@ try:
  run(['exec',container,'createdb','-U','postgres','-T','uat','movement_shops'])
  install_movement_shops('movement_shops')
  movementenv={**childenv,'STOCK_DATABASE_URL':childenv['STOCK_DATABASE_URL'].replace('/uat','/movement_shops')}
- r=subprocess.run(['node','--test','tools/movement-shops/postgres.test.cjs'],cwd=root,env=movementenv,text=True,capture_output=True,timeout=180);log.write(r.stdout+r.stderr);log.flush();print(r.stdout+r.stderr,flush=True);assert r.returncode==0,'Movement shop-ID PostgreSQL tests failed'
+ r=subprocess.run(['node','--test','tools/movement-shops/postgres.test.cjs'],cwd=history,env=movementenv,text=True,capture_output=True,timeout=180);log.write(r.stdout+r.stderr);log.flush();print(r.stdout+r.stderr,flush=True);assert r.returncode==0,'Movement shop-ID PostgreSQL tests failed'
  dumped=run(['exec',container,'pg_dump','-U','postgres','-d','movement_shops','--schema=stock_operational','--schema=stock_migration','--schema=stock_configuration']).stdout
  run(['exec',container,'createdb','-U','postgres','movement_shops_restore']);sql(dumped,db='movement_shops_restore')
  proof='SELECT to_jsonb(t)::text FROM stock_operational.movement_details t ORDER BY id;SELECT to_jsonb(t)::text FROM stock_operational.user_state t ORDER BY id;SELECT to_jsonb(t)::text FROM stock_operational.shops t ORDER BY id;SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid=\'stock_operational.movement_details\'::regclass ORDER BY conname;'
@@ -87,7 +88,7 @@ try:
   sql("DO $$DECLARE names text;BEGIN SELECT string_agg(format('%I.%I',schemaname,tablename),',') INTO names FROM pg_tables WHERE schemaname='stock_operational' AND tablename NOT IN ('environment','revision');EXECUTE 'TRUNCATE TABLE '||names||' RESTART IDENTITY CASCADE';END$$;",db='regression')
   install_movement_shops('regression')
   regressionenv={**childenv,'STOCK_DATABASE_URL':childenv['STOCK_DATABASE_URL'].replace('/uat','/regression')}
-  result=subprocess.run(['node','--test',testfile],cwd=root,env=regressionenv,text=True,capture_output=True,timeout=240);log.write(result.stdout+result.stderr);log.flush();print(result.stdout+result.stderr,flush=True);assert result.returncode==0,testfile
+  result=subprocess.run(['node','--test',testfile],cwd=history,env=regressionenv,text=True,capture_output=True,timeout=240);log.write(result.stdout+result.stderr);log.flush();print(result.stdout+result.stderr,flush=True);assert result.returncode==0,testfile
   run(['exec',container,'dropdb','-U','postgres','regression'])
  if not a.serve:
   print(json.dumps({'pass':True,'syntheticLocalOnly':True,'paidResourcesCreated':0,'hostedWrites':0,'guardsAndEmptyInverse':True}));raise SystemExit(0)
@@ -96,6 +97,8 @@ try:
  sql('TRUNCATE stock_operational.products,stock_operational.order_items,stock_operational.orders,stock_operational.commands RESTART IDENTITY CASCADE;',db='uat_browser')
  sql((root/'tools/product-uat/seed.sql').read_text(),db='uat_browser')
  install_movement_shops('uat_browser')
+ settings="SELECT set_config('stock.stock_locations_install','reviewed-stock-locations-v1',false),set_config('stock.movement_locations_install','reviewed-movement-locations-v1',false),set_config('stock.expected_isolation_id',isolation_id::text,false) FROM stock_operational.environment;SELECT set_config('stock.expected_revision',value::text,false) FROM stock_operational.revision;"
+ sql(settings+(root/'supabase/migrations/20261129070649_stock_locations_foundation.sql').read_text()+(root/'supabase/migrations/20261129070651_movement_stock_location_ids.sql').read_text(),db='uat_browser')
  childenv['STOCK_DATABASE_URL']=childenv['STOCK_DATABASE_URL'].replace('/uat','/uat_browser')
  app=Path(tempfile.mkdtemp(prefix='product-uat-app-',dir=a.artifacts))
  for entry in ['src','public'] :shutil.copytree(root/entry,app/entry)
@@ -119,4 +122,5 @@ finally:
   except subprocess.TimeoutExpired:child.kill();child.wait()
  if container:run(['rm','-fv',container],check=False)
  if app:shutil.rmtree(app)
+ if history:shutil.rmtree(history)
  log.close()

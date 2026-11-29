@@ -230,7 +230,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
           </div>
           <header className={styles.pageHeader}>
             <div>
-              <Text className={styles.eyebrow}>Home → {shops.length > 0 ? shops.map(shopLabel).join(" + ") : "Shop"}</Text>
+              <Text className={styles.eyebrow}>{[...new Set(records.map(record=>record.fromLocation).filter(Boolean))].join(" + ") || "Source"} → {shops.length > 0 ? shops.map(shopLabel).join(" + ") : "Shop"}</Text>
               <Title level={1}>Movement details</Title>
               <Text className={styles.movementReference}>{movementMasterId}</Text>
             </div>

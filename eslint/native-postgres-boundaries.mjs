@@ -1,6 +1,7 @@
 import { noDynamicServerBypass } from './orders-boundaries.mjs';
 // Exact named dependencies for the PostgreSQL-only owners; never wildcard feature access.
 const scopes = {
+  "src/modules/inventory/infrastructure/postgres/movement-locations.ts": ["server-only", "@/infrastructure/persistence/postgres/database"],
   "src/infrastructure/persistence/postgres/text.ts": ["server-only"],
   "src/modules/expenses/infrastructure/postgres/movement-shop-directory.ts": ["server-only", "@/infrastructure/persistence/postgres/database"],
   "src/modules/inventory/infrastructure/postgres/movement-shop-aliases.ts": ["server-only", "@/infrastructure/persistence/postgres/database"],
@@ -142,6 +143,8 @@ const scopes = {
   ],
   "src/modules/inventory/infrastructure/postgres/movement-journeys.ts": [
     "../../application/ports/movement-journeys",
+    "./tables",
+    "./movement-locations",
     "../../contracts",
     "./storage",
     "@/infrastructure/persistence/postgres/native-records",
@@ -173,6 +176,7 @@ const scopes = {
   "src/modules/inventory/server.ts": [
     "@/modules/expenses/server",
     "./infrastructure/postgres/movement-shop-aliases",
+    "./infrastructure/postgres/movement-locations",
 
     "./application/adjustments",
     "./application/list-adjustment-employees",

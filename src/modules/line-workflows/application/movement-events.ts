@@ -64,7 +64,9 @@ export async function handleMovementEvent<Bytes>({ event, session, context, driv
             return;
         }
         if (command === MovementStartCommandEnum.CreateMovement) {
-            await replyText(line, event, "📦 Stock movement\nMove products from Home to a shop.\n\nTap Create New to start, or Resume Unfinished to continue.", START_CHOICES);
+            const source=await context.inventory.source();
+            if(!source){await replyText(line,event,'The default movement source needs operator configuration. No movement was started.');return;}
+            await replyText(line, event, `📦 Stock movement\nMove products from ${source.name} to a shop.\n\nTap Create New to start, or Resume Unfinished to continue.`, START_CHOICES);
             return;
         }
         if (command === MovementStartCommandEnum.ResumeMovement) {
@@ -76,15 +78,22 @@ export async function handleMovementEvent<Bytes>({ event, session, context, driv
                 await replyText(line, event, "No unfinished movement was found.", START_CHOICES.slice(0, 1));
             }
             else {
+                if(!resumed.fromLocationId&&(await context.inventory.items(resumed.masterId)).length){await replyText(line,event,'This saved movement needs location mapping by the operator. Your progress is kept.');return;}
+                const source=await context.inventory.source(resumed.fromLocationId);
+                const destination=resumed.shopId?await context.inventory.destination(resumed.shopId,resumed.toLocationId):undefined;
+                if(!source||(resumed.shopId&&!destination)){await replyText(line,event,'The saved movement locations need operator review. Your progress is kept.');return;}
+                resumed={...resumed,fromLocationId:source.id,fromLocationName:source.name,...(destination?{toLocationId:destination.id}:{})};
                 await saveMovementState(context.movements, { ...resumed, lastEventId: eventId }, runtime);
                 await prompt(line, event, resumed, `↩️ Movement resumed\nRef: ${resumed.masterId}\n\n`);
             }
             return;
         }
+        const source=await context.inventory.source();
+        if(!source){await replyText(line,event,'The default movement source needs operator configuration. No movement was started.');return;}
         const masterId = `MOVE-${runtime.createId()}`;
         const next: MovementState = {
             masterId, itemId: `MOVED-${runtime.createId()}`, userId, step: "shop",
-            startedAt: runtime.eventTime(() => event.timestamp), shop: "",
+            startedAt: runtime.eventTime(() => event.timestamp), shop: "",fromLocationId:source.id,fromLocationName:source.name,
             quantity: "", remark: "", imageUrl: "", lastEventId: eventId,
         };
         await saveMovementState(context.movements, next, runtime);
@@ -97,6 +106,11 @@ export async function handleMovementEvent<Bytes>({ event, session, context, driv
             imageUpload.ignored = true;
         return;
     }
+    if(!state.fromLocationId){await replyText(line,event,'This saved movement needs location mapping by the operator. Your progress is kept.');return;}
+    const source=await context.inventory.source(state.fromLocationId);
+    if(!source){await replyText(line,event,'The saved source location is unavailable. Your movement progress is kept.');return;}
+    state={...state,fromLocationName:source.name};
+    if(state.shopId&&state.toLocationId&&!(await context.inventory.destination(state.shopId,state.toLocationId))){await replyText(line,event,'The saved destination location is unavailable. Your movement progress is kept.');return;}
     // Old context JSON and already-visible NJ/YY buttons are resolved only by
     // unique master names or retained labels explicitly linked during backfill.
     if (state.shop && !state.shopId) {
@@ -107,7 +121,9 @@ export async function handleMovementEvent<Bytes>({ event, session, context, driv
             await chooseShop(line, event, state, shops, "The saved destination needs confirmation. Your quantities and upload progress are kept.\n\n", shopPage(text, state.masterId) || 0);
             return;
         }
-        state = { ...state, shopId: shop.id, ...(selected ? { shop: shop.name } : {}) };
+        const mapped=await context.inventory.destination(shop.id);
+        if(!mapped){await replyText(line,event,'This shop needs a stock location configured by the operator. Your movement progress is kept.');return;}
+        state = { ...state, shopId: shop.id,toLocationId:mapped.id, ...(selected ? { shop: shop.name } : {}) };
         await saveMovementState(context.movements, state, runtime);
         if (selected) { await prompt(line, event, state, "Destination confirmed. Continue the pending step.\n\n"); return; }
     }
@@ -125,6 +141,9 @@ export async function handleMovementEvent<Bytes>({ event, session, context, driv
     if (command === "create:order" || command === "create:purchase-order") {
         await prompt(line, event, state, "Please complete your movement before starting an order.\n");
         return;
+    }
+    if(state.shopId&&!state.toLocationId&&state.step!=='shop'){
+        await replyText(line,event,'The saved destination needs location mapping by the operator. Your movement progress is kept.');return;
     }
     if (event.message.type === LineMessageType.Image) {
         const acceptsPhoto = photoOnly
@@ -159,7 +178,9 @@ export async function handleMovementEvent<Bytes>({ event, session, context, driv
             await prompt(line, event, state);
             return;
         }
-        next = { ...next, shop: shop.name, shopId: shop.id, step: photoOnly ? "close_bag" : "quantity" };
+        const destination=await context.inventory.destination(shop.id);
+        if(!destination){await replyText(line,event,'This shop needs a stock location configured by the operator. Your movement progress is kept.');return;}
+        next = { ...next, shop: shop.name, shopId: shop.id,toLocationId:destination.id, step: photoOnly ? "close_bag" : "quantity" };
     }
     else if (state.step === "quantity" || state.step === "close_bag") {
         if ((photoOnly || state.step === "close_bag") && command === "close bag") {
@@ -179,7 +200,7 @@ export async function handleMovementEvent<Bytes>({ event, session, context, driv
         }
     }
     else if (state.step === "bag_closed" && command === "another shop") {
-        next = { ...next, step: "shop", itemId: `MOVED-${runtime.createId()}`, shop: "", shopId: undefined, quantity: "", remark: "", imageUrl: "" };
+        next = { ...next, step: "shop", itemId: `MOVED-${runtime.createId()}`, shop: "", shopId: undefined,toLocationId:undefined, quantity: "", remark: "", imageUrl: "" };
     }
     else if (state.step === "bag_closed" && ["summary", "movement summary"].includes(command)) {
         await context.inventory.sync(state, true);
@@ -264,7 +285,7 @@ async function saveImage<Bytes>({ state, event, eventId, context, drive, line, c
         const now = runtime.eventTime(() => event.timestamp);
         if (imageUpload)
             imageUpload.saveUncertain = true;
-        await context.inventory.append(() => ({ id: state.itemId, masterId: state.masterId, shop: state.shop, shopId: state.shopId, quantity: state.quantity, remark: state.remark, fromLocation: "Home", toLocation: state.shop, imageUrl, status: "created", createdAt: now, updatedAt: now, stockCounted: false, isNewArrival: false }));
+        await context.inventory.append(() => ({ id: state.itemId, masterId: state.masterId, shop: state.shop, shopId: state.shopId, quantity: state.quantity, remark: state.remark, fromLocationId:state.fromLocationId,toLocationId:state.toLocationId,fromLocation: state.fromLocationName||"", toLocation: state.shop, imageUrl, status: "created", createdAt: now, updatedAt: now, stockCounted: false, isNewArrival: false }));
         if (imageUpload)
             Object.assign(imageUpload, { saved: true, saveUncertain: false });
     }
@@ -276,7 +297,7 @@ async function saveImage<Bytes>({ state, event, eventId, context, drive, line, c
     if (createMode === "photo_only") {
         // Do not overwrite session progress after a slow upload. Another event may
         // already have closed the bag or selected the next shop.
-        await promptMovement(line, event, { ...state, step: "close_bag" }, `✅ ${existing ? "Photo already saved" : "Photo saved"}\nRoute: Home → ${savedShop}\n${photoCountText}\nSet this item's quantity and note on the web page.\n\n`, createMode);
+        await promptMovement(line, event, { ...state, step: "close_bag" }, `✅ ${existing ? "Photo already saved" : "Photo saved"}\nRoute: ${state.fromLocationName} → ${savedShop}\n${photoCountText}\nSet this item's quantity and note on the web page.\n\n`, createMode);
         if (imageUpload)
             imageUpload.completed = true;
         return;
@@ -286,14 +307,14 @@ async function saveImage<Bytes>({ state, event, eventId, context, drive, line, c
         quantity: "", remark: "", imageUrl: "", lastEventId: eventId,
     };
     await saveMovementState(context.movements, next, runtime);
-    await promptMovement(line, event, next, `✅ Item saved\nRoute: Home → ${savedShop}\nQuantity: ${state.quantity}\nPhoto: saved\n${photoCountText}${state.remark ? `\nBreakdown / note:\n${state.remark}` : ""}\n\n`);
+    await promptMovement(line, event, next, `✅ Item saved\nRoute: ${state.fromLocationName} → ${savedShop}\nQuantity: ${state.quantity}\nPhoto: saved\n${photoCountText}${state.remark ? `\nBreakdown / note:\n${state.remark}` : ""}\n\n`);
     if (imageUpload)
         imageUpload.completed = true;
 }
 async function summary<Bytes>(line: WorkflowLine<Bytes>, event: LineEvent, context: WorkflowContext, state: MovementState, publicBaseUrl: string): Promise<void> {
     const rows = await context.inventory.items(state.masterId);
     const totals = summarizeMovementJourney(rows), { quantities, totalQuantity } = totals;
-    const shopTotals = Array.from(quantities, ([shop, quantity]) => `• Home → ${shop}: ${quantity}`).join("\n");
+    const shopTotals = Array.from(quantities, ([shop, quantity]) => `• ${state.fromLocationName} → ${shop}: ${quantity}`).join("\n");
     const missingQuantity = totals.missingQuantity();
     const pendingNote = missingQuantity ? `\n\n⚠️ ${missingQuantity} item(s) need quantities. Open the web page to enter notes / quantities.` : "";
     const text = `✅ Movement completed\nRef: ${state.masterId}\n\n${shopTotals || "No items saved."}\n\nItems saved: ${rows.length}\nTotal quantity: ${totalQuantity}${pendingNote}`;
@@ -310,13 +331,13 @@ async function summary<Bytes>(line: WorkflowLine<Bytes>, event: LineEvent, conte
 }
 async function promptMovement<Bytes>(line: WorkflowLine<Bytes>, event: LineEvent, state: MovementState, prefix = "", createMode: MovementCreateMode = "quantity_photo", shops: MovementShop[] = []): Promise<void> {
     if (createMode === "photo_only" && ["quantity", "product_image", "close_bag"].includes(state.step)) {
-        await replyText(line, event, prefix + `📍 Home → ${state.shop}\n\n➡️ Send product photos. Set quantities and notes on the web page afterward.\n➡️ Finished this bag: tap Close Bag.`, [["Close Bag", "close bag"]]);
+        await replyText(line, event, prefix + `📍 ${state.fromLocationName} → ${state.shop}\n\n➡️ Send product photos. Set quantities and notes on the web page afterward.\n➡️ Finished this bag: tap Close Bag.`, [["Close Bag", "close bag"]]);
         return;
     }
     switch (state.step) {
         case "shop": return chooseShop(line, event, state, shops, prefix);
-        case "quantity": return replyText(line, event, prefix + `📍 Home → ${state.shop}\n\n➡️ Send the quantity for one product photo.\nExample: 12\n\nFor a breakdown, put each quantity on a new line:\nขาว 5\nดำ 5\nThe quantities will be added together.`);
-        case "product_image": return replyText(line, event, prefix + `📍 Home → ${state.shop}\nQuantity entered: ${state.quantity}${state.remark ? `\nBreakdown / note:\n${state.remark}` : ""}\n\n⏳ Item not saved yet.\n➡️ Send a product photo to save this item.`);
+        case "quantity": return replyText(line, event, prefix + `📍 ${state.fromLocationName} → ${state.shop}\n\n➡️ Send the quantity for one product photo.\nExample: 12\n\nFor a breakdown, put each quantity on a new line:\nขาว 5\nดำ 5\nThe quantities will be added together.`);
+        case "product_image": return replyText(line, event, prefix + `📍 ${state.fromLocationName} → ${state.shop}\nQuantity entered: ${state.quantity}${state.remark ? `\nBreakdown / note:\n${state.remark}` : ""}\n\n⏳ Item not saved yet.\n➡️ Send a product photo to save this item.`);
         case "close_bag": return replyText(line, event, prefix + `Next for ${state.shop}:\n• Add another item: send its quantity, then its photo.\n• Finished this bag: tap Close Bag.`, [["Close Bag", "close bag"]]);
         case "bag_closed": return replyText(line, event, prefix + `✅ Bag closed for ${state.shop}\n\n➡️ Another Shop: choose a shop and add more items.\n➡️ Summary: finish this movement and view totals.`, [["Another Shop", "another shop"], ["Summary", "summary"]]);
         case "complete": return replyText(line, event, prefix + "✅ Movement completed\nAll saved items are included.\n\n➡️ Tap Create New to start another movement.", START_CHOICES);
@@ -356,7 +377,7 @@ async function chooseShop<Bytes>(line: WorkflowLine<Bytes>, event: LineEvent, st
     for (const [label, target] of [["Previous shops", page - 1], ["More shops", page + 1]] as const) {
         if (target >= 0 && target < pages) items.push({type:"action",action:{type:"postback",label,displayText:label,data:`movement:shops:${encodeURIComponent(state.masterId)}:${target}`}});
     }
-    await line.sendReply(event.replyToken, [{type:"text",text:prefix + (active.length ? "📍 Choose destination shop\nFrom: Home\n\n➡️ Tap a shop." : "No active shops are configured. Ask the operator to update Shop master, then resume this movement."),...(items.length ? {quickReply:{items}} : {})}]);
+    await line.sendReply(event.replyToken, [{type:"text",text:prefix + (active.length ? `📍 Choose destination shop\nFrom: ${state.fromLocationName}\n\n➡️ Tap a shop.` : "No active shops are configured. Ask the operator to update Shop master, then resume this movement."),...(items.length ? {quickReply:{items}} : {})}]);
 }
 
 function shortLabel(name: string): string {

@@ -347,3 +347,42 @@ and [Vercel deployments](https://vercel.com/docs/deployments).
 The installed workflow grants no release permissions. Cloud may implement, test, open PRs
 and prepare packets autonomously; merge, production deployment and any database or
 traffic operation still require their explicit owner authorization.
+
+## Stock-location foundation first (PR #115)
+
+PR #115 is independent of receiving and targets `main`. Install, in order,
+`20261129070649_stock_locations_foundation.sql`, then
+`20261129070651_movement_stock_location_ids.sql`, before deploying its app.
+The existing movement-shop-ID migration is a prerequisite already released in
+production. No Product Master/receiving table is required by the foundation.
+PR #114 is the later consumer and must not recreate or roll back shared locations.
+
+Both installs require the exact `stock.expected_isolation_id` and
+`stock.expected_revision`. Foundation opt-in is
+`stock.stock_locations_install=reviewed-stock-locations-v1`; production additionally
+requires `stock.stock_locations_production=reviewed-production-stock-locations-v1`.
+Movement install uses `stock.movement_locations_install=reviewed-movement-locations-v1`
+and, for production, `stock.movement_locations_production=reviewed-production-movement-locations-v1`.
+Run the existing private recovery/fingerprint and preflight procedure first.
+An existing `stock_locations` is adopted only after strict shape, identity, index,
+privilege, policy and revision-trigger validation; adoption changes no records,
+sequence state, grants or policies. Unexpected layouts abort atomically.
+
+The existing UAT target already has shared locations and receiving installed.
+Preserve its IDs, Home setting, receipt history and identity high-water values;
+do not rerun the old receiving CREATE statements, recreate tables, or apply the
+movement migration twice. Rehearse adoption on a private disposable restore first.
+
+After a separately approved production write/LINE pause, review the explicit
+source-label/shop-ID map using `tools/movement-locations/preflight.sql`; create
+only approved missing location rows; configure Home and backfill using
+`configure-and-backfill.sql` with its exact target/revision/map guards. Historical
+labels and pending session inputs stay intact; no stock ledger entries are inferred.
+Unmapped or ambiguous labels must be resolved before reopening LINE.
+New sessions pin location IDs; changing the default/name never repoints saved work.
+
+`rollback-empty.sql` removes only the unused movement consumer. The separate
+`rollback-foundation-empty.sql` refuses populated or referenced locations and uses
+RESTRICT. Neither receiving rollback nor app rollback may drop shared locations.
+A populated release needs its reviewed inverse/recovery packet, never an empty
+rollback. This branch reordering authorizes no hosted write or deployment.

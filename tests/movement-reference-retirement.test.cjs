@@ -23,7 +23,9 @@ test('public movement response omits the retired field without reading the remov
 test('LINE movement journey reads and inserts omit the internal retired field',async()=>{
  const saved=[];const adapter=createMovementJourneyAdapter({movementDetails:{all:async()=>[{...record}],select:async(_sql,values)=>[record].filter(row=>row.movementMasterId===values[0]),insert:async value=>saved.push(value)}});
  const rows=await adapter.store.readItems('M');assert.equal(rows.length,1);assert.equal(Object.hasOwn(rows[0],'purchaseDetailId'),false);
- await adapter.store.appendItem(()=>({id:'MD2',masterId:'M',shop:'NJ',quantity:'5',remark:'new',fromLocation:'Home',toLocation:'NJ',imageUrl:'',status:'created',createdAt:'',updatedAt:'',stockCounted:false,isNewArrival:false}));
+ const originalMutation=db.requireMutation,locks=[];db.requireMutation=()=>({query:async(sql,values)=>{locks.push({sql,values});return sql.includes('stock_locations')?{rowCount:2,rows:[{id:'1'},{id:'2'}]}:{rowCount:1,rows:[{id:'S1'}]};}});
+ try{await adapter.store.appendItem(()=>({id:'MD2',masterId:'M',shop:'NJ',shopId:'S1',fromLocationId:'1',toLocationId:'2',quantity:'5',remark:'new',fromLocation:'Home',toLocation:'NJ',imageUrl:'',status:'created',createdAt:'',updatedAt:'',stockCounted:false,isNewArrival:false}));}finally{db.requireMutation=originalMutation;}
+ assert.equal(locks.length,2);assert.deepEqual(locks[0].values,['1','2','S1']);assert.equal(saved[0].fromLocationId,'1');assert.equal(saved[0].toLocationId,'2');
  assert.equal(Object.hasOwn(saved[0],'purchaseDetailId'),false);assert.equal(saved[0].quantity,'5');
 });
 test('operator-only removal/inverse are reproducible and fail closed before dropping anything',()=>{

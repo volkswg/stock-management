@@ -61,6 +61,8 @@ export interface WorkflowOrders {
     exists(orderId: string): Promise<boolean>;
 }
 export interface WorkflowInventory {
+    source(locationId?:string):Promise<{id:string;name:string}|undefined>;
+    destination(shopId:string,locationId?:string):Promise<{id:string;name:string}|undefined>;
     items(masterId: string): Promise<MovementJourneyItem[]>;
     sync(state: MovementState, complete?: boolean): Promise<MovementJourneyItem[]>;
     resumable(userId: string): Promise<{

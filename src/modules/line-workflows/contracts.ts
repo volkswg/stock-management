@@ -22,6 +22,9 @@ export type MovementState = {
     startedAt: string;
     shop: string;
     shopId?: string;
+    fromLocationId?: string;
+    fromLocationName?: string;
+    toLocationId?: string;
     quantity: string;
     remark: string;
     imageUrl: string;

@@ -127,3 +127,14 @@ the [immutable prior ownership map](https://github.com/volkswg/stock-management/
 and [historical document index](../refactoring/progress.md#historical-document-index).
 Those old descriptions do not establish a current runtime dependency or authorize
 archive, function or schema removal.
+
+## Shared movement stock locations (review branch)
+
+Inventory owns `stock_locations`, the single movement-location projection,
+configured Home source and movement source/destination IDs. LINE consumes narrow
+Inventory source/destination capabilities and pins IDs in saved sessions. Location
+DDL belongs to the independent PR #115 foundation; it requires neither Products
+nor the receiving ledger. PR #114 consumes that foundation for receiving later.
+No Product/receiving routes are added by #115, and movement creation does not post
+receiving stock. Existing location records and all consumer FKs survive a
+receiving-only rollback. Production remains at the release recorded in the ledger.

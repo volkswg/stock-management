@@ -163,10 +163,12 @@ test('Payroll payments replay safely and stale revisions fail without overwritin
 
 test('Inventory movement transitions, retained deletion, counts and reversal totals',async()=>{
  const account={id:'account-synthetic',shopName:'Synthetic shop'};
+ const setupUrl=new URL(process.env.STOCK_DATABASE_URL);setupUrl.username='postgres';setupUrl.password='';const setupOwner=new Client({connectionString:setupUrl.toString()});await setupOwner.connect();try{await require('../movement-locations/test-setup.cjs').configureTestLocations(setupOwner);}finally{await setupOwner.end();}
  await command(async()=>{
   const identity={masterId:'movement-synthetic',userId:'user',startedAt:'2026-11-01T01:00:00.000Z'};
   await inventory.synchronizeMovementJourney(service,identity);
-  await inventory.appendMovementJourneyItem(service,()=>({id:'movement-item-synthetic',masterId:identity.masterId,shop:account.shopName,quantity:'3',remark:'',fromLocation:'',toLocation:'',imageUrl:'https://example.test/photo',status:'created',createdAt:identity.startedAt,updatedAt:identity.startedAt,stockCounted:true,isNewArrival:true}));
+  const source=await inventory.readMovementSource(),destination=await inventory.readMovementDestination(shopId);assert.ok(source&&destination);
+  await inventory.appendMovementJourneyItem(service,()=>({shopId,fromLocationId:source.id,toLocationId:destination.id,id:'movement-item-synthetic',masterId:identity.masterId,shop:account.shopName,quantity:'3',remark:'',fromLocation:'',toLocation:'',imageUrl:'https://example.test/photo',status:'created',createdAt:identity.startedAt,updatedAt:identity.startedAt,stockCounted:true,isNewArrival:true}));
   await inventory.synchronizeMovementJourney(service,identity,true);
   const delivered=await inventory.markMovementDelivered({storage:service,movementMasterId:identity.masterId});assert.ok(delivered);
   const count=await inventory.saveMonthlyStockCount({account,storage:service,month:'2026-11',physicalCount:3,note:'',updatedBy:'synthetic'});assert.equal(count.physicalCount,3);

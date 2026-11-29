@@ -10,6 +10,7 @@ export function createMovementStore(storage: Pick<Storage, "movementMasters" | "
   function itemReference(record: Detail): MovementItemReference {
     return { remark: () => cell(record.remark), delete: () => storage.movementDetails.softDelete(record), edit() {
       const next = { ...record };
+      delete next.fromLocationId;delete next.toLocationId;
       return { quantity: v => { next.quantity = v; }, remark: v => { next.remark = v; }, stockCounted: v => { next.stockCounted = v; }, isNewArrival: v => { next.isNewArrival = v; }, image: v => { next.productImageUrl = v; }, updatedAt: v => { next.updatedAt = v; }, save: () => storage.movementDetails.update(record, next) };
     } };
   }
@@ -74,6 +75,7 @@ function rowToMovementMaster(
     createdAt: cell(row.createdAt),
     updatedAt: cell(row.updatedAt),
     itemCount: details.length,
+    sourceLocations: [...new Set(details.map(detail=>detail.fromLocation).filter(Boolean))],
     ...(details.some(detail => detail.shopId) ? {
       shopIdQuantities: quantitiesBy(details.filter(detail => detail.shopId), detail => detail.shopId!),
       unlinkedShopQuantities: quantitiesBy(details.filter(detail => !detail.shopId), detail => detail.shopName || "Unknown"),

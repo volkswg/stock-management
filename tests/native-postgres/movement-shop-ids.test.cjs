@@ -10,7 +10,7 @@ const runtime={now:()=> '2026-11-22T01:00:00.000Z',createId:(()=>{let id=0;retur
 function fixture(shops=[{id:'S1',name:'Renamed NJ',active:true,aliases:['NJ']},{id:'S2',name:'YY',active:true,aliases:[]}],state){
  let saved=state;const writes=[],items=[],replies=[];let uploads=0;
  const snapshot={latestForReading:()=>saved?{id:'state',referenceId:saved.masterId,step:saved.step,context:JSON.stringify(saved)}:undefined,findForWriting:()=>saved?{id:'state',referenceId:saved.masterId}:undefined,nextIdentifier:async()=> 'state',eraseMovement:async()=>{saved=undefined;},writeMovement:async(_,value)=>{saved=JSON.parse(value.context);writes.push(saved);}};
- const context={shops:async()=>shops,sessions:{findLatest:async()=>undefined},movements:{read:async()=>snapshot},inventory:{sync:async()=>items,items:async()=>items,resumable:async()=>undefined,append:async read=>items.push(read())},photoContext:async()=>({sessions:snapshot,items:()=>items})};
+ const context={shops:async()=>shops,sessions:{findLatest:async()=>undefined},movements:{read:async()=>snapshot},inventory:{source:async id=>({id:id||'1',name:'Home'}),destination:async shopId=>shops.some(s=>s.id===shopId&&!s.deleted)?{id:shopId==='S1'?'2':'3',name:shops.find(s=>s.id===shopId).name}:undefined,sync:async()=>items,items:async()=>items,resumable:async()=>undefined,append:async read=>items.push(read())},photoContext:async()=>({sessions:snapshot,items:()=>items})};
  const line={sendReply:async(_,messages)=>replies.push(...messages),downloadMessageContent:async()=>({contentType:'image/jpeg',bytes:Buffer.from('synthetic')})};
  const drive=()=>({uploadImage:async()=>{uploads++;return{id:'synthetic',webViewLink:'https://example.test/synthetic'};}});
  let serial=0;
@@ -22,7 +22,7 @@ function fixture(shops=[{id:'S1',name:'Renamed NJ',active:true,aliases:['NJ']},{
  }
  return{send,event,context,items,replies,writes,get state(){return saved;},get uploads(){return uploads;}};
 }
-const oldState=(extra={})=>({masterId:'M1',itemId:'D1',userId:'user',step:'product_image',startedAt:runtime.now(),shop:'NJ',quantity:'7',remark:'original note',imageUrl:'https://example.test/already-uploaded',lastEventId:'previous',...extra});
+const oldState=(extra={})=>({fromLocationId:'1',fromLocationName:'Home',toLocationId:extra.shopId?(extra.shopId==='S1'?'2':'3'):undefined,masterId:'M1',itemId:'D1',userId:'user',step:'product_image',startedAt:runtime.now(),shop:'NJ',quantity:'7',remark:'original note',imageUrl:'https://example.test/already-uploaded',lastEventId:'previous',...extra});
 const selection=(master,id)=>`movement:shop:${encodeURIComponent(master)}:${encodeURIComponent(id)}`;
 
 test('LINE lists active master names, submits stable IDs and persists the selected identity',async()=>{
@@ -126,4 +126,28 @@ test('late repeated destination callbacks with new event IDs cannot become quant
  const f=fixture([{id:'SHOP-456',name:'NJ',active:true,aliases:[]}]);await f.send('create:new-movement');const data=selection(f.state.masterId,'SHOP-456');await f.send(data,{postback:true});const before=JSON.stringify(f.state),writes=f.writes.length;
  await f.send(data,{postback:true,id:'different-provider-event'});assert.equal(JSON.stringify(f.state),before);assert.equal(f.writes.length,writes);assert.equal(f.state.step,'quantity');assert.equal(f.state.quantity,'');
  await f.send(`movement:shops:${f.state.masterId}:0`,{postback:true});assert.equal(JSON.stringify(f.state),before);assert.equal(f.uploads,0);
+});
+test('configured source name replaces Home and pending retries keep their warehouse identity',async()=>{
+ const f=fixture();let defaultId='9007199254740993',name='Central warehouse';const calls=[];
+ f.context.inventory.source=async id=>{calls.push(id);return{id:id||defaultId,name};};
+ await f.send('create:movement');assert.match(f.replies.at(-1).text,/Central warehouse/);assert.doesNotMatch(f.replies.at(-1).text,/Home/);
+ await f.send('create:new-movement');assert.equal(f.state.fromLocationId,defaultId);const pinned=defaultId;await f.send(selection(f.state.masterId,'S1'),{postback:true});assert.equal(f.state.toLocationId,'2');
+ defaultId='8';name='Renamed warehouse';await f.send('6');await f.send('',{image:true,id:'location-photo'});assert.equal(f.items[0].fromLocationId,pinned);assert.equal(f.items[0].toLocationId,'2');assert.equal(f.items[0].fromLocation,'Renamed warehouse');assert.equal(f.uploads,1);await f.send('',{image:true,id:'location-photo'});assert.equal(f.uploads,1);assert.equal(f.items.length,1);assert.ok(calls.includes(pinned));
+});
+test('missing default or unavailable pinned locations stop before any provider activity',async()=>{
+ const empty=fixture();empty.context.inventory.source=async()=>undefined;await empty.send('create:new-movement');assert.equal(empty.writes.length,0);assert.equal(empty.items.length,0);assert.match(empty.replies.at(-1).text,/configuration/);
+ for(const unavailable of ['source','destination']){const f=fixture(undefined,oldState({shopId:'S1',imageUrl:''}));f.context.inventory[unavailable]=async()=>undefined;await f.send('',{image:true});assert.equal(f.uploads,0);assert.equal(f.items.length,0);assert.equal(f.writes.length,0);assert.match(f.replies.at(-1).text,/unavailable/);}
+});
+test('unmapped legacy sessions retain their upload and require explicit operator mapping',async()=>{
+ const f=fixture(undefined,oldState({fromLocationId:undefined,fromLocationName:undefined}));await f.send('',{image:true});assert.equal(f.uploads,0);assert.equal(f.writes.length,0);assert.equal(f.state.imageUrl,oldState().imageUrl);assert.match(f.replies.at(-1).text,/location mapping/);
+});
+test('new photo-only rows preserve source and destination IDs without quantity inference',async()=>{
+ const f=fixture();await f.send('create:new-movement',{},'photo_only');await f.send(selection(f.state.masterId,'S1'),{postback:true},'photo_only');for(const id of ['loc-photo-one','loc-photo-two'])await f.send('',{image:true,id},'photo_only');assert.equal(f.items.length,2);assert.ok(f.items.every(i=>i.fromLocationId==='1'&&i.toLocationId==='2'&&i.quantity===''));assert.notEqual(f.items[0].id,f.items[1].id);
+});
+test('saved location identities reject malformed IDs and incomplete destination bindings',async()=>{
+ for(const change of [{fromLocationId:'0'},{fromLocationId:'9223372036854775808'},{toLocationId:[]},{fromLocationId:undefined,toLocationId:'2',shopId:'S1'}]){const f=fixture(undefined,oldState(change));await assert.rejects(readMovementSession(f.context.movements,'user','e'),/location identit/);}
+});
+test('quantity and image edits preserve location references without trying to rewrite immutable IDs',async()=>{
+ const record={id:'D1',movementMasterId:'M1',fromLocationId:'9007199254740993',toLocationId:'2',quantity:'3',remark:''};let patch;
+ const store=createMovementStore({movementDetails:{select:async()=>[record],update:async(_,value)=>{patch=value;}}});const details=await store.readDetails('edit','M1'),edit=details.find('D1','M1').edit();edit.quantity('7');edit.image('https://example.test/new');await edit.save();assert.equal(patch.quantity,'7');assert.equal(patch.productImageUrl,'https://example.test/new');assert.equal(Object.hasOwn(patch,'fromLocationId'),false);assert.equal(Object.hasOwn(patch,'toLocationId'),false);assert.equal(record.fromLocationId,'9007199254740993');
 });
