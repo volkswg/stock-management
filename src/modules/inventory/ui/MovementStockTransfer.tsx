@@ -5,6 +5,7 @@ import {Alert,Button,Image,Input,Modal,Popconfirm,Select,Space,Tag,Typography} f
 import {searchCatalogue} from '@/modules/products/browser';
 import type {Product} from '@/modules/products/contracts';
 import type {TransferCommand, TransferReview} from '../transfer-contracts';
+import {ProductReferencePhoto} from './ProductReferencePhoto';
 import {pendingTransfer,readTransfer,retryTransfer,saveTransfer,transferPath} from '../transfer-browser';
 
 const message=(error:unknown)=>error instanceof Error?error.message:'Could not load stock transfer.';
@@ -82,7 +83,7 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
               {requestPhoto?<Image width="100%" height={150} style={{objectFit:'contain'}} src={requestPhoto} alt="Staff request photo"/>:
                 <div><Typography.Text type="secondary">No request photo</Typography.Text></div>}</div>
             <div><Typography.Text strong>Product Master reference</Typography.Text>
-              {selected?.imageUrl?<Image width="100%" height={150} style={{objectFit:'contain'}} src={selected.imageUrl} alt="Product Master reference photo"/>:
+              {selected?.imageUrl?<ProductReferencePhoto key={selected.id+':'+selected.imageUrl} source={selected.imageUrl}/>:
                 <div><Typography.Text type="secondary">{selected?'This product has no reference photo.':review.productLabel??'Choose a product to compare.'}</Typography.Text></div>}</div>
           </div>
           {!posted?<Button type="primary" loading={busy} disabled={!choice||choice===review.productId||disabled} onClick={()=>void command('link')}>Confirm product</Button>:null}
