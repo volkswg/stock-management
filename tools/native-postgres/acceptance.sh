@@ -257,14 +257,15 @@ pg createdb -U postgres -T np_movement_shops np_scoped_reads
 native_run np_scoped_reads tools/native-postgres/scoped-reads.test.cjs
 
 # Current movement-location owners run only on their real installed schema.
-for database in np_location_current np_location_app np_location_line; do
+# Keep both layouts on independent, clean databases. Each app/LINE suite writes fixtures.
+for database in np_location_current np_location_app np_location_line np_location_type_app np_location_type_line; do
  pg createdb -U postgres -T np_payments_retired "$database"
  pg psql -U postgres -d "$database" -v ON_ERROR_STOP=1 <<'SQL'
 DO $$DECLARE names text;BEGIN SELECT string_agg(format('%I.%I',schemaname,tablename),',') INTO names FROM pg_tables WHERE schemaname='stock_operational' AND tablename NOT IN ('environment','revision');EXECUTE 'TRUNCATE TABLE '||names||' RESTART IDENTITY CASCADE';END$$;
 SQL
  install_movement_shop_schema "$database"
 done
-for database in np_location_app np_location_line; do
+for database in np_location_app np_location_line np_location_type_app np_location_type_line; do
  {
   printf "SELECT set_config('stock.movement_locations_install','reviewed-movement-locations-v1',false);\n"
   printf "SELECT set_config('stock.expected_isolation_id',isolation_id::text,false) FROM stock_operational.environment;\n"
@@ -291,7 +292,6 @@ echo 'PASS: CURRENT location IDs, guarded backfill, LINE/web/provider safety and
 pg createdb -U postgres -T np_location_current np_location_type
 STOCK_CURRENT_LOCATION_TYPE=1 native_run np_location_type tools/location-type/postgres.test.cjs
 for database in np_location_type_app np_location_type_line; do
- pg createdb -U postgres -T np_location_app "$database"
  {
   printf "SELECT set_config('stock.location_type_install','reviewed-location-type-enum-v1',false);\n"
   printf "SELECT set_config('stock.expected_isolation_id',isolation_id::text,false) FROM stock_operational.environment;\n"

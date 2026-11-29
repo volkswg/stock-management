@@ -112,7 +112,7 @@
     },
     "tools/native-postgres/acceptance.sh": {
       "beforeSha256": "0de5d6963a1acec204b52bc83921e85b5ce0783f7a06d01e96d02cddbc69462f",
-      "afterSha256": "395d29c7cbb86070c2ee77e581772fe87f1b1e6ae4647b8905cdd2ec68d04975",
+      "afterSha256": "03d8718feadedb91e80fc07d3935e3a759e8ec17aca247049ae342e70f18d8b5",
       "inverse": [
         {
           "start": 2,
@@ -125,8 +125,18 @@
           "before": " if [[ -z \"$source_override\" && \"${STOCK_CURRENT_MOVEMENT_LOCATIONS:-}\" != 1 ]]; then source_override=\"$location_history\"; fi\n"
         },
         {
-          "start": 288,
-          "count": 24,
+          "start": 259,
+          "count": 2,
+          "before": "for database in np_location_current np_location_app np_location_line; do\n"
+        },
+        {
+          "start": 267,
+          "count": 1,
+          "before": "for database in np_location_app np_location_line; do\n"
+        },
+        {
+          "start": 289,
+          "count": 23,
           "before": ""
         }
       ]
