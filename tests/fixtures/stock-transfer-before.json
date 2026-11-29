@@ -150,6 +150,17 @@
         }
       ]
     },
+    "tests/native-postgres/api-fields.test.cjs": {
+      "beforeSha256": "2b4087a1475951adc21136da774f63b89a958de3dc0f5f5b3ebb003ef848b7f3",
+      "afterSha256": "9ec39200225ec9e36ea00feee1851d20eea378a73e5204dd0b533ba263f7c3a1",
+      "inverse": [
+        {
+          "start": 54,
+          "count": 1,
+          "before": " const imports={'@/composition/postgres/route':{withPersistence:handler=>handler},'next/server':{NextResponse:Response},'@/composition/postgres/service':{createBusinessDatabase:()=>f.storage},'@/modules/expenses/server':expenseBindings,'@/modules/inventory/server':inventoryOwner,'@/modules/sales/server':sales,'@/shared/lib/is-record':require('../../src/shared/lib/is-record.ts'),'@/config':{getConfig:()=>({})},'@/composition/loyverse-accounts':{listLoyverseAccounts:async()=>[{id:'AC',shopName:'Mapped account'}]}};\n"
+        }
+      ]
+    },
     "tests/native-postgres/product-uat-gateway.test.cjs": {
       "beforeSha256": "ee10ac9bd82ad3462861d97c53da095071d7506e02dec022099b34f04c1168b6",
       "afterSha256": "74074f4bf38409201ced1bbd7faa367884e56ecab87050503811b513ce9809f2",
@@ -158,6 +169,17 @@
           "start": 15,
           "count": 10,
           "before": ""
+        }
+      ]
+    },
+    "tools/migration/verify-build.sh": {
+      "beforeSha256": "a699611ceab008050ac1033bc347ac5d9ccb891915b03f55acda50f36c956bf8",
+      "afterSha256": "15cbf7d1b2a80b2fc3cfc10d67904c64b00259cfbd2dbc0aba4e13974a4220c8",
+      "inverse": [
+        {
+          "start": 22,
+          "count": 1,
+          "before": "additions=['/api/products/route','/api/products/[id]/route','/api/orders/[id]/items/[itemId]/product/route','/products/page','/products/[id]/page','/api/orders/[id]/receiving/route','/api/stock/locations/route','/api/products/[id]/stock/route']\n"
         }
       ]
     },
