@@ -384,3 +384,50 @@ test('native cost-override deletion retains payload, repeats safely and permits 
   assert.ok(records.find(r=>r.id===first.id).deletedAt);assert.equal(records.find(r=>r.id===first.id).averageItemCost,'2.5');assert.equal(records.find(r=>r.id===first.id).note,'retained');assert.equal(records.find(r=>r.id===next.id).deletedAt,null);
  });
 });
+
+test('successive bulk quantity saves return fresh tokens without another GET and still reject concurrent edits', async () => {
+ const {createHash}=require('node:crypto');
+ const detail=require('../../src/app/api/orders/[id]/route.ts');
+ const bulk=require('../../src/app/api/orders/[id]/items/route.ts');
+ const id='repeat-quantity-edit',path='/api/orders/'+id,scope=path+'/items';
+ const ctx={params:Promise.resolve({id})};
+ await command(async()=>{
+  await orders.createOrder({storage:service,id,createdBy:'synthetic'});
+  for(const photo of ['a','b'])await orders.createOrderItem({storage:service,orderId:id,imageUrl:'https://example.invalid/'+photo,quoteQuantity:'1',createdBy:'synthetic'});
+ });
+ const headers={...auth,'x-stock-edit-protocol':'row-v1'};
+ const viewed=await detail.GET(new Request('https://example.invalid'+path,{headers}),ctx);
+ assert.equal(viewed.status,200);
+ const original=await viewed.json();
+ const [item,sibling]=original.order.productImages;
+ const target=scope+'/'+item.id;
+ const previous=original.stockEditRows.find(r=>r.scope===target);
+ assert.ok(previous);
+ const encode=r=>'"stock-batch-v1-'+createHash('sha256').update(JSON.stringify([[r.scope,r.token]])).digest('hex')+'"';
+ const send=(fields,token,key=crypto.randomUUID())=>bulk.PATCH(new Request('https://example.invalid'+scope,{method:'PATCH',headers:{...headers,'content-type':'application/json','Idempotency-Key':key,'If-Match':encode(token),'x-stock-edit-scope':scope},body:JSON.stringify({items:[{id:item.id,...fields}]})}),ctx);
+ const replayKey=crypto.randomUUID();
+ const first=await send({quoteQuantity:8},previous,replayKey);
+ assert.equal(first.status,200,await first.clone().text());
+ const quoteBody=await first.text(),quote=JSON.parse(quoteBody);
+ assert.equal(quote.items[0].quoteQuantity,'8');
+ assert.deepEqual(quote.stockEditRows.map(r=>r.scope),[target]);
+ assert.notEqual(quote.stockEditRows[0].token,previous.token);
+ // A sibling can change while we edit this item; the quote response is our
+ // only source for the second save's token, as in the live browser.
+ await command(()=>orders.updateOrderItemProductCode({storage:service,orderId:id,orderItemId:sibling.id,productCode:'Unrelated edit'}));
+ const next=await send({deliveredQuantity:6},quote.stockEditRows[0]);
+ assert.equal(next.status,200,await next.clone().text());
+ const delivered=await next.json();
+ assert.equal(delivered.items[0].deliveredQuantity,'6');
+ assert.deepEqual(delivered.stockEditRows.map(r=>r.scope),[target]);
+ assert.notEqual(delivered.stockEditRows[0].token,quote.stockEditRows[0].token);
+ // The successful body (including its original token) remains byte-for-byte
+ // replayable, but a different operation using an older view must still fail.
+ assert.equal(await (await send({quoteQuantity:8},previous,replayKey)).text(),quoteBody);
+ const stale=await send({quoteQuantity:99},quote.stockEditRows[0]);
+ assert.equal(stale.status,409);
+ assert.equal((await stale.json()).code,'stock_revision_conflict');
+ const final=await send({quoteQuantity:9},delivered.stockEditRows[0]);
+ assert.equal(final.status,200,await final.clone().text());
+ assert.equal((await final.json()).items[0].quoteQuantity,'9');
+});

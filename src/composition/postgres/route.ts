@@ -103,15 +103,19 @@ export function withPersistence<Args extends unknown[], Result extends Response>
       const stored = await execute<StoredResponse>(kind,request.headers.get("Idempotency-Key") || "",hashIntent({query:new URL(request.url).search,body:await requestIntent(request)}),async () => {
         const expected=request.headers.get("If-Match");
         const suppliedScope=request.headers.get("x-stock-edit-scope");
+        // Capture the edited scopes before the handler consumes the request body.
+        // Resolve their new revisions only after the handler succeeds.
+        const targets = request.headers.get("x-stock-edit-protocol") === "row-v1"
+          ? await mutationRows(request) : undefined;
         if (expected?.startsWith('"stock-batch-v1-')) {
           const path = new URL(request.url).pathname;
           if (request.method !== "PATCH" || !/^\/api\/orders\/[^/]+\/items$/.test(path) || suppliedScope !== path ||
-            !/^"stock-batch-v1-[a-f0-9]{64}"$/.test(expected) || expected !== await batchRevision(request)) throw new EditRevisionConflict();
+            !/^"stock-batch-v1-[a-f0-9]{64}"$/.test(expected) || expected !== await batchRevision(request, targets)) throw new EditRevisionConflict();
         } else if (expected?.startsWith('"stock-row-v1-')) {
           const row = await mutationRow(request);
           if (!row || suppliedScope !== row.scope || !/^"stock-row-v1-[a-f0-9]{64}"$/.test(expected) ||
             (await rowTokens([row]))[0]?.token !== expected) throw new EditRevisionConflict();
-        } else if (!expected && request.headers.get("x-stock-edit-protocol") === "row-v1" && (await mutationRows(request)).length) {
+        } else if (!expected && targets?.length) {
           throw new PersistenceFailure(428,"Read this record before editing. Refresh and review your edit.");
         } else if (suppliedScope) {
           const resource=editScope(request);
@@ -124,7 +128,7 @@ export function withPersistence<Args extends unknown[], Result extends Response>
         if (response.status >= 400) throw new RejectedResponse(response);
         response.headers.set("x-stock-revision",await readRevision());
         await setEditRevision(request,response);
-        response = await withRowTokens(request,response);
+        response = await withRowTokens(request,response,targets);
         return { status:response.status,body:Buffer.from(await response.clone().arrayBuffer()).toString("base64"),headers:[...response.headers.entries()] };
       });
       return restore(stored) as Result;
