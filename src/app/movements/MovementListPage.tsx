@@ -320,7 +320,7 @@ function MovementCard({ movement }: { movement: ProductMovementMasterRecord }) {
         <span><strong>{movement.itemCount.toLocaleString()}</strong> items</span>
         <span><strong>{toNumber(movement.totalQuantity).toLocaleString()}</strong> units</span>
       </div>
-      <div className={styles.movementShops}><span>Home →</span><ShopTotals totals={movement.shopQuantities} /></div>
+      <div className={styles.movementShops}><span>{movement.sourceLocations?.join(" + ") || "Source"} →</span><ShopTotals totals={movement.shopQuantities} /></div>
       {movement.deliverDateTime ? <div className={styles.deliveredAt}>Delivered {formatBangkokDateTime(movement.deliverDateTime)}</div> : null}
       <span className={styles.openDetail}>View movement <RightOutlined aria-hidden="true" /></span>
     </Link>

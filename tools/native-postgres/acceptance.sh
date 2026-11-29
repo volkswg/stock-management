@@ -1,5 +1,7 @@
 # Sourced after the pinned predecessor has independently proved the final schema.
 # Older table-layout campaigns keep their original source and assertions.
+location_history=$(mktemp -d "$PWD/pre-location-source.XXXXXX")
+python3 "$STOCK_NATIVE_ROOT/tools/movement-locations/history-copy.py" "$location_history"
 receipt_history=$(mktemp -d "$PWD/pr98-payment-source.XXXXXX")
 python3 "$STOCK_NATIVE_ROOT/tools/native-postgres/receipt-payment-history-copy.py" "$receipt_history"
 install_receipt_jsonb(){
@@ -39,9 +41,11 @@ install_movement_shop_schema(){
 }
 native_run(){
  local database=$1; shift
+ local source_override="${STOCK_NATIVE_SOURCE_OVERRIDE:-}"
+ if [[ -z "$source_override" && "${STOCK_CURRENT_MOVEMENT_LOCATIONS:-}" != 1 ]]; then source_override="$location_history"; fi
  if [[ -z "${STOCK_NATIVE_SOURCE_OVERRIDE:-}" ]]; then install_movement_shop_schema "$database"; fi
  local target; target=$(identity "$database")
- (cd "${STOCK_NATIVE_SOURCE_OVERRIDE:-$STOCK_NATIVE_ROOT}" && env -i PATH="$PATH" NODE_PATH="${NODE_PATH:-}" STOCK_CHROMIUM_EXECUTABLE="${STOCK_CHROMIUM_EXECUTABLE:-/usr/bin/google-chrome}" STOCK_TARGET_ISOLATION_ID="$target" STOCK_STORAGE=supabase STOCK_STAGING_ENABLED=true STOCK_ALLOW_LOCAL_TEST_DATABASE=true STOCK_DATABASE_URL="postgres://stock_test:synthetic-only@127.0.0.1:$port/$database" STOCK_STAGING_AUTH_TOKEN=synthetic-authorization-token-32-characters node --test "$@")
+ (cd "${source_override:-$STOCK_NATIVE_ROOT}" && env -i PATH="$PATH" NODE_PATH="${NODE_PATH:-}" STOCK_CHROMIUM_EXECUTABLE="${STOCK_CHROMIUM_EXECUTABLE:-/usr/bin/google-chrome}" STOCK_TARGET_ISOLATION_ID="$target" STOCK_STORAGE=supabase STOCK_STAGING_ENABLED=true STOCK_ALLOW_LOCAL_TEST_DATABASE=true STOCK_DATABASE_URL="postgres://stock_test:synthetic-only@127.0.0.1:$port/$database" STOCK_STAGING_AUTH_TOKEN=synthetic-authorization-token-32-characters node --test "$@")
 }
 native_run np_records tools/native-postgres/records.test.cjs
 install_receipt_jsonb np_application
@@ -69,7 +73,7 @@ SQL
 done
 cmp "$artifacts/bill-identity-np_bill.txt" "$artifacts/bill-identity-np_bill_restore.txt"
 echo 'PASS: order-bill identity app, guarded conversion/inverse and sequence recovery'
-echo 'PASS: CURRENT PostgreSQL-only owners on fresh final-schema clones, legacy mapper execution revoked'
+echo 'PASS: exact pre-location owners on earlier schema layouts; current standalone location owners run below'
 
 # Separate fresh clone: released order-bill identity plus proposed user-state identity.
 pg createdb -U postgres -T sd_base np_sessions
@@ -247,3 +251,34 @@ native_run np_movement_shops tools/movement-shops/postgres.test.cjs
 # predecessor-result comparisons and measured database-result reduction.
 pg createdb -U postgres -T np_movement_shops np_scoped_reads
 native_run np_scoped_reads tools/native-postgres/scoped-reads.test.cjs
+
+# Current movement-location owners run only on their real installed schema.
+for database in np_location_current np_location_app np_location_line; do
+ pg createdb -U postgres -T np_payments_retired "$database"
+ pg psql -U postgres -d "$database" -v ON_ERROR_STOP=1 <<'SQL'
+DO $$DECLARE names text;BEGIN SELECT string_agg(format('%I.%I',schemaname,tablename),',') INTO names FROM pg_tables WHERE schemaname='stock_operational' AND tablename NOT IN ('environment','revision');EXECUTE 'TRUNCATE TABLE '||names||' RESTART IDENTITY CASCADE';END$$;
+SQL
+ install_movement_shop_schema "$database"
+done
+for database in np_location_app np_location_line; do
+ {
+  printf "SELECT set_config('stock.movement_locations_install','reviewed-movement-locations-v1',false);\n"
+  printf "SELECT set_config('stock.expected_isolation_id',isolation_id::text,false) FROM stock_operational.environment;\n"
+  printf "SELECT set_config('stock.expected_revision',value::text,false) FROM stock_operational.revision;\n"
+  printf "SELECT set_config('stock.stock_locations_install','reviewed-stock-locations-v1',false);\n"
+  cat "$STOCK_NATIVE_ROOT/supabase/migrations/20261129070649_stock_locations_foundation.sql"
+  cat "$STOCK_NATIVE_ROOT/supabase/migrations/20261129070651_movement_stock_location_ids.sql"
+ } | pg psql -U postgres -d "$database" -v ON_ERROR_STOP=1 > "$artifacts/locations-install-$database.log"
+done
+STOCK_CURRENT_MOVEMENT_LOCATIONS=1 native_run np_location_current tools/movement-locations/postgres.test.cjs
+STOCK_CURRENT_MOVEMENT_LOCATIONS=1 native_run np_location_app tools/native-postgres/application.test.cjs
+STOCK_CURRENT_MOVEMENT_LOCATIONS=1 native_run np_location_line tools/native-postgres/media-line.test.cjs
+pg pg_dump -U postgres -d np_location_current --schema=stock_operational --schema=stock_migration --schema=stock_configuration > "$artifacts/movement-locations-recovery.sql"
+pg createdb -U postgres np_location_restored
+pg psql -U postgres -d np_location_restored -v ON_ERROR_STOP=1 < "$artifacts/movement-locations-recovery.sql" > "$artifacts/movement-locations-restore.log"
+for database in np_location_current np_location_restored; do
+ pg psql -U postgres -d "$database" -XqAt -v ON_ERROR_STOP=1 < "$STOCK_NATIVE_ROOT/tools/movement-locations/recovery-fingerprint.sql" > "$artifacts/locations-$database.txt"
+done
+cmp "$artifacts/locations-np_location_current.txt" "$artifacts/locations-np_location_restored.txt"
+rm -rf "$location_history"
+echo 'PASS: CURRENT location IDs, guarded backfill, LINE/web/provider safety and complete recovery'

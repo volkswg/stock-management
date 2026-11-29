@@ -50,6 +50,8 @@ export function inventoryTables() {
       shopName: { column: "shopName", kind: "text" },
       quantity: { column: "quantity", kind: "numeric" },
       remark: { column: "remark", kind: "text" },
+      fromLocationId: {column:"fromLocationId",kind:"bigint"},
+      toLocationId: {column:"toLocationId",kind:"bigint"},
       fromLocation: { column: "fromLocation", kind: "text" },
       toLocation: { column: "toLocation", kind: "text" },
       productImageUrl: { column: "productImageMediaId", kind: "media" },

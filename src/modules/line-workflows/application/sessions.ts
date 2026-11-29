@@ -27,6 +27,9 @@ export async function readMovementSession(store: MovementSessionStore, userId: s
         throw new Error("Movement user state is incomplete. Please resume the movement.");
     if (context.shopId !== undefined && (typeof context.shopId !== "string" || !context.shopId.trim()))
         throw new Error("Movement user state contains an invalid shop identity.");
+    for(const field of ['fromLocationId','toLocationId'])if(context[field]!==undefined&&(typeof context[field]!=='string'||!/^[1-9][0-9]{0,18}$/.test(context[field])||BigInt(context[field])>BigInt('9223372036854775807')))throw new Error('Movement user state contains an invalid location identity.');
+    if(context.fromLocationName!==undefined&&typeof context.fromLocationName!=='string')throw new Error('Movement user state contains an invalid source label.');
+    if(context.toLocationId!==undefined&&(!context.fromLocationId||!context.shopId))throw new Error('Movement user state contains incomplete location identities.');
     const state = context as MovementState;
     return { state, processed: state.lastEventId === eventId };
 }
@@ -68,7 +71,7 @@ export async function completeOrderTotalPrice(context: WorkflowContext, { orderI
     totalPrice: string;
 }, runtime: WorkflowRuntime) { const order = await context.orders.transition(orderId), session = context.sessions.reference(userStateId), now = runtime.now(); await order.price(totalPrice); await order.status(OrderStatus.Complete); await order.touch(now); await session.clear(); }
 export async function resumeLegacyMovement(context: WorkflowContext, userId: string, runtime: WorkflowRuntime): Promise<MovementState | undefined> { const master = await context.inventory.resumable(userId); if (!master)
-    return undefined; return { masterId: master.masterId, itemId: `MOVED-${runtime.createId()}`, userId, step: master.items.length ? 'bag_closed' : 'shop', startedAt: master.startedAt(), shop: '', quantity: '', remark: '', imageUrl: '', lastEventId: '' }; }
+    return undefined; return { masterId: master.masterId, itemId: `MOVED-${runtime.createId()}`, userId, step: master.items.length ? 'bag_closed' : 'shop', fromLocationId:master.items.length&&master.items.every(i=>i.fromLocationId&&i.fromLocationId===master.items[0].fromLocationId)?String(master.items[0].fromLocationId):undefined, fromLocationName:master.items.length?String(master.items[0].fromLocation):undefined, startedAt: master.startedAt(), shop: '', quantity: '', remark: '', imageUrl: '', lastEventId: '' }; }
 function isStep(value: unknown): value is MovementStep {
     return typeof value === "string" && ["shop", "quantity", "product_image", "close_bag", "bag_closed", "complete"].includes(value);
 }

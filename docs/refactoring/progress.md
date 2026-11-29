@@ -131,3 +131,14 @@ Aborted/denied runs are not passing evidence. Raw output stays in CI artifacts o
 pinned Git, not a growing docs copy. PR107 reduced 27 files/1,185,527 bytes/12,915
 lines to 13 files/384,198 bytes/4,332 lines; these are historical PR107 metrics.
 The current consolidation's before/after measurements and checks belong in its PR.
+
+## Location-first review sequence (29 November)
+
+PR #115 is retargeted to main with the shared stock-location foundation and Home/
+movement references. PR #114 is restacked on #115 and contains receiving plus the
+Product detail page. Review/merge/release #115 first, then #114; neither is merged
+or released by this preparation. Existing UAT has both schemas already: preserve
+its location IDs/settings/receipts and validate adoption instead of reinstalling.
+Prior combined test evidence stays linked in the immutable original PR commits;
+new independent and stacked validation is reported on the updated PR heads.
+Production and existing protected UAT deployment/data remain unchanged.

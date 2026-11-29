@@ -1,0 +1,11 @@
+BEGIN;
+SET LOCAL lock_timeout='5s';
+SELECT pg_advisory_xact_lock(835107242);
+SELECT 1/coalesce(current_setting('stock.movement_locations_rollback',true)='reviewed-empty-movement-locations-v1',false)::int;
+SELECT 1/coalesce((SELECT isolation_id::text=current_setting('stock.expected_isolation_id',true) FROM stock_operational.environment WHERE singleton),false)::int;
+SELECT 1/(NOT EXISTS(SELECT FROM stock_operational.movement_details WHERE "fromLocationId" IS NOT NULL OR "toLocationId" IS NOT NULL))::int;
+SELECT 1/(NOT EXISTS(SELECT FROM stock_operational.user_state WHERE context ? 'fromLocationId' OR context ? 'toLocationId'))::int;
+DROP TABLE stock_operational.movement_location_settings;
+ALTER TABLE stock_operational.movement_details DROP CONSTRAINT movement_location_destination,DROP CONSTRAINT movement_location_pair,DROP COLUMN "fromLocationId",DROP COLUMN "toLocationId";
+ALTER TABLE stock_operational.stock_locations DROP CONSTRAINT stock_locations_id_shop_key;
+COMMIT;

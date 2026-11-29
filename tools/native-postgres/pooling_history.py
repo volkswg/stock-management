@@ -9,6 +9,14 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def before_order_pagination(name, data):
+    location = json.loads((ROOT / 'tests/fixtures/movement-locations-before.json').read_text())['edits'].get(name)
+    if location:
+        assert data is not None and hashlib.sha256(data).hexdigest() == location['afterSha256'], name
+        lines = data.decode().splitlines(keepends=True)
+        for d in reversed(location['inverse']):
+            lines[d['start']:d['start']+d['count']] = [d['before']]
+        data = ''.join(lines).encode()
+        assert hashlib.sha256(data).hexdigest() == location['beforeSha256'], name
     scoped = json.loads((ROOT / 'tests/fixtures/scoped-reads-before.json').read_text())['edits'].get(name)
     if scoped:
         assert data is not None and hashlib.sha256(data).hexdigest() == scoped['afterSha256'], name

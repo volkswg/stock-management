@@ -110,3 +110,5 @@ export async function findResumableMovementJourney(storage: Pick<Storage, "movem
 export async function appendMovementJourneyItem(storage: Pick<Storage, "movementMasters" | "movementDetails">, readItem: () => MovementJourneyItem) { return movementJourneys.appendMovementJourneyItem(createMovementJourneyAdapter(storage).store, readItem); }
 
 export { readMovementShopAliases } from "./infrastructure/postgres/movement-shop-aliases";
+
+export { readMovementSource, readMovementDestination } from './infrastructure/postgres/movement-locations';
