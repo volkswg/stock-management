@@ -3,6 +3,7 @@
 
 import { Card, Typography } from "antd";
 import type { ReactNode } from "react";
+import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 import styles from "./orders.module.css";
 
 export type OrderGalleryImage = {
@@ -41,7 +42,7 @@ export function OrderImageCard({
             alt={image.title}
             className={styles.productImageThumbnail}
             height={thumbnailSize}
-            src={getGoogleDriveThumbnailUrl(image.imageUrl)}
+            src={drivePhotoPreview(image.imageUrl, 400).preview || undefined}
             width={thumbnailSize}
           />
           {image.sequenceNumber !== undefined ? (
@@ -67,13 +68,4 @@ export function OrderImageCard({
       {content}
     </Card>
   ) : content;
-}
-
-function getGoogleDriveThumbnailUrl(imageUrl: string, size = "w1600"): string {
-  const fileIdMatch = imageUrl.match(/\/file\/d\/([^/]+)/) ||
-    imageUrl.match(/^https?:\/\/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:[^&#]*&)*?id=([A-Za-z0-9_-]+)(?:[&#]|$)/);
-  if (fileIdMatch?.[1]) {
-    return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileIdMatch[1])}&sz=${size}`;
-  }
-  return imageUrl;
 }

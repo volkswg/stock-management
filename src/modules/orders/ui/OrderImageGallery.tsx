@@ -4,6 +4,7 @@
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { Button, Modal, Typography } from "antd";
 import { useEffect, useState } from "react";
+import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 import { OrderImageCard, type OrderGalleryImage } from "./OrderImageCard";
 import styles from "./orders.module.css";
 
@@ -60,6 +61,7 @@ export function OrderImageGallery({
   }
 
   const activeImage = activeIndex === null ? undefined : images[activeIndex];
+  const activePhoto = activeImage && drivePhotoPreview(activeImage.imageUrl, 1600);
 
   return (
     <>
@@ -99,12 +101,15 @@ export function OrderImageGallery({
       >
         {activeImage ? (
           <div className={`${styles.nativeImagePreviewLayout} ${activeImage.details ? styles.nativeImagePreviewEditable : ""}`}>
-            <div className={styles.nativeImagePreview}>
-              <img
-                alt={activeImage.title}
-                className={styles.nativeImage}
-                src={getGoogleDrivePreviewUrl(activeImage.imageUrl)}
-              />
+            <div>
+              <div className={styles.nativeImagePreview}>
+                {activePhoto?.preview ? (
+                  <img alt={activeImage.title} className={styles.nativeImage} src={activePhoto.preview} />
+                ) : <Text type="secondary">Photo preview unavailable.</Text>}
+              </div>
+              {activePhoto?.driveViewer ? (
+                <a href={activePhoto.driveViewer} target="_blank" rel="noopener noreferrer">Open in Drive</a>
+              ) : null}
             </div>
             {activeImage.details ? (
               <div>
@@ -158,16 +163,4 @@ export function OrderImageGallery({
       </Modal>
     </>
   );
-}
-
-function getGoogleDrivePreviewUrl(imageUrl: string): string {
-  const fileIdMatch = imageUrl.match(/\/file\/d\/([^/]+)/) ||
-    imageUrl.match(/^https?:\/\/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:[^&#]*&)*?id=([A-Za-z0-9_-]+)(?:[&#]|$)/);
-  if (fileIdMatch?.[1]) {
-    return `https://lh3.googleusercontent.com/d/${encodeURIComponent(
-      fileIdMatch[1],
-    )}?authuser=0`;
-  }
-
-  return imageUrl;
 }

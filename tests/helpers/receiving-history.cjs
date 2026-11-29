@@ -5,10 +5,13 @@ function restore(name, data, fixture) {
   if (!edit) return data;
   const hash = value => createHash('sha256').update(value).digest('hex');
   assert.equal(data === null ? null : hash(data), edit.afterSha256, name);
-  const lines = data.toString().split(/(?<=\n)/);
+  const lines = data === null ? [] : data.toString().split(/(?<=\n)/);
   for (const delta of [...edit.inverse].reverse()) lines.splice(delta.start, delta.count, delta.before);
   const result = Buffer.from(lines.join(''));
   assert.equal(hash(result), edit.beforeSha256, name);
   return result;
 }
-exports.beforeReceiving = (name, data) => restore(name, restore(name, data, 'stock-transfer-before.json'), 'receiving-before.json');
+exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'thumbnail-previews-before.json');
+  return restore(name, restore(name, data, 'stock-transfer-before.json'), 'receiving-before.json');
+};
