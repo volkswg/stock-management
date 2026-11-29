@@ -1,5 +1,7 @@
 # Sourced after the pinned predecessor has independently proved the final schema.
 # Older table-layout campaigns keep their original source and assertions.
+type_history=$(mktemp -d "$PWD/pre-location-type-source.XXXXXX")
+python3 "$STOCK_NATIVE_ROOT/tools/location-type/history-copy.py" "$type_history"
 location_history=$(mktemp -d "$PWD/pre-location-source.XXXXXX")
 python3 "$STOCK_NATIVE_ROOT/tools/movement-locations/history-copy.py" "$location_history"
 receipt_history=$(mktemp -d "$PWD/pr98-payment-source.XXXXXX")
@@ -42,7 +44,9 @@ install_movement_shop_schema(){
 native_run(){
  local database=$1; shift
  local source_override="${STOCK_NATIVE_SOURCE_OVERRIDE:-}"
- if [[ -z "$source_override" && "${STOCK_CURRENT_MOVEMENT_LOCATIONS:-}" != 1 ]]; then source_override="$location_history"; fi
+ if [[ -z "$source_override" && "${STOCK_CURRENT_LOCATION_TYPE:-}" != 1 ]]; then
+  if [[ "${STOCK_CURRENT_MOVEMENT_LOCATIONS:-}" == 1 ]]; then source_override="$type_history"; else source_override="$location_history"; fi
+ fi
  if [[ -z "${STOCK_NATIVE_SOURCE_OVERRIDE:-}" ]]; then install_movement_shop_schema "$database"; fi
  local target; target=$(identity "$database")
  (cd "${source_override:-$STOCK_NATIVE_ROOT}" && env -i PATH="$PATH" NODE_PATH="${NODE_PATH:-}" STOCK_CHROMIUM_EXECUTABLE="${STOCK_CHROMIUM_EXECUTABLE:-/usr/bin/google-chrome}" STOCK_TARGET_ISOLATION_ID="$target" STOCK_STORAGE=supabase STOCK_STAGING_ENABLED=true STOCK_ALLOW_LOCAL_TEST_DATABASE=true STOCK_DATABASE_URL="postgres://stock_test:synthetic-only@127.0.0.1:$port/$database" STOCK_STAGING_AUTH_TOKEN=synthetic-authorization-token-32-characters node --test "$@")
@@ -282,3 +286,27 @@ done
 cmp "$artifacts/locations-np_location_current.txt" "$artifacts/locations-np_location_restored.txt"
 rm -rf "$location_history"
 echo 'PASS: CURRENT location IDs, guarded backfill, LINE/web/provider safety and complete recovery'
+
+# Current type/enum layout: prior kind/text campaigns above retain exact source.
+pg createdb -U postgres -T np_location_current np_location_type
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_location_type tools/location-type/postgres.test.cjs
+for database in np_location_type_app np_location_type_line; do
+ pg createdb -U postgres -T np_location_app "$database"
+ {
+  printf "SELECT set_config('stock.location_type_install','reviewed-location-type-enum-v1',false);\n"
+  printf "SELECT set_config('stock.expected_isolation_id',isolation_id::text,false) FROM stock_operational.environment;\n"
+  printf "SELECT set_config('stock.expected_revision',value::text,false) FROM stock_operational.revision;\n"
+  cat "$STOCK_NATIVE_ROOT/supabase/migrations/20261129084056_stock_location_type_enum.sql"
+ } | pg psql -U postgres -d "$database" -v ON_ERROR_STOP=1 > "$artifacts/type-install-$database.log"
+done
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_location_type_app tools/native-postgres/application.test.cjs
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_location_type_line tools/native-postgres/media-line.test.cjs
+pg pg_dump -U postgres -d np_location_type --schema=stock_operational --schema=stock_migration --schema=stock_configuration > "$artifacts/location-type-recovery.sql"
+pg createdb -U postgres np_location_type_restore
+pg psql -U postgres -d np_location_type_restore -v ON_ERROR_STOP=1 < "$artifacts/location-type-recovery.sql" > "$artifacts/location-type-restore.log"
+for database in np_location_type np_location_type_restore; do
+ pg psql -U postgres -d "$database" -XqAt -v ON_ERROR_STOP=1 < "$STOCK_NATIVE_ROOT/tools/location-type/recovery-fingerprint.sql" > "$artifacts/type-$database.txt"
+done
+cmp "$artifacts/type-np_location_type.txt" "$artifacts/type-np_location_type_restore.txt"
+rm -rf "$type_history"
+echo 'PASS: current location type enum, references, runtime/LINE behavior and full recovery'

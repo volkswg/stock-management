@@ -9,7 +9,7 @@ SELECT json_build_object(
  'revision',(SELECT value::text FROM stock_operational.revision WHERE singleton),
  'sourceLabels',(SELECT coalesce(json_agg(x),'[]'::json) FROM (SELECT "fromLocation" label,count(*) records FROM stock_operational.movement_details GROUP BY "fromLocation" ORDER BY "fromLocation") x),
  'destinationShops',(SELECT coalesce(json_agg(x),'[]'::json) FROM (SELECT d."shopId",s.name,count(*) records FROM stock_operational.movement_details d LEFT JOIN stock_operational.shops s ON s.id=d."shopId" GROUP BY d."shopId",s.name ORDER BY d."shopId")x),
- 'locations',(SELECT coalesce(json_agg(x),'[]'::json) FROM (SELECT id::text,name,kind,"shopId","deletedAt" IS NOT NULL deleted FROM stock_operational.stock_locations ORDER BY id)x),
+ 'locations',(SELECT coalesce(json_agg(x),'[]'::json) FROM (SELECT id::text,name,type,"shopId","deletedAt" IS NOT NULL deleted FROM stock_operational.stock_locations ORDER BY id)x),
  'activeSessions',(SELECT count(*) FROM stock_operational.user_state WHERE flowname='MovementCreate' AND "deletedAt" IS NULL AND state IS DISTINCT FROM 'complete')
 );
 COMMIT;

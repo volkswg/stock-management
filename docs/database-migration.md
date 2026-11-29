@@ -386,3 +386,43 @@ New sessions pin location IDs; changing the default/name never repoints saved wo
 RESTRICT. Neither receiving rollback nor app rollback may drop shared locations.
 A populated release needs its reviewed inverse/recovery packet, never an empty
 rollback. This branch reordering authorizes no hosted write or deployment.
+
+## Location category enum and `type` column (review branch)
+
+The new guarded migration `20261129084056_stock_location_type_enum.sql` converts
+`stock_locations.kind text` into `type stock_operational.stock_location_type`.
+Its two labels remain `shop` and `warehouse`, in the former ascending text order.
+Original constraint names, label restrictions and warehouse/shop binding checks
+are retained; IDs, names, timestamps, movement/session references, revisions,
+identity state, RLS and table/column grants are unchanged. The enum has scoped
+USAGE for the existing runtime/read/backup roles, with no public type grant.
+The applied foundation/location migrations remain immutable and must not be rerun
+against the renamed layout.
+
+This is a paired database/application release. The old deployed app queries
+`kind`, while this app queries `type`; neither pairing may receive traffic with
+the other layout. Use a separately approved supervised maintenance window with a
+short **all-traffic** fence during conversion/promotion (including reads), after
+all senders, jobs and direct editors stop and pending outcomes are accounted for.
+Fresh recovery must cover all 55 current tables, private configuration and all
+five sequences. Verify the exact source/target and complete frozen state first.
+No hosted change, pause, provider call or deployment is authorized by this PR.
+
+Forward opt-in: `stock.location_type_install=reviewed-location-type-enum-v1`.
+Both directions require exact `stock.expected_isolation_id`, `stock.expected_revision`
+and a separate production marker
+`stock.location_type_production=reviewed-production-location-type-v1`.
+Use `tools/location-type/rollback.sql` only with
+`stock.location_type_rollback=reviewed-location-type-text-v1`; it restores the
+original `kind text` field and checks without deleting records, then drops the
+unused enum with RESTRICT. Unknown constraints/defaults/types or extra enum
+consumers stop atomically. Coordinate the inverse with the prior app while traffic
+is fenced; inspect uncertain results before any retry. No dump may overwrite
+later acknowledged work.
+
+Receiving PR #114 remains separate and undeployed. Before its release, rebase onto
+this migration and update its location SQL to `type` (alias `type AS kind` for the
+existing browser DTO). Parameterized values remain the same strings; keep its
+receiving tables/stock posting outside this PR. Prior kind/text test campaigns run
+against exact hash-checked predecessor source; current SQL, app and LINE campaigns
+run against the real type/enum layout and independently restored enum state.
