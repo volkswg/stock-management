@@ -21,6 +21,7 @@ try {
  run('node',['--test','tools/cloud/workflow.test.mjs']);
  run('node',['--test','tests/native-postgres/order-seller.test.cjs','tests/native-postgres/order-seller-ui.test.mjs']);
  run('node',['--test','tests/native-postgres/movement-shop-ids.test.cjs']);
+ run('node',['--test','tests/native-postgres/product-reference-url.test.cjs']);
  run('node',['--test','tests/native-postgres/connection-pooling.test.cjs']);
  run('node',['--test','tests/native-postgres/product-catalogue.test.mjs','tests/native-postgres/product-uat-gateway.test.cjs','tests/native-postgres/product-catalogue-ui.test.mjs','tests/native-postgres/product-master-page.test.mjs']);
  run('node',['--test','tests/postgres-browser-keys.test.mjs']);
