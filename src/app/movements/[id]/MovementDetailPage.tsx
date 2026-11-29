@@ -302,7 +302,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
           <footer className={styles.deliveryBar} aria-label="Movement completion">
             <div className={styles.deliveryInner}>
               <div className={styles.deliveryInfo}>
-                <Text strong>{isDelivered ? "Movement delivered" : missingQuantityCount > 0 ? `${missingQuantityCount} ${missingQuantityCount === 1 ? "quantity" : "quantities"} to add` : "Ready to deliver"}</Text>
+                <Text strong>{isDelivered ? "Movement delivered" : pendingProductCount>0 ? "Identify products before delivery" : missingQuantityCount > 0 ? `${missingQuantityCount} ${missingQuantityCount === 1 ? "quantity" : "quantities"} to add` : "Ready to deliver"}</Text>
                 <Text type="secondary">{records.length} items · {totalQuantity} pieces · all shops</Text>
               </div>
               {missingQuantityCount > 0 ? (

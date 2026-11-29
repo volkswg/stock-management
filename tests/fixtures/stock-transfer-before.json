@@ -88,7 +88,7 @@
     },
     "src/app/movements/[id]/MovementDetailPage.tsx": {
       "beforeSha256": "dd8c4e7d111f6f59a0ab1b54f0105197b2767c0323208441eff809e33c0e3853",
-      "afterSha256": "fa45c173c5249532f3b18688a7554a6100f2829ae4e1482074414b81ecd27154",
+      "afterSha256": "bc476aa4e02df787eab577b54f5d9a89e98c325fd03e4a20909999e3b370fa9a",
       "inverse": [
         {
           "start": 32,
@@ -129,6 +129,11 @@
           "start": 286,
           "count": 4,
           "before": ""
+        },
+        {
+          "start": 304,
+          "count": 1,
+          "before": "                <Text strong>{isDelivered ? \"Movement delivered\" : missingQuantityCount > 0 ? `${missingQuantityCount} ${missingQuantityCount === 1 ? \"quantity\" : \"quantities\"} to add` : \"Ready to deliver\"}</Text>\n"
         },
         {
           "start": 311,
