@@ -3,6 +3,7 @@ const h='src/modules/hr/';
 const scopes={
  [h+'application/ports/workforce.ts']:['../../contracts'],
  [h+'application/employees.ts']:['../contracts','./ports/workforce','../domain/compensation','@/shared/lib/utc-timestamp'],
+ [h+'application/completed-work-logs.ts']:['../contracts','../work-log-contracts','../work-log-input','../domain/attendance-rules','./ports/workforce'],
  [h+'application/attendance.ts']:['../contracts','../domain/attendance-rules','./ports/workforce','./ports/payroll','@/shared/lib/utc-timestamp'],
  [h+'domain/compensation.ts']:['../contracts','@/shared/lib/utc-timestamp'],
  [h+'domain/attendance-rules.ts']:[],

@@ -1,5 +1,6 @@
 import "server-only";
 import type { NativeRecord } from "@/infrastructure/persistence/postgres/native-records";
+import { trimmedSql } from "@/infrastructure/persistence/postgres/text";
 import { EmployeeTimesheetStatus, type Employee, type EmployeeCompensation, type EmployeeTimesheet } from "../../contracts";
 import type { EmployeeStore, AttendanceStore, EmployeeSnapshot, CompensationSnapshot, EmployeeReference, TimesheetSnapshot, TimesheetReference } from "../../application/ports/workforce";
 import type { Storage } from "./storage";
@@ -30,6 +31,17 @@ export class PostgresWorkforceStore implements EmployeeStore, AttendanceStore {
       const record = records.find(r => toStringValue(r.id) === id); if (!record) return undefined;
       const reference = { read: () => mapTimesheetRow(record) }; this.timesheets.set(reference, record); return reference;
     }, some: (predicate, except) => records.some(record => except && this.timesheets.get(except) === record ? false : predicate(mapTimesheetRow(record))) };
+  }
+  async isWorkLogEmployeeActive(employeeId: string): Promise<boolean> {
+    const matches = await this.storage.employees.select(trimmedSql('t.id') + "=$1", [employeeId]);
+    return matches.length === 1 && mapEmployeeRow(matches[0])?.status === "active";
+  }
+  async readWorkLogAttendance(employeeId: string, dates: readonly string[]): Promise<EmployeeTimesheet[]> {
+    const records = await this.storage.employeeTimesheets.select(
+      trimmedSql('t."employeeId"') + `=$1 AND (t."createdAt" AT TIME ZONE 'Asia/Bangkok')::date=ANY($2::date[])`,
+      [employeeId, dates],
+    );
+    return records.map(mapTimesheetRow).filter((row): row is EmployeeTimesheet => !!row);
   }
   appendTimesheet(value: EmployeeTimesheet) { return this.storage.employeeTimesheets.insert(timesheetRecord(value)); }
   updateTimesheet(reference: TimesheetReference, value: EmployeeTimesheet) { return this.storage.employeeTimesheets.update(this.timesheets.get(reference)!, timesheetRecord(value)); }
@@ -122,6 +134,13 @@ function toStringValue(value: unknown): string {
 function toMoney(value: unknown): number {
   const amount = Number(value);
   return Number.isFinite(amount) && amount >= 0 ? amount : 0;
+}
+
+export async function readWorkLogSettledMonths(storage: Pick<Storage,"payrollSettlements">, employeeId: string, months: readonly string[]): Promise<string[]> {
+  const rows = await storage.payrollSettlements.select(
+    trimmedSql('t."employeeId"') + "=$1 AND " + trimmedSql("t.month") + "=ANY($2::text[])", [employeeId, months],
+  );
+  return rows.map(row => toStringValue(row.month));
 }
 
 export type WorkforceStorage = Storage;

@@ -1,0 +1,139 @@
+{
+  "baseCommit": "038c70ec3b3b04025236bd15a26c7ea0e70acc3d",
+  "scope": "Exact pre-multi-date work log inputs for immutable historical checks only.",
+  "edits": {
+    "eslint/hr-workforce-boundaries.mjs": {
+      "beforeSha256": "deed7ffb32e11d935b21832f2455ca21eb7f8ffd08d6a721d3d4520e9ea0e933",
+      "afterSha256": "2400e578852cf339ae18a68361e16bc9dad149544b51e874dc7953f667fba13a",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "eslint/native-postgres-boundaries.mjs": {
+      "beforeSha256": "419606a2275b251d57b97f2e6d398ce671412326788c637f9e82232ef6dfbf2f",
+      "afterSha256": "4abc5eb9561a52bdf9e738db60194496f4d8474c2c0d8ea8003fc79d3a116166",
+      "inverse": [
+        {
+          "start": 95,
+          "count": 8,
+          "before": ""
+        }
+      ]
+    },
+    "src/app/api/employees/timesheets/route.ts": {
+      "beforeSha256": "ee00059e70baf038dc6f5ca660b60f775bb539d2394ba4b8f98b3719b42a8906",
+      "afterSha256": "b8e429019d459404ea20fec0d445eca39f61f752cd1a57b412819dd350638a52",
+      "inverse": [
+        {
+          "start": 15,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 23,
+          "count": 6,
+          "before": ""
+        },
+        {
+          "start": 76,
+          "count": 10,
+          "before": ""
+        }
+      ]
+    },
+    "src/app/timesheets/TimesheetCalendarPage.tsx": {
+      "beforeSha256": "64eeb3c7d26a2691a90367497f601d80b32d3da357aa9c33133724dbab4ffa2f",
+      "afterSha256": "51f0963a11c29eb04ba0b7a3fd049a005d051c42c602100581988c51b4e833ba",
+      "inverse": [
+        {
+          "start": 21,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 85,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 253,
+          "count": 10,
+          "before": ""
+        },
+        {
+          "start": 305,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 427,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 432,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "src/app/timesheets/timesheetCalendar.module.css": {
+      "beforeSha256": "6ea1228dae944f72d35f347b3c151ea29b073de4d6831b8836c9fdc054fdde9e",
+      "afterSha256": "468400aff45641502a50a4d5b8e69df23cd2e24e803bc2ff76536b336c32103a",
+      "inverse": [
+        {
+          "start": 370,
+          "count": 3,
+          "before": "    display: block;\n"
+        }
+      ]
+    },
+    "src/modules/hr/infrastructure/postgres/workforce-store.ts": {
+      "beforeSha256": "c96e48f850adfd25ad3857a08e26b2c6117c3c6245414e32548749056054e525",
+      "afterSha256": "7693a0fb520fc7e38473fd2a8a83ff84ba805cefcd20ae58a33a129b0ac464f4",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 33,
+          "count": 11,
+          "before": ""
+        },
+        {
+          "start": 138,
+          "count": 7,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/acceptance.sh": {
+      "beforeSha256": "ebef42c44e8a88362aeab028645974af0edbb514bbaefc57c7b911c4246dbd62",
+      "afterSha256": "86029ca7f300238758a1aa981b6775dd09b31cdc07f9ec98a04ab350084362a1",
+      "inverse": [
+        {
+          "start": 355,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/test.mjs": {
+      "beforeSha256": "65e759b36d9b420b661815ceae04415ab6b22b5fb47c5374cd2ceaf9e5ebb5d9",
+      "afterSha256": "83b8f10f3b758725c54d9e3ff5f3443ae1ff9fb96f8a5e7c95a7889f6eb01759",
+      "inverse": [
+        {
+          "start": 15,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

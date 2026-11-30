@@ -93,6 +93,14 @@ const scopes = {
     "../../contracts",
     "./storage",
     "@/infrastructure/persistence/postgres/native-records",
+    "@/infrastructure/persistence/postgres/text",
+    "server-only"
+  ],
+  "src/modules/hr/work-log-server.ts": [
+    "./application/completed-work-logs",
+    "./infrastructure/postgres/workforce-store",
+    "./infrastructure/workforce-runtime",
+    "./work-log-contracts",
     "server-only"
   ],
   "src/modules/hr/payroll-server.ts": [

@@ -19,6 +19,8 @@ import {
 } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { WorkLogBatchDialog } from "@/modules/hr/ui/WorkLogBatchDialog";
+import type { WorkLogReceipt } from "@/modules/hr/work-log-contracts";
 import styles from "./timesheetCalendar.module.css";
 
 const { Text, Title } = Typography;
@@ -81,6 +83,7 @@ export function TimesheetCalendarPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [workLogsOpen, setWorkLogsOpen] = useState(false);
   const [editingTimesheet, setEditingTimesheet] = useState<EmployeeTimesheet | null>(null);
   const [saveError, setSaveError] = useState<string>();
   const [addStatus, setAddStatus] = useState<"work" | "leave">("work");
@@ -248,6 +251,16 @@ export function TimesheetCalendarPage() {
     }
   };
 
+  const finishWorkLogs = ({savedDates}: WorkLogReceipt) => {
+    const currentMonth = savedDates.filter(date => date.startsWith(month+"-"));
+    const focusDate = currentMonth.at(-1) ?? savedDates.at(-1)!;
+    setWorkLogsOpen(false);
+    setSelectedDate(focusDate);
+    messageApi.success(savedDates.length+" work "+(savedDates.length===1?"date":"dates")+" saved.");
+    if (focusDate.startsWith(month+"-")) void loadSummary();
+    else setMonth(focusDate.slice(0,7));
+  };
+
   const updateMonth = (value: string) => {
     if (!value) return;
     setMonth(value);
@@ -290,6 +303,7 @@ export function TimesheetCalendarPage() {
             <div className={styles.pageActions}>
               <Button type="link" href="/timesheets/tracker">Tracker</Button>
               <Button type="text" loading={loading} onClick={() => void loadSummary()}>Refresh</Button>
+              <Button className={styles.desktopAdd} disabled={loading} onClick={() => setWorkLogsOpen(true)}>Add work logs</Button>
               <Button className={styles.desktopAdd} type="primary" disabled={loading || selectedDate > today} onClick={() => openAddTimesheet(selectedDate)}>Add entry</Button>
             </div>
           </header>
@@ -411,10 +425,15 @@ export function TimesheetCalendarPage() {
             </div>
           </Spin>
           <div className={styles.mobileAdd}>
+            <Button block disabled={loading} onClick={() => setWorkLogsOpen(true)}>Add work logs</Button>
             <Button type="primary" block disabled={loading || selectedDate > today} onClick={() => openAddTimesheet(selectedDate)}>Add entry</Button>
           </div>
         </main>
       </div>
+
+      {workLogsOpen && <WorkLogBatchDialog employees={employees} shops={shops}
+        initialDate={selectedDate} defaultShopId={shopId} today={today}
+        onClose={()=>setWorkLogsOpen(false)} onSaved={finishWorkLogs} />}
 
       <Modal
         destroyOnHidden
