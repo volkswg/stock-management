@@ -3,6 +3,8 @@ import { listLoyverseAccounts } from "@/composition/loyverse-accounts";
 import { NextResponse } from "next/server";
 import { getConfig } from "@/config";
 import { createBusinessDatabase } from "@/composition/postgres/service";
+import { workLogUatEnabled, workLogUatEmployees, workLogUatShopIds } from "@/composition/work-log-uat";
+import { PostgresWorkforceStore } from "@/modules/hr/infrastructure/postgres/workforce-store";
 import {
   listEmployees,
   listEmployeeTimesheetsForMonth,
@@ -35,6 +37,20 @@ async function GETOperation(request: Request): Promise<NextResponse> {
     }
 
     const storage = createBusinessDatabase();
+    if (workLogUatEnabled()) {
+      const store = new PostgresWorkforceStore(storage);
+      const employees = (await Promise.all(workLogUatEmployees.map(async ({ id, name }) =>
+        await store.isWorkLogEmployeeActive(id) ? { id, name, status: "active" as const, compensation: null } : null
+      ))).filter(employee => employee !== null);
+      const days = new Date(`${month}-01T00:00:00Z`);
+      days.setUTCMonth(days.getUTCMonth() + 1, 0);
+      const dates = Array.from({ length: days.getUTCDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+      const timesheets = (await Promise.all(employees.map(employee => store.readWorkLogAttendance(employee.id, dates)))).flat()
+        .filter(row => workLogUatShopIds.has(row.shopId) && (!shopId || row.shopId === shopId))
+        .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+      return NextResponse.json({ ok: true, month, shopId: shopId || null, shops, employees, timesheets },
+        { headers: { "Cache-Control": "no-store" } });
+    }
     const [employees, timesheets] = await Promise.all([
       listEmployees({ storage }),
       listEmployeeTimesheetsForMonth({

@@ -1,9 +1,13 @@
 import {NextRequest,NextResponse} from 'next/server';
+import {WORK_LOG_MODE} from './modules/hr/work-log-contracts';
+import {parseWorkLogBatch,parseWorkLogSelection} from './modules/hr/work-log-input';
+import {workLogUatEnabled,workLogUatEmployees,workLogUatShopIds} from './composition/work-log-uat';
 
 // Preview-only server bridge behind the existing Vercel Authentication perimeter.
 // The staging bearer remains server-side; ordinary staging/production auth is unchanged.
-export function proxy(request:NextRequest){
- if(process.env.STOCK_UAT_HOSTED_BROWSER!=='reviewed-preview-product-uat-v1')return NextResponse.next();
+export async function proxy(request:NextRequest){
+ const workLogs=workLogUatEnabled();
+ if(!workLogs&&process.env.STOCK_UAT_HOSTED_BROWSER!=='reviewed-preview-product-uat-v1')return NextResponse.next();
  const host=process.env.VERCEL_URL,token=process.env.STOCK_STAGING_AUTH_TOKEN;
  let database:URL;try{database=new URL(process.env.STOCK_DATABASE_URL||'');}catch{return NextResponse.json({error:'UAT target is unavailable.'},{status:503});}
  const ref='orjnazrothkdgmzlsuto';
@@ -15,6 +19,25 @@ export function proxy(request:NextRequest){
   return NextResponse.json({error:'UAT target is unavailable.'},{status:503});
  }
  const path=request.nextUrl.pathname,method=request.method;
+ if(workLogs){
+  const params=request.nextUrl.searchParams;
+  const summary=path==='/api/employees/timesheets/summary';
+  const attendance=path==='/api/employees/timesheets'&&params.get('mode')===WORK_LOG_MODE;
+  const isFixture=(id:string)=>workLogUatEmployees.some(employee=>employee.id===id);
+  let allowed=summary&&method==='GET';
+  if(attendance&&method==='GET'){
+   const selection=parseWorkLogSelection(params.get('employeeId'),params.getAll('date'));
+   allowed=!!selection&&isFixture(selection.employeeId);
+  }
+  if(path==='/api/employees/timesheets'&&method==='POST'&&request.headers.get('origin')==='https://'+host&&
+    /^work-logs:[a-f0-9-]{36}$/.test(request.headers.get('idempotency-key')||'')){
+   const batch=parseWorkLogBatch(await request.clone().json().catch(()=>null));
+   allowed=!!batch&&isFixture(batch.employeeId)&&batch.dates.every(row=>workLogUatShopIds.has(row.shopId));
+  }
+  if(!allowed)return NextResponse.json({error:'Only synthetic multi-date work logs are enabled in this UAT.'},{status:405});
+  const headers=new Headers(request.headers);headers.set('authorization','Bearer '+token);
+  return NextResponse.next({request:{headers}});
+ }
  // Only synthetic movement fixtures can post from this UAT preview.
  const transferPath=/^\/api\/movements\/UAT-TRANSFER-[A-Z0-9-]+\/items\/UAT-TRANSFER-[A-Z0-9-]+\/stock-transfer$/.test(path);
  const read=['GET','HEAD'].includes(method)&&(transferPath||/^(\/api\/orders(?:\/[^/]+)?|\/api\/shipments(?:\/[^/]+)?|\/api\/movements(?:\/[^/]+)?|\/api\/products(?:\/[1-9][0-9]*(?:\/(?:stock|inventory))?)?|\/api\/orders\/[^/]+\/items\/[^/]+\/product|\/api\/orders\/[^/]+\/receiving|\/api\/stock\/locations)$/.test(path));
