@@ -353,3 +353,7 @@ STOCK_CURRENT_LOCATION_TYPE=1 native_run np_receiving_line tools/native-postgres
 # Extend the same released receipt schema on a separate disposable database.
 pg createdb -U postgres -T np_receiving_restore np_stock_transfers
 STOCK_CURRENT_LOCATION_TYPE=1 native_run np_stock_transfers tools/stock-transfers/postgres.test.cjs
+
+# Completed work dates use the current attendance API and an independent clone.
+pg createdb -U postgres -T np_receiving_restore np_work_logs
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_work_logs tools/work-logs/postgres.test.cjs

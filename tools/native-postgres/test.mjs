@@ -13,6 +13,7 @@ try {
  run('npm',['test'],owned);run('npm',['run','typecheck'],owned);
  console.log('Current native PostgreSQL source checks');
  run('node',['--test','tests/native-postgres/receiving.test.cjs']);
+ run('node',['--test','tests/native-postgres/work-logs.test.cjs']);
  run('node',['--test','tests/native-postgres/receiving-ui.test.mjs']);
  run('node',['--test','tests/native-postgres/scoped-reads.test.cjs']);
  run('node',['--test','tests/native-postgres/scoped-order-pagination.test.mjs']);

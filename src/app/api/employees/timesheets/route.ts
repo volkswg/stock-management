@@ -13,10 +13,20 @@ import {
   EmployeeTimesheetStatus,
 } from "@/modules/hr/server";
 
+import { WORK_LOG_MODE } from "@/modules/hr/work-log-contracts";
+import { parseWorkLogBatch, parseWorkLogSelection } from "@/modules/hr/work-log-input";
+import { reviewEmployeeWorkLogs, saveEmployeeWorkLogs } from "@/modules/hr/work-log-server";
+
 export const runtime = "nodejs";
 
 async function GETOperation(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
+  if (searchParams.get("mode") === WORK_LOG_MODE) {
+    const selection = parseWorkLogSelection(searchParams.get("employeeId"), searchParams.getAll("date"));
+    if (!selection) return NextResponse.json({ ok: false, error: "Select an employee and valid, unique work dates." }, { status: 400 });
+    const issues = await reviewEmployeeWorkLogs(createBusinessDatabase(), selection.employeeId, selection.dates);
+    return NextResponse.json({ ok: true, issues }, { headers: { "Cache-Control": "no-store" } });
+  }
   const date = searchParams.get("date")?.trim() || "";
   const shopId = searchParams.get("shopId")?.trim() || "";
   if (!isValidDate(date)) {
@@ -64,6 +74,16 @@ async function GETOperation(request: Request): Promise<NextResponse> {
 
 async function POSTOperation(request: Request): Promise<NextResponse> {
   const body = await readJsonBody(request);
+  if (isRecord(body) && body.mode === WORK_LOG_MODE) {
+    const batch = parseWorkLogBatch(body);
+    if (!batch) return NextResponse.json({ ok: false, error: "Select valid workday and shop values for each unique work date." }, { status: 400 });
+    const shops = new Set((await listLoyverseAccounts(getConfig())).map(shop => shop.id));
+    const result = await saveEmployeeWorkLogs(createBusinessDatabase(), batch, shops);
+    if ("issues" in result) return NextResponse.json({
+      ok: false, code: "work_log_batch_conflict", error: "No work logs were saved. Review the blocked dates.", issues: result.issues,
+    }, { status: 409 });
+    return NextResponse.json(result.receipt, { status: 201 });
+  }
   const employeeId = isRecord(body) ? readString(body.employeeId) : "";
   const shopId = isRecord(body) ? readString(body.shopId) : "";
   const date = isRecord(body) ? readString(body.date) : "";

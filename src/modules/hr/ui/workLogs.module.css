@@ -1,0 +1,273 @@
+.body,
+.field,
+.range {
+  display: grid;
+  gap: 10px;
+}
+
+.caption {
+  display: block;
+  margin: 0;
+  color: #51655a;
+  font-size: 12px;
+}
+
+.field {
+  min-width: 0;
+  gap: 4px;
+  color: #192b22;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.field select,
+.field input {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #dce6dd;
+  border-radius: 8px;
+  background: #fff;
+  color: #192b22;
+  font: 16px system-ui, sans-serif;
+}
+
+.field :global(.ant-select) {
+  width: 100%;
+}
+
+.twoColumns {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 9px;
+}
+
+.datePanel,
+.reviewList {
+  padding: 10px;
+  border: 1px solid #dce6dd;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.panelHeader,
+.month,
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.month {
+  margin-block: 7px 4px;
+}
+
+.mode,
+.chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mode button,
+.chips button,
+.calendar button {
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  border-radius: 7px;
+  padding: 3px 7px;
+  background: #eef4ee;
+  color: #154730;
+  font: 650 13px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.calendar button {
+  background: transparent;
+  color: #192b22;
+  padding: 0;
+}
+
+.calendar button:disabled {
+  color: #64756b;
+  opacity: .64;
+  cursor: default;
+}
+
+.calendar button[aria-current="date"]:not([aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 1px #8bb29a;
+}
+
+.mode button[aria-pressed="true"],
+.calendar button[aria-pressed="true"] {
+  background: #157347;
+  color: #fff;
+}
+
+.mode button:focus-visible,
+.chips button:focus-visible,
+.calendar button:focus-visible {
+  outline: 2px solid #157347;
+  outline-offset: -2px;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: 3px;
+}
+
+.weekday {
+  padding-block: 4px;
+  text-align: center;
+  font-size: 11px;
+  color: #51655a;
+}
+
+.range {
+  margin-block: 10px 4px;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  padding: 9px;
+  gap: 8px;
+  border-radius: 9px;
+  background: #e7f2e9;
+  color: #154730;
+  font-size: 11px;
+}
+
+.totals strong {
+  display: block;
+  font-size: 18px;
+}
+
+.reviewList {
+  list-style: none;
+  margin: 0;
+}
+
+.reviewList li {
+  padding: 7px 0;
+  border-bottom: 1px solid #e8eee9;
+}
+
+.reviewList li:last-child {
+  border: 0;
+}
+
+.reviewRow {
+  display: grid;
+  grid-template-columns: 42px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.dateStamp,
+.rowAction {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.dateStamp {
+  padding: 4px;
+  border-radius: 7px;
+  background: #edf3ed;
+  color: #154730;
+  line-height: 1.3;
+}
+
+.dateStamp span {
+  font-size: 10px;
+}
+
+.rowAction {
+  justify-items: end;
+  max-width: 135px;
+}
+
+.ready,
+.blocked {
+  border-radius: 5px;
+  padding: 2px 5px;
+  font-size: 11px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ready {
+  background: #e7f2e9;
+  color: #154730;
+}
+
+.blocked {
+  background: #fcf0d9;
+  color: #734b00;
+}
+
+.footer {
+  justify-content: flex-end;
+}
+
+.footer :global(.ant-btn),
+.rowAction :global(.ant-btn),
+.month :global(.ant-btn),
+.range :global(.ant-btn) {
+  min-height: 44px;
+}
+
+.month :global(.ant-btn) {
+  min-width: 44px;
+}
+
+.conflicts {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+}
+
+.conflicts :global(.ant-alert) {
+  width: 100%;
+}
+
+.conflicts :global(.ant-btn) {
+  min-height: 44px;
+}
+
+@media (max-width: 600px) {
+  .modal :global(.ant-modal) {
+    max-width: calc(100% - 16px);
+    margin-block-start: 8px;
+    margin-bottom: 8px;
+    top: 0;
+  }
+
+  .modal :global(.ant-modal-container) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 16px);
+    padding: 14px;
+  }
+
+  .modal :global(.ant-modal-body) {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .modal :global(.ant-modal-header),
+  .modal :global(.ant-modal-footer) {
+    flex-shrink: 0;
+  }
+
+  .reviewRow {
+    grid-template-columns: 34px minmax(0,1fr) minmax(0, 94px);
+  }
+}
