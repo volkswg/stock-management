@@ -116,3 +116,39 @@ test('canceled-order whitespace matches existing normalization; only original-st
   assert.equal((await stockRoute.GET(new Request('https://synthetic.invalid/api/products/' + product + '/stock'), context(product))).status, 401);
   assert.equal((await locationRoute.GET(new Request('https://synthetic.invalid/api/stock/locations'))).status, 401);
 });
+
+test('mobile delivery counts edit only the selected order item, even when it has no photo',async()=>{
+ const orderId='MOBILE-DELIVERY-TEST';
+ await owner.query("INSERT INTO stock_operational.orders(id,status,seller) VALUES($1,'draft','Synthetic mobile test')",[orderId]);
+ const [itemId,otherId]=(await owner.query(
+  `INSERT INTO stock_operational.order_items("orderId","productCode","quoteQuantity") VALUES($1,'NO-PHOTO',6),($1,'SIBLING',2) RETURNING id::text`,[orderId]
+ )).rows.map(r=>r.id);
+ const list=require('../../src/app/api/orders/route.ts');
+ const patch=require('../../src/app/api/orders/[id]/items/[itemId]/route.ts').PATCH;
+ const load=async()=>{
+  const response=await list.GET(request('/api/orders?query='+orderId+'&page=1&pageSize=10'));
+  assert.equal(response.status,200,await response.clone().text());return response.json();
+ };
+ const initial=await load(), order=initial.orders[0],item=order.productsWithoutImages.find(i=>i.id===itemId);
+ assert.deepEqual(order.productImages,[]);assert.equal(item.imageUrl,'');assert.equal(item.deliveredQuantity,'');
+ const scope='/api/orders/'+orderId+'/items/'+itemId;
+ const token=initial.stockEditRows.find(row=>row.scope===scope)?.token;assert.ok(token);
+ const submit=(key,expected,quantity)=>patch(new Request('https://synthetic.invalid'+scope,{
+  method:'PATCH',headers:{...auth,'Idempotency-Key':key,'If-Match':expected,'x-stock-edit-scope':scope},
+  body:JSON.stringify({quantityType:'delivered',quantity}),
+ }),{params:Promise.resolve({id:orderId,itemId})});
+ const key=crypto.randomUUID(),stockEntriesBefore=await count();
+ const save=await submit(key,token,3);assert.equal(save.status,200,await save.clone().text());
+ const acknowledged=await save.json();assert.equal(acknowledged.item.quantity,'3');
+ assert.deepEqual(await(await submit(key,token,3)).json(),acknowledged);
+ assert.equal((await submit(crypto.randomUUID(),token,5)).status,409);
+ const refreshed=await load(),current=refreshed.orders[0].productsWithoutImages;
+ assert.equal(current.find(i=>i.id===itemId).deliveredQuantity,'3');
+ assert.equal(current.find(i=>i.id===itemId).quoteQuantity,'6');
+ assert.equal(current.find(i=>i.id===otherId).deliveredQuantity,'');
+ assert.notEqual(refreshed.stockEditRows.find(row=>row.scope===scope)?.token,token);
+ const legacy=await (await list.GET(request('/api/orders'))).json();
+ assert.equal(legacy.orders.find(o=>o.id===orderId).productsWithoutImages,undefined);
+ assert.deepEqual(legacy.orders.find(o=>o.id===orderId).productImages,[]);
+ assert.equal(await count(),stockEntriesBefore);
+});

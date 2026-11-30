@@ -53,3 +53,84 @@ test('late responses from aborted filter requests never overwrite newer rows, to
  pending[1].resolve(result(pending[1].q));await b.settle();const rows=b.rows(),total=b.controls()[0].props.total,url=b.href;
  pending[0].resolve(result(pending[0].q));await b.settle();assert.deepEqual(b.rows(),rows);assert.equal(b.controls()[0].props.total,total);assert.equal(b.href,url);b.h.unmount();assert.equal(b.listeners.size,0);
 });
+
+test('mobile page size resets page and is shared with desktop controls; product expansion can be toggled individually or together',async()=>{
+ const first={id:'item-1',deliveredQuantity:'',imageUrl:'/test.png'};
+ const second={id:'item-2',deliveredQuantity:'',imageUrl:''};
+ const b=setup('https://example.invalid/orders?page=2&pageSize=20&keep=yes#list',async q=>{
+  const response=result(q);
+  return {...response,orders:response.orders.map((order,index)=>index===0?{...order,productImages:[first],productsWithoutImages:[second]}:order)};
+ });
+ await b.settle();
+ const select=()=>elements(b.tree(),'select').find(e=>e.props.id==='mobile-orders-page-size');
+ const card=()=>elements(b.tree(),'OrderMobileCard')[0];
+ const toggle=label=>elements(b.tree(),'Button').find(e=>e.props.children===label);
+ assert.equal(select().props.value,20);
+ assert.equal(card().props.expanded,true);
+ card().props.onToggle();assert.equal(card().props.expanded,false);
+ toggle('Expand all').props.onClick();assert.equal(card().props.expanded,true);
+ toggle('Collapse all').props.onClick();assert.equal(card().props.expanded,false);
+ const orderId=card().props.order.id;
+ const calls=b.calls.length;
+ card().props.onCountSaved(orderId,second.id,'4');
+ assert.equal(card().props.order.productsWithoutImages[0].deliveredQuantity,'4');
+ assert.equal(card().props.order.productImages[0].deliveredQuantity,'');
+ assert.equal(b.calls.length,calls);
+ select().props.onChange({target:{value:'50'}});
+ await b.settle();
+ assert.equal(b.calls.at(-1).query.page,1);
+ assert.equal(b.calls.at(-1).query.pageSize,50);
+ assert.equal(new URL(b.href).searchParams.get('pageSize'),'50');
+ assert.equal(new URL(b.href).searchParams.get('keep'),'yes');
+ assert.equal(new URL(b.href).hash,'#list');
+ assert.ok(b.controls().every(c=>c.props.pageSize===50));
+ assert.equal(card().props.expanded,false);
+ b.h.unmount();
+});
+
+function editor(request){
+ const saves=[],calls=[],reloaded=[];
+ class OrderItemQuantityError extends Error{constructor(message,status){super(message);this.status=status;}}
+ const item={id:'item-1',deliveredQuantity:'',quoteQuantity:'6'};
+ const h=componentHarness('src/modules/orders/ui/OrderDeliveryCountEditor.tsx',{
+  load:(path,options)=>load(path,{...options,imports:{...options.imports,react:{...options.imports.react,useId:()=>':count:'}}}),
+  api:{OrderItemQuantityError,updateOrderItemQuantity:(...args)=>{calls.push(args);return request(OrderItemQuantityError,...args);}},
+ });
+ const tree=()=>h.render();
+ const props={orderId:'O/1',item,title:'Product 1',seller:'Seller',onClose:()=>{},onReload:()=>reloaded.push(true),onSaved:q=>saves.push(q)};
+ h.mount(h.module.OrderDeliveryCountEditor,props);
+ return{h,saves,calls,reloaded,tree,input:()=>elements(tree(),'Input')[0],submit:()=>elements(tree(),'form')[0].props.onSubmit({preventDefault(){}}),
+  button:(label)=>elements(tree(),'Button').find(b=>b.props.children===label),
+  type(value){this.input().props.onChange({target:{value}});},
+  async settle(){await new Promise(resolve=>setImmediate(resolve));tree();}};
+}
+const confirmed=(id,q)=>({item:{id,quantityType:'delivered',quantity:String(q)}});
+test('delivery count guards invalid numbers and duplicate submits and applies only an acknowledged delivery quantity',async()=>{
+ let confirm;
+ const e=editor(()=>new Promise(resolve=>{confirm=resolve;}));
+ for(const value of ['','0','-2','2.3','9007199254740992']){e.type(value);e.submit();}
+ assert.equal(e.calls.length,0);
+ e.type('3');e.submit();e.submit();assert.equal(e.calls.length,1);assert.deepEqual(e.calls[0],['O/1','item-1','delivered',3]);
+ confirm(confirmed('item-1',3));await e.settle();
+ assert.deepEqual(e.saves,['3']);e.h.unmount();
+});
+test('unconfirmed counts keep the submitted value for a same-intent retry and never change badges until acknowledged',async()=>{
+ let tries=0;
+ const e=editor((_Error,_order,id,_type,q)=>++tries===1?Promise.reject(Error('network')):Promise.resolve(confirmed(id,q)));
+ e.type('4');e.submit();await e.settle();
+ assert.equal(e.input().props.disabled,true);
+ assert.ok(e.button('Retry same count'));
+ assert.deepEqual(e.saves,[]);
+ e.submit();await e.settle();
+ assert.deepEqual(e.calls,[['O/1','item-1','delivered',4],['O/1','item-1','delivered',4]]);
+ assert.deepEqual(e.saves,['4']);e.h.unmount();
+});
+test('a stale count requires reloading and a mismatched acknowledgement is never shown as saved',async()=>{
+ const stale=editor((TypedError)=>Promise.reject(new TypedError('This record changed.',409)));
+ stale.type('4');stale.submit();await stale.settle();stale.submit();
+ assert.equal(stale.calls.length,1);assert.deepEqual(stale.saves,[]);
+ stale.button('Reload orders').props.onClick();assert.deepEqual(stale.reloaded,[true]);stale.h.unmount();
+ const wrong=editor(()=>Promise.resolve(confirmed('another-item',4)));
+ wrong.type('4');wrong.submit();await wrong.settle();assert.deepEqual(wrong.saves,[]);
+ assert.ok(wrong.button('Retry same count'));wrong.h.unmount();
+});

@@ -2,6 +2,9 @@
 
 import {
   EyeOutlined,
+  FilterOutlined,
+  LeftOutlined,
+  RightOutlined,
   InboxOutlined,
   PlusOutlined,
   ReloadOutlined,
@@ -15,6 +18,7 @@ import {
   ConfigProvider,
   Empty,
   Input,
+  Modal,
   Pagination,
   Select,
   Space,
@@ -24,7 +28,7 @@ import {
   Typography,
   type TableProps,
 } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Key } from "react";
 import type { OrderStatus, OrderListQuery, OrderListItem, OrderListPageResult } from "@/modules/orders/contracts";
 import { getOrderPage } from "./api";
@@ -36,6 +40,7 @@ import {
   formatOrderTotal,
 } from "./orderListFormat";
 import styles from "./orders.module.css";
+import mobile from "./ordersMobile.module.css";
 
 const { Text, Title } = Typography;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
@@ -64,6 +69,11 @@ function writePaginationToUrl(page: number, pageSize: number): void {
 }
 
 type ShipmentLinkFilter = "all" | "linked" | "not-linked";
+const SHIPMENT_FILTER_OPTIONS: { label: string; value: ShipmentLinkFilter }[] = [
+  { label: "All shipments", value: "all" },
+  { label: "Linked", value: "linked" },
+  { label: "Not linked", value: "not-linked" },
+];
 
 const COLUMNS: TableProps<OrderListItem>["columns"] = [
   {
@@ -140,6 +150,14 @@ export function OrderListPage() {
   const currentPage = current?.page ?? page;
   const visibleOrders = current?.orders ?? [];
   const [expandedRowKeys, setExpandedRowKeys] = useState<Key[]>([]);
+  const [expandProducts, setExpandProducts] = useState(true);
+  const [productExpansion, setProductExpansion] = useState(new Map<string, boolean>());
+  const [shipmentDraft, setShipmentDraft] = useState<ShipmentLinkFilter>();
+  const mobileTop = useRef<HTMLDivElement>(null);
+  const expanded = (id: string) => productExpansion.get(id) ?? expandProducts;
+  const ordersWithProducts = visibleOrders.filter(order => order.productImages.length || order.productsWithoutImages?.length);
+  const anyProductsExpanded = ordersWithProducts.some(order => expanded(order.id));
+  const reload = () => setRequestId(value => value + 1);
 
   useEffect(() => {
     const restorePage = () => {
@@ -180,7 +198,7 @@ export function OrderListPage() {
   }, [initialized,page,pageSize,query,search,status,shipmentLink,requestId,requestKey]);
 
   const renderPagination = (label: string) => (
-    <nav aria-label={label} className={styles.pagination}>
+    <nav aria-label={label} className={styles.pagination + " " + mobile.desktopOnly}>
       <Text type="secondary">
         Showing {visibleOrders.length} of {total} orders
       </Text>
@@ -199,6 +217,46 @@ export function OrderListPage() {
       />
     </nav>
   );
+
+  const rememberCount = (orderId: string, itemId: string, deliveredQuantity: string) => {
+    // Only an acknowledged update changes the displayed count, and only on
+    // the currently displayed page. No second list GET after a confirmed write.
+    setResult(previous => {
+      if (previous?.requestKey !== requestKey) return previous;
+      return {...previous, orders: previous.orders.map(order => {
+        if (order.id !== orderId) return order;
+        const update = (item: OrderListItem["productImages"][number]) =>
+          item.id === itemId ? { ...item, deliveredQuantity } : item;
+        return {
+          ...order,
+          productImages: order.productImages.map(update),
+          ...(order.productsWithoutImages ? {productsWithoutImages: order.productsWithoutImages.map(update)} : {}),
+        };
+      })};
+    });
+  };
+
+  const renderMobilePager = (bottom: boolean) => {
+    const start = (currentPage - 1) * pageSize;
+    const move = (next: number) => {
+      changePage(next);
+      if (bottom) mobileTop.current?.scrollIntoView({block: "start"});
+    };
+    return (
+      <nav aria-label={bottom ? "Orders pagination below list" : "Orders pagination above list"}
+        className={mobile.pager + (bottom ? " " + mobile.pagerBottom : "")}>
+        <span aria-live={bottom ? undefined : "polite"}>{visibleOrders.length
+          ? (start + 1) + "–" + (start + visibleOrders.length) + " of " + total + " orders"
+          : loading ? "Loading orders…" : error ? "Orders unavailable" : "0 orders"}</span>
+        <div className={mobile.pagerButtons}>
+          <Button aria-label="Previous page" icon={<LeftOutlined />} disabled={loading || !total || currentPage <= 1}
+            onClick={() => move(currentPage - 1)} />
+          <Button aria-label="Next page" icon={<RightOutlined />} disabled={loading || currentPage * pageSize >= total}
+            onClick={() => move(currentPage + 1)} />
+        </div>
+      </nav>
+    );
+  };
 
   return (
     <ConfigProvider
@@ -219,16 +277,16 @@ export function OrderListPage() {
       }}
     >
       <div className={styles.appShell}>
-        <main className={styles.content}>
-          <header className={styles.pageHeader}>
+        <main className={styles.content + " " + mobile.listContent}>
+          <header className={styles.pageHeader + " " + mobile.listHeader}>
             <div>
-              <Text className={styles.eyebrow}>Order management</Text>
+              <Text className={styles.eyebrow + " " + mobile.desktopOnly}>Order management</Text>
               <Title level={1}>Orders</Title>
-              <Text type="secondary">
+              <Text type="secondary" className={mobile.desktopOnly}>
                 Track incoming orders from creation through completion.
               </Text>
             </div>
-            <Space className={styles.pageActions} wrap>
+            <Space className={styles.pageActions + " " + mobile.listActions} wrap>
               <Button
                 href="/orders/create"
                 icon={<PlusOutlined />}
@@ -242,14 +300,14 @@ export function OrderListPage() {
             </Space>
           </header>
 
-          <Card className={styles.orderList} styles={{ body: { padding: 0 } }}>
-            <div className={styles.listToolbar}>
+          <Card className={styles.orderList + " " + mobile.listPanel} styles={{ body: { padding: 0 } }}>
+            <div className={styles.listToolbar + " " + mobile.toolbar}>
               <Input
                 aria-label="Search orders"
                 allowClear
                 className={styles.searchInput}
                 prefix={<SearchOutlined />}
-                placeholder="Search by order ID or user"
+                placeholder="Seller, user or order ref"
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value);
@@ -258,23 +316,37 @@ export function OrderListPage() {
               />
               <Select<ShipmentLinkFilter>
                 aria-label="Filter orders by shipment link"
-                className={styles.shipmentFilter}
-                options={[
-                  { label: "All shipments", value: "all" },
-                  { label: "Linked", value: "linked" },
-                  { label: "Not linked", value: "not-linked" },
-                ]}
+                className={styles.shipmentFilter + " " + mobile.desktopOnly}
+                options={SHIPMENT_FILTER_OPTIONS}
                 value={shipmentLink}
                 onChange={(value) => {
                   setShipmentLink(value);
                   changePage(1);
                 }}
               />
+              <div className={mobile.mobileOnly}>
+                <Button icon={<FilterOutlined aria-hidden />} onClick={() => setShipmentDraft(shipmentLink)}>
+                  {shipmentLink === "all" ? "Filters" : "Filters (1)"}
+                </Button>
+              </div>
+              {shipmentDraft !== undefined && <Modal
+                title="Filter orders" open centered width={420} okText="Apply"
+                onCancel={() => setShipmentDraft(undefined)}
+                onOk={() => { setShipmentLink(shipmentDraft); setShipmentDraft(undefined); changePage(1); }}
+              >
+                <label className={mobile.filterField}>
+                  <span>Shipment</span>
+                  <select aria-label="Filter orders by shipment link" value={shipmentDraft}
+                    onChange={event => setShipmentDraft(event.target.value as ShipmentLinkFilter)}>
+                    {SHIPMENT_FILTER_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+              </Modal>}
             </div>
 
             <Tabs
               activeKey={status}
-              className={styles.filterTabs}
+              className={styles.filterTabs + " " + mobile.tabs}
               items={STATUS_FILTERS}
               onChange={(value) => {
                 setStatus(value as OrderListQuery["status"]);
@@ -283,6 +355,27 @@ export function OrderListPage() {
             />
 
             {renderPagination("Orders pagination above list")}
+            <div className={mobile.mobileOnly} ref={mobileTop}>
+              <div className={mobile.settings}>
+                <label htmlFor="mobile-orders-page-size">
+                  <span>Orders per page</span>
+                  <select id="mobile-orders-page-size" aria-label="Orders per page" value={pageSize} disabled={!initialized}
+                    onChange={event => {
+                      const size = Number(event.target.value);
+                      if (!PAGE_SIZE_OPTIONS.includes(size)) return;
+                      setPageSize(size);
+                      changePage(1, size);
+                    }}>
+                    {PAGE_SIZE_OPTIONS.map(size => <option key={size} value={size}>{size}</option>)}
+                  </select>
+                </label>
+                {ordersWithProducts.length > 0 && <Button type="text" className={mobile.bulkToggle}
+                  onClick={() => { setExpandProducts(!anyProductsExpanded); setProductExpansion(new Map()); }}>
+                  {anyProductsExpanded ? "Collapse all" : "Expand all"}
+                </Button>}
+              </div>
+              {renderMobilePager(false)}
+            </div>
 
             <div className={styles.desktopOrderTable}>
               <Table<OrderListItem>
@@ -316,14 +409,16 @@ export function OrderListPage() {
               />
             </div>
 
-            <div className={styles.mobileOrderList}>
+            <div className={mobile.mobileCards}>
               {loading ? (
                 Array.from({ length: 3 }, (_, index) => (
                   <Card loading key={index} />
                 ))
               ) : visibleOrders.length > 0 ? (
                 visibleOrders.map((order) => (
-                  <OrderMobileCard key={order.id} order={order} />
+                  <OrderMobileCard key={order.id} order={order} expanded={expanded(order.id)}
+                    onToggle={() => setProductExpansion(previous => new Map(previous).set(order.id, !(previous.get(order.id) ?? expandProducts)))}
+                    onCountSaved={rememberCount} onReload={reload} />
                 ))
               ) : (
                 <OrderEmptyState />
@@ -340,9 +435,7 @@ export function OrderListPage() {
                 action={
                   <Button
                     icon={<ReloadOutlined />}
-                    onClick={() => {
-                      setRequestId((value) => value + 1);
-                    }}
+                    onClick={reload}
                   >
                     Retry
                   </Button>
@@ -351,6 +444,7 @@ export function OrderListPage() {
             ) : null}
 
             {renderPagination("Orders pagination below list")}
+            <div className={mobile.mobileOnly}>{renderMobilePager(true)}</div>
           </Card>
         </main>
       </div>

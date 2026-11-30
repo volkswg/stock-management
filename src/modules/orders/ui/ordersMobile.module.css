@@ -1,0 +1,391 @@
+.mobileOnly,
+.mobileCards {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  main.listContent {
+    padding: 18px 16px 24px;
+  }
+
+  .listContent .listHeader {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .listContent .listHeader h1 {
+    font-size: 34px !important;
+    line-height: 1.15 !important;
+    margin-bottom: 0 !important;
+  }
+
+  .listContent .listActions {
+    gap: 6px !important;
+  }
+
+  .listContent .listActions :global(.ant-btn) {
+    min-height: 44px;
+    padding-inline: 9px;
+  }
+
+  .mobileOnly {
+    display: block;
+  }
+
+  .desktopOnly {
+    display: none !important;
+  }
+
+  .listContent .listPanel {
+    background: transparent;
+    border: none;
+    margin-top: 13px;
+  }
+
+  .listContent .toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 0 0 4px;
+  }
+
+  .listContent .toolbar :global(.ant-input-affix-wrapper),
+  .listContent .toolbar :global(.ant-btn) {
+    min-height: 44px;
+    border-radius: 10px;
+  }
+
+  .listContent .toolbar :global(input.ant-input) {
+    font-size: 16px;
+  }
+
+  .listContent .tabs {
+    padding-inline: 0;
+  }
+
+  .listContent .tabs :global(.ant-tabs-nav) {
+    padding-inline: 0;
+  }
+
+  .listContent .tabs :global(.ant-tabs-tab) {
+    min-height: 44px;
+  }
+
+  .mobileCards {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+}
+
+.settings,
+.pager {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #52665d;
+}
+
+.settings {
+  padding-block: 6px;
+  border-top: 1px solid #dce5dd;
+}
+
+.settings label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+
+.settings select {
+  min-width: 68px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 1px solid #dce5dd;
+  border-radius: 9px;
+  background: #fff;
+  font: 650 16px system-ui, sans-serif;
+  color: #15271f;
+}
+
+.pager {
+  padding-block: 4px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pagerBottom {
+  margin-top: 8px;
+}
+
+.pagerButtons {
+  display: flex;
+  gap: 6px;
+}
+
+.pager .pagerButtons :global(.ant-btn) {
+  height: 44px;
+  width: 44px;
+  border-radius: 9px;
+}
+
+.bulkToggle {
+  min-height: 44px;
+  font-weight: 650;
+}
+
+.filterField,
+.editor {
+  display: grid;
+  gap: 8px;
+}
+
+.filterField select {
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 1px solid #dce5dd;
+  border-radius: 8px;
+  background: #fff;
+  font: 16px system-ui, sans-serif;
+}
+
+.card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dce5dd;
+  border-radius: 13px;
+  background: #fff;
+  color: #15271f;
+}
+
+.summary {
+  min-height: 82px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  color: #15271f;
+  text-decoration: none;
+}
+
+.summary:hover,
+.summary:focus-visible {
+  color: #0b5031;
+  background: #f4f8f3;
+}
+
+.summaryCopy {
+  display: grid;
+  gap: 4px;
+}
+
+.summaryLine {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.seller {
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+
+.total {
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.date,
+.shipment,
+.tally {
+  color: #52665d;
+  font-size: 11px;
+}
+
+.status,
+.deliveryBadge {
+  align-self: flex-start;
+  width: fit-content;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #edf1ec;
+  color: #43594d;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status[data-tone="complete"],
+.deliveryBadge[data-counted="true"] {
+  background: #e4f2e8;
+  color: #195b38;
+}
+
+.status[data-tone="waiting"],
+.deliveryBadge[data-counted="false"] {
+  background: #fcf1d9;
+  color: #714900;
+}
+
+.status[data-tone="progress"] {
+  background: #e6eef9;
+  color: #254b7a;
+}
+
+.status[data-tone="canceled"] {
+  background: #f9e9e6;
+  color: #872e27;
+}
+
+.products {
+  border-top: 1px solid #e5ece5;
+  margin-inline: 12px;
+}
+
+.productsToggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #0b6240;
+  font: 700 14px system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.disclosureIcon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: #edf5ee;
+}
+
+.productsToggle[aria-expanded="true"] .disclosureIcon {
+  transform: rotate(180deg);
+}
+
+.productGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  padding: 0 0 12px;
+  margin: 0;
+  list-style: none;
+}
+
+@media (min-width: 460px) {
+  .productGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.productTile {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid #dce5dd;
+  border-radius: 8px;
+  overflow: hidden;
+  text-align: left;
+  background: #fbfcfa;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  font: inherit;
+}
+
+.productTile:hover {
+  background: #f2f8f0;
+}
+
+.thumbnail {
+  width: 100%;
+  aspect-ratio: 1.55;
+  display: grid;
+  place-items: center;
+  background: #eef2ed;
+  color: #52665d;
+  font-size: 11px;
+}
+
+.thumbnail img {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1.55;
+  object-fit: contain;
+}
+
+.productCopy {
+  min-width: 0;
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  padding: 5px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.deliveryBadge {
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.noProducts {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid #e5ece5;
+  color: #52665d;
+  font-size: 12px;
+}
+
+.editor p {
+  margin: 0;
+  color: #52665d;
+}
+
+.editor label {
+  margin-top: 6px;
+  font-weight: 650;
+}
+
+.editor :global(input.ant-input) {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.editorActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.editorActions :global(.ant-btn) {
+  min-height: 44px;
+}
+
+.settings select:focus-visible,
+.productsToggle:focus-visible,
+.productTile:focus-visible,
+.summary:focus-visible {
+  outline: 2px solid #157347;
+  outline-offset: -3px;
+}
