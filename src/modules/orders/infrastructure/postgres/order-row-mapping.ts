@@ -32,6 +32,11 @@ export function mapOrderRow(row: NativeRecord): OrderListItem | undefined {
 export function mapOrderProductImageRow(
   row: NativeRecord,
 ): OrderProductImage | undefined {
+  const product = mapOrderProductRow(row);
+  return product?.imageUrl ? product : undefined;
+}
+
+export function mapOrderProductRow(row: NativeRecord): OrderProductImage | undefined {
   const { id, orderId, imageUrl, quoteQuantity, deliveredQuantity, productCode, createdAt, deletedAt } = row;
   const normalizedId = toStringValue(id);
   const normalizedOrderId = toStringValue(orderId);
@@ -39,7 +44,6 @@ export function mapOrderProductImageRow(
   if (
     !normalizedId ||
     !normalizedOrderId ||
-    !normalizedImageUrl ||
     toStringValue(deletedAt)
   ) {
     return undefined;

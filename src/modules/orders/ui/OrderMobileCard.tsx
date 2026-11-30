@@ -1,90 +1,125 @@
-import { ArrowRightOutlined } from "@ant-design/icons";
-import { Button, Card, Descriptions, Tag, Typography } from "antd";
-import { OrderStatus, type OrderListItem } from "@/modules/orders/contracts";
-import { OrderImageGallery } from "./OrderImageGallery";
-import {
-  formatOrderDate,
-  formatOrderStatus,
-  formatOrderTotal,
-} from "./orderListFormat";
-import styles from "./orders.module.css";
+"use client";
+/* eslint-disable @next/next/no-img-element -- Use the same Drive thumbnail endpoint as the order gallery. */
 
-const { Text } = Typography;
+import { DownOutlined, RightOutlined } from "@ant-design/icons";
+import { useId, useState } from "react";
+import { OrderStatus, type OrderListItem, type OrderProductImage } from "@/modules/orders/contracts";
+import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
+import { OrderDeliveryCountEditor, parseDeliveryCount } from "./OrderDeliveryCountEditor";
+import { formatOrderStatus, formatOrderTotal } from "./orderListFormat";
+import styles from "./ordersMobile.module.css";
 
-export function OrderMobileCard({ order }: { order: OrderListItem }) {
-  return (
-    <Card
-      className={styles.mobileOrderCard}
-      title={<Text strong>{order.id}</Text>}
-      extra={
-        <Tag color={getOrderStatusColor(order.status)}>
-          {formatOrderStatus(order.status)}
-        </Tag>
-      }
-    >
-      <Descriptions
-        className={styles.mobileOrderDetails}
-        colon={false}
-        column={1}
-        size="small"
-      >
-        <Descriptions.Item label="Created">
-          {formatOrderDate(order.createdAt)}
-        </Descriptions.Item>
-        <Descriptions.Item label="Seller">
-          {order.seller || "—"}
-        </Descriptions.Item>
-        <Descriptions.Item label="Shipment">
-          <Tag color={order.shipmentId ? "success" : "default"}>
-            {order.shipmentId ? "Linked" : "Not linked"}
-          </Tag>
-        </Descriptions.Item>
-        <Descriptions.Item label="Total">
-          <Text strong>{formatOrderTotal(order.totalPrice)}</Text>
-        </Descriptions.Item>
-      </Descriptions>
+const mobileDate = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Bangkok", day: "numeric", month: "short",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
 
-      {order.productImages.length > 0 ? (
-        <div className={styles.mobileOrderProducts}>
-          <Text className={styles.mobileOrderSectionLabel} type="secondary">
-            Products ({order.productImages.length})
-          </Text>
-          <OrderImageGallery
-            ariaLabel={`Product images for order ${order.id}`}
-            images={order.productImages.map((image, index) => ({
-              id: image.id,
-              imageUrl: image.imageUrl,
-              title: `Product ${index + 1}`,
-              description: image.quoteQuantity
-                ? `Qty: ${image.quoteQuantity}`
-                : undefined,
-            }))}
-            thumbnailSize={76}
-          />
-        </div>
-      ) : (
-        <Text className={styles.mobileOrderNoProducts} type="secondary">
-          No product images
-        </Text>
-      )}
+const waitingLabels: Partial<Record<OrderStatus, string>> = {
+  [OrderStatus.WaitingForBillImage]: "Needs bill",
+  [OrderStatus.WaitingForProductImage]: "Needs products",
+  [OrderStatus.WaitingForTotalPrice]: "Needs total",
+};
 
-      <Button
-        block
-        href={`/orders/${encodeURIComponent(order.id)}`}
-        icon={<ArrowRightOutlined />}
-        iconPlacement="end"
-      >
-        View order details
-      </Button>
-    </Card>
-  );
+function ProductThumbnail({ source }: { source: string }) {
+  const [failed, setFailed] = useState(false);
+  const photo = drivePhotoPreview(source, 320).preview;
+  return <span className={styles.thumbnail}>
+    {photo && !failed
+      ? <img src={photo} alt="" loading="lazy" onError={() => setFailed(true)} />
+      : <span>No photo</span>}
+  </span>;
 }
 
-function getOrderStatusColor(status: OrderStatus): string {
-  if (status === OrderStatus.Complete || status === OrderStatus.Delivered) {
-    return "success";
-  }
-  if (status === OrderStatus.Canceled) return "error";
-  if (status === OrderStatus.Draft) return "default";
-  return "processing";
+export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onReload }: {
+  order: OrderListItem;
+  expanded: boolean;
+  onToggle: () => void;
+  onCountSaved: (orderId: string, itemId: string, quantity: string) => void;
+  onReload: () => void;
+}) {
+  const sectionId = useId();
+  const [editing, setEditing] = useState<{ item: OrderProductImage; title: string }>();
+  const products = [...order.productImages, ...(order.productsWithoutImages ?? [])];
+  const counted = products.filter(item => parseDeliveryCount(item.deliveredQuantity) !== null).length;
+  const seller = order.seller.trim() || "Seller not set";
+  const created = new Date(order.createdAt);
+  const date = Number.isFinite(created.valueOf()) ? mobileDate.format(created) : "Date not set";
+  const status = waitingLabels[order.status] ?? formatOrderStatus(order.status);
+  const tone = waitingLabels[order.status] ? "waiting" :
+    [OrderStatus.Complete, OrderStatus.Delivered].includes(order.status) ? "complete" :
+    [OrderStatus.Shipped, OrderStatus.Paid].includes(order.status) ? "progress" :
+    order.status === OrderStatus.Canceled ? "canceled" : "neutral";
+
+  return (
+    <article className={styles.card}>
+      <a
+        className={styles.summary}
+        href={`/orders/${encodeURIComponent(order.id)}`}
+        aria-label={`Open order for ${seller}, ${date}`}
+      >
+        <span className={styles.summaryCopy}>
+          <span className={styles.summaryLine}>
+            <strong className={styles.seller}>{seller}</strong>
+            <strong className={styles.total}>{order.totalPrice === null ? "Total not set" : formatOrderTotal(order.totalPrice)}</strong>
+          </span>
+          <time className={styles.date}>{date}</time>
+          <span className={styles.summaryLine}>
+            <span className={styles.status} data-tone={tone}>{status}</span>
+            <span className={styles.shipment}>{order.shipmentId ? "Shipment linked" : "Not linked"}</span>
+          </span>
+        </span>
+        <RightOutlined aria-hidden />
+      </a>
+
+      {products.length > 0 ? (
+        <div className={styles.products}>
+          <button type="button" className={styles.productsToggle} aria-expanded={expanded} aria-controls={sectionId} onClick={onToggle}>
+            <span>Products · {products.length}</span>
+            <span className={styles.tally}>{counted} / {products.length} counted</span>
+            <DownOutlined aria-hidden className={styles.disclosureIcon} />
+          </button>
+          <div id={sectionId} hidden={!expanded}>
+            {expanded && <ul className={styles.productGrid} aria-label={`Products for ${seller}`}>
+              {products.map((item, index) => {
+                const title = item.productCode || `Product ${index + 1}`;
+                const quantity = parseDeliveryCount(item.deliveredQuantity);
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={styles.productTile}
+                      aria-label={`${title}, ${quantity === null ? "not counted" : `counted, delivered ${quantity}`}. Edit delivery count`}
+                      onClick={() => setEditing({ item, title })}
+                    >
+                      <ProductThumbnail key={item.imageUrl} source={item.imageUrl} />
+                      <span className={styles.productCopy}>
+                        <strong>{title}</strong>
+                        <span>Delivered {quantity ?? "—"}</span>
+                        <span className={styles.deliveryBadge} data-counted={quantity !== null}>
+                          {quantity === null ? "Not counted" : "Counted"}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>}
+          </div>
+        </div>
+      ) : <p className={styles.noProducts}>No products yet</p>}
+
+      {editing && <OrderDeliveryCountEditor
+        orderId={order.id}
+        item={editing.item}
+        title={editing.title}
+        seller={seller}
+        onClose={() => setEditing(undefined)}
+        onReload={() => { setEditing(undefined); onReload(); }}
+        onSaved={quantity => {
+          onCountSaved(order.id, editing.item.id, quantity);
+          setEditing(undefined);
+        }}
+      />}
+    </article>
+  );
 }

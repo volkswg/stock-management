@@ -72,7 +72,9 @@ function viewedRows(request: Request, body: Json): RowScope[] {
   if (/^\/api\/orders(?:\/[^/]+)?$/.test(path) && !path.endsWith("with-images")) {
     for (const o of body.order ? [record(body.order)] : array(body.orders)) {
       add("/api/orders/", "orders", o.id);
-      for (const i of array(o.productImages)) rows.push(item("orders", text(o.id), text(i.id)));
+      for (const i of [...array(o.productImages), ...array(o.productsWithoutImages)]) {
+        rows.push(item("orders", text(o.id), text(i.id)));
+      }
     }
   }
   if (path === "/api/movements") for (const m of array(body.records)) add("/api/movements/", "movements", text(m.id).toUpperCase());

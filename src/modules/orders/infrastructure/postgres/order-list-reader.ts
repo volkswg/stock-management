@@ -3,7 +3,7 @@ import type { NativeRecord } from "@/infrastructure/persistence/postgres/native-
 import type { Storage } from "./storage";
 import type { OrderListItem, OrderProductImage } from "../../contracts";
 import type { OrderListReader } from "../../application/ports/order-list-reader";
-import { mapOrderRow, mapOrderProductImageRow, toStringValue } from "./order-row-mapping";
+import { mapOrderRow, mapOrderProductImageRow, mapOrderProductRow, toStringValue } from "./order-row-mapping";
 import { OrderStatus, type OrderListQuery, type OrderListPageResult } from "../../contracts";
 import { currentTransaction } from "@/infrastructure/persistence/postgres/database";
 import { trimmedSql } from "@/infrastructure/persistence/postgres/text";
@@ -70,8 +70,25 @@ export class PostgresOrderListReader implements OrderListReader {
       this.storage.orderItems.select(`${trimmedSql('t."orderId"')}=ANY($1::text[])`,[keys]),
       this.storage.shipmentOrders.select(`${trimmedSql('t."orderId"')}=ANY($1::text[])`,[keys]),
     ]) : [[],[],[]];
-    const images = groupProductImagesByOrderId(items), shipments = groupShipmentIdsByOrderId(links);
-    return { orders: orders.map(mapOrderRow).filter((order): order is OrderListItem => !!order).map(order => ({...order,shipmentId:shipments.get(order.id) ?? null,productImages:images.get(order.id) ?? []})),total:Number(total),page:Number(page),pageSize:input.pageSize };
+    const images = new Map<string, OrderProductImage[]>();
+    const withoutImages = new Map<string, OrderProductImage[]>();
+    for (const row of items) {
+      const item = mapOrderProductRow(row);
+      if (!item) continue;
+      const index = item.imageUrl ? images : withoutImages;
+      const group = index.get(item.orderId) ?? [];
+      group.push(item);
+      index.set(item.orderId, group);
+    }
+    const shipments = groupShipmentIdsByOrderId(links);
+    const visible = orders.map(mapOrderRow).filter((order): order is OrderListItem => !!order).map(order => {
+      const productsWithoutImages = withoutImages.get(order.id);
+      return {
+        ...order, shipmentId: shipments.get(order.id) ?? null, productImages: images.get(order.id) ?? [],
+        ...(productsWithoutImages ? { productsWithoutImages } : {}),
+      };
+    });
+    return { orders:visible,total:Number(total),page:Number(page),pageSize:input.pageSize };
   }
 }
 

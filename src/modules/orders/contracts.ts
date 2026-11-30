@@ -46,6 +46,8 @@ export type OrderListItem = {
   createdBy: string;
   shipmentId: string | null;
   productImages: OrderProductImage[];
+  /** Only on paged lists when an active product has no photo. Existing galleries stay photo-only. */
+  productsWithoutImages?: OrderProductImage[];
 };
 
 export type OrderListQuery = {

@@ -484,6 +484,10 @@ export async function updateOrderProducts(
   return body;
 }
 
+export class OrderItemQuantityError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 export async function updateOrderItemQuantity(
   orderId: string,
   orderItemId: string,
@@ -504,7 +508,7 @@ export async function updateOrderItemQuantity(
 
   const body: unknown = await response.json();
   if (!response.ok) {
-    throw new Error(getErrorMessage(body));
+    throw new OrderItemQuantityError(getErrorMessage(body), response.status);
   }
   if (!isUpdateOrderItemQuantityResponse(body)) {
     throw new Error("The product quantity API returned an invalid response.");

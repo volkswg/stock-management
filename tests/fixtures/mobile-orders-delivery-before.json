@@ -1,0 +1,270 @@
+{
+  "baseCommit": "c63736d3b82a812cbbbc19aa2424037d01d57180",
+  "scope": "Exact pre-redesign inputs for immutable historical checks only.",
+  "edits": {
+    "src/composition/postgres/row-edits.ts": {
+      "beforeSha256": "1d802f6f682da54ff2ad548ce28a773f77c01d714c080091e9b64549d5952c05",
+      "afterSha256": "b21033cb26b7889b7764d5ac19a11e8239c4b2be7f11232d10954090542d2383",
+      "inverse": [
+        {
+          "start": 74,
+          "count": 3,
+          "before": "      for (const i of array(o.productImages)) rows.push(item(\"orders\", text(o.id), text(i.id)));\n"
+        }
+      ]
+    },
+    "src/modules/orders/contracts.ts": {
+      "beforeSha256": "0a081f14c5fbec12a8752bab5a3479d21b9e7cb50cfc7ac42452238704e2ad9f",
+      "afterSha256": "74220a8e642dc9187a98f0ac25453ab019440cfaa702f80fe5e831e713c42da3",
+      "inverse": [
+        {
+          "start": 48,
+          "count": 2,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/infrastructure/postgres/order-list-reader.ts": {
+      "beforeSha256": "38bcf709bf559cfbe7d4392920fc039925f9dbedbde8aa2f33020c9c284a1552",
+      "afterSha256": "62080a65eaa75239808641b289ed60cfe5afa064db69924a67f3c3a07c008033",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": "import { mapOrderRow, mapOrderProductImageRow, toStringValue } from \"./order-row-mapping\";\n"
+        },
+        {
+          "start": 72,
+          "count": 19,
+          "before": "    const images = groupProductImagesByOrderId(items), shipments = groupShipmentIdsByOrderId(links);\n    return { orders: orders.map(mapOrderRow).filter((order): order is OrderListItem => !!order).map(order => ({...order,shipmentId:shipments.get(order.id) ?? null,productImages:images.get(order.id) ?? []})),total:Number(total),page:Number(page),pageSize:input.pageSize };\n"
+        }
+      ]
+    },
+    "src/modules/orders/infrastructure/postgres/order-row-mapping.ts": {
+      "beforeSha256": "9fd0b65a3b9c87ce1a96d2597353cb7fe48b7eaff81ef03c6cf2e22afd82730f",
+      "afterSha256": "8fb3880712232cfebf9f9784e4be1a57eee25015357d78ee8a902064c11589c4",
+      "inverse": [
+        {
+          "start": 34,
+          "count": 5,
+          "before": ""
+        },
+        {
+          "start": 46,
+          "count": 0,
+          "before": "    !normalizedImageUrl ||\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderListPage.tsx": {
+      "beforeSha256": "ff7ce3ababa899b01e2e2ac5a00c0cc908de5962373fadc73c2623e3777ddece",
+      "afterSha256": "41221d9c497ec5614ed5adbd7a39eee0cfc1f4f2c3e7af6be5fb86a990266e17",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 20,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 30,
+          "count": 1,
+          "before": "import { useEffect, useState } from \"react\";\n"
+        },
+        {
+          "start": 42,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 71,
+          "count": 5,
+          "before": ""
+        },
+        {
+          "start": 152,
+          "count": 8,
+          "before": ""
+        },
+        {
+          "start": 200,
+          "count": 1,
+          "before": "    <nav aria-label={label} className={styles.pagination}>\n"
+        },
+        {
+          "start": 219,
+          "count": 40,
+          "before": ""
+        },
+        {
+          "start": 279,
+          "count": 2,
+          "before": "        <main className={styles.content}>\n          <header className={styles.pageHeader}>\n"
+        },
+        {
+          "start": 282,
+          "count": 1,
+          "before": "              <Text className={styles.eyebrow}>Order management</Text>\n"
+        },
+        {
+          "start": 284,
+          "count": 1,
+          "before": "              <Text type=\"secondary\">\n"
+        },
+        {
+          "start": 288,
+          "count": 1,
+          "before": "            <Space className={styles.pageActions} wrap>\n"
+        },
+        {
+          "start": 302,
+          "count": 2,
+          "before": "          <Card className={styles.orderList} styles={{ body: { padding: 0 } }}>\n            <div className={styles.listToolbar}>\n"
+        },
+        {
+          "start": 309,
+          "count": 1,
+          "before": "                placeholder=\"Search by order ID or user\"\n"
+        },
+        {
+          "start": 318,
+          "count": 2,
+          "before": "                className={styles.shipmentFilter}\n                options={[\n                  { label: \"All shipments\", value: \"all\" },\n                  { label: \"Linked\", value: \"linked\" },\n                  { label: \"Not linked\", value: \"not-linked\" },\n                ]}\n"
+        },
+        {
+          "start": 326,
+          "count": 18,
+          "before": ""
+        },
+        {
+          "start": 348,
+          "count": 1,
+          "before": "              className={styles.filterTabs}\n"
+        },
+        {
+          "start": 357,
+          "count": 21,
+          "before": ""
+        },
+        {
+          "start": 411,
+          "count": 1,
+          "before": "            <div className={styles.mobileOrderList}>\n"
+        },
+        {
+          "start": 418,
+          "count": 3,
+          "before": "                  <OrderMobileCard key={order.id} order={order} />\n"
+        },
+        {
+          "start": 437,
+          "count": 1,
+          "before": "                    onClick={() => {\n                      setRequestId((value) => value + 1);\n                    }}\n"
+        },
+        {
+          "start": 446,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderMobileCard.tsx": {
+      "beforeSha256": "8e60a18fa6b27b1d2b1656514671f6f37e2ab23e3bb35b26d70736b081878dd7",
+      "afterSha256": "a4ceb434eef5a0ad67e0ac17677ea58648de05c49495eff921c0f08f4218f55f",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 2,
+          "before": "import { ArrowRightOutlined } from \"@ant-design/icons\";\nimport { Button, Card, Descriptions, Tag, Typography } from \"antd\";\nimport { OrderStatus, type OrderListItem } from \"@/modules/orders/contracts\";\nimport { OrderImageGallery } from \"./OrderImageGallery\";\nimport {\n  formatOrderDate,\n  formatOrderStatus,\n  formatOrderTotal,\n} from \"./orderListFormat\";\nimport styles from \"./orders.module.css\";\n"
+        },
+        {
+          "start": 3,
+          "count": 7,
+          "before": "const { Text } = Typography;\n"
+        },
+        {
+          "start": 11,
+          "count": 41,
+          "before": "export function OrderMobileCard({ order }: { order: OrderListItem }) {\n"
+        },
+        {
+          "start": 53,
+          "count": 5,
+          "before": "    <Card\n      className={styles.mobileOrderCard}\n      title={<Text strong>{order.id}</Text>}\n      extra={\n        <Tag color={getOrderStatusColor(order.status)}>\n          {formatOrderStatus(order.status)}\n        </Tag>\n      }\n    >\n      <Descriptions\n        className={styles.mobileOrderDetails}\n        colon={false}\n        column={1}\n        size=\"small\"\n"
+        },
+        {
+          "start": 59,
+          "count": 13,
+          "before": "        <Descriptions.Item label=\"Created\">\n          {formatOrderDate(order.createdAt)}\n        </Descriptions.Item>\n        <Descriptions.Item label=\"Seller\">\n          {order.seller || \"—\"}\n        </Descriptions.Item>\n        <Descriptions.Item label=\"Shipment\">\n          <Tag color={order.shipmentId ? \"success\" : \"default\"}>\n            {order.shipmentId ? \"Linked\" : \"Not linked\"}\n          </Tag>\n        </Descriptions.Item>\n        <Descriptions.Item label=\"Total\">\n          <Text strong>{formatOrderTotal(order.totalPrice)}</Text>\n        </Descriptions.Item>\n      </Descriptions>\n"
+        },
+        {
+          "start": 73,
+          "count": 34,
+          "before": "      {order.productImages.length > 0 ? (\n        <div className={styles.mobileOrderProducts}>\n          <Text className={styles.mobileOrderSectionLabel} type=\"secondary\">\n            Products ({order.productImages.length})\n          </Text>\n          <OrderImageGallery\n            ariaLabel={`Product images for order ${order.id}`}\n            images={order.productImages.map((image, index) => ({\n              id: image.id,\n              imageUrl: image.imageUrl,\n              title: `Product ${index + 1}`,\n              description: image.quoteQuantity\n                ? `Qty: ${image.quoteQuantity}`\n                : undefined,\n            }))}\n            thumbnailSize={76}\n          />\n"
+        },
+        {
+          "start": 108,
+          "count": 1,
+          "before": "      ) : (\n        <Text className={styles.mobileOrderNoProducts} type=\"secondary\">\n          No product images\n        </Text>\n      )}\n"
+        },
+        {
+          "start": 110,
+          "count": 13,
+          "before": "      <Button\n        block\n        href={`/orders/${encodeURIComponent(order.id)}`}\n        icon={<ArrowRightOutlined />}\n        iconPlacement=\"end\"\n      >\n        View order details\n      </Button>\n    </Card>\n"
+        },
+        {
+          "start": 125,
+          "count": 0,
+          "before": "\nfunction getOrderStatusColor(status: OrderStatus): string {\n  if (status === OrderStatus.Complete || status === OrderStatus.Delivered) {\n    return \"success\";\n  }\n  if (status === OrderStatus.Canceled) return \"error\";\n  if (status === OrderStatus.Draft) return \"default\";\n  return \"processing\";\n}\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/api.ts": {
+      "beforeSha256": "cd2f8f5e8189f8885d012c73d342489c557155e07c54141522764af07959f893",
+      "afterSha256": "b4a47fdb3db8e14f73d7868774584aaa6e7eca7e2df5961423f372cef67b3d45",
+      "inverse": [
+        {
+          "start": 486,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 510,
+          "count": 1,
+          "before": "    throw new Error(getErrorMessage(body));\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/orders.module.css": {
+      "beforeSha256": "8586ba8f1c192f1c6ac38eef55e7a2bac03d8fa540cf4e6394fef66c13fdef0f",
+      "afterSha256": "732a6ed36073c1d86953e4064bf8b948de12fd1d646583eebe0468958e2cacfc",
+      "inverse": [
+        {
+          "start": 88,
+          "count": 0,
+          "before": "}\n\n.mobileOrderList {\n  display: none;\n}\n\n.mobileOrderCard :global(.ant-card-head) {\n  min-height: 50px;\n  padding: 0 16px;\n}\n\n.mobileOrderCard :global(.ant-card-head-title) {\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n\n.mobileOrderCard :global(.ant-card-extra) {\n  max-width: 50%;\n  margin-left: 10px;\n}\n\n.mobileOrderCard :global(.ant-card-extra .ant-tag) {\n  max-width: 100%;\n  margin: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.mobileOrderCard :global(.ant-card-body) {\n  display: grid;\n  gap: 16px;\n  padding: 16px;\n}\n\n.mobileOrderDetails :global(.ant-descriptions-item-label) {\n  width: 88px;\n  color: #66716b;\n}\n\n.mobileOrderProducts {\n  min-width: 0;\n  padding-top: 14px;\n  border-top: 1px solid #e1e5e2;\n}\n\n.mobileOrderSectionLabel {\n  display: block;\n  margin-bottom: 2px;\n  font-size: 12px;\n  font-weight: 700;\n  text-transform: uppercase;\n}\n\n.mobileOrderNoProducts {\n  padding: 12px;\n  border: 1px dashed #d5dbd7;\n  border-radius: 5px;\n  text-align: center;\n"
+        },
+        {
+          "start": 308,
+          "count": 0,
+          "before": "  .mobileOrderList {\n    display: grid;\n    gap: 12px;\n    padding: 0 14px 16px;\n  }\n\n"
+        }
+      ]
+    },
+    "tests/native-postgres/scoped-order-pagination.test.mjs": {
+      "beforeSha256": "8b32611cdd2b1dd489d38d68117c57c4c72786f06dbb82d2c954c13a3973e7ed",
+      "afterSha256": "7202c7b867601192fed5231a3a17e805697d0397f229fbc899a61595ed01a6a4",
+      "inverse": [
+        {
+          "start": 55,
+          "count": 81,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
