@@ -285,7 +285,11 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
                     onChecked={(checked) => setPackedIds((current) => checked ? new Set(current).add(record.movementId) : without(current, record.movementId))}
                     onSave={updateItem}
                     onStockChanged={(productChanged) => {
-                      if(productChanged)setPackedIds(current=>without(current,record.movementId));
+                      // Keep a packing check when the item is identified for the first time.
+                      // Replacing an active match still requires rechecking the packed item.
+                      if (productChanged && packing[record.movementId]?.active) {
+                        setPackedIds((current) => without(current, record.movementId));
+                      }
                       void refreshMovement();
                     }}
                     onDelete={() => deleteItem(record.movementId)}
@@ -357,7 +361,6 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
   const quantityMissing = !isValidMovementQuantity(record.quantity);
   const busy = saving || uploading || deleting || actionsDisabled;
   const hasPacking=packProduct!==undefined;
-  const needsProduct=hasPacking&&!packProduct?.active;
   const requestPhoto=movementImageUrl(record.productImageUrl,900);
   const referencePhoto=movementImageUrl(packProduct?.imageUrl ?? "",600);
   const noteInputId = `movement-note-${record.movementId}`;
@@ -384,7 +387,7 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
           <Text type="secondary">{record.fromLocation} → {record.toLocation}</Text>
         </div>
         <div className={styles.itemHeaderActions}>
-          <Checkbox disabled={busy||needsProduct} checked={checked} onChange={(event) => onChecked(event.target.checked)}>Packed</Checkbox>
+          <Checkbox disabled={busy} checked={checked} onChange={(event) => onChecked(event.target.checked)}>Packed</Checkbox>
         </div>
       </div>
       <div className={styles.itemLayout}>
@@ -402,11 +405,11 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
         </div>
         <div className={styles.itemBody}>
           {hasPacking?<div className={styles.packingProduct}>
-            <Text strong>1. Identify Product Master item</Text>
+            <Text strong>Identify Product Master item</Text>
             {packProduct?<><a href={'/products/'+encodeURIComponent(packProduct.id)}>{packProduct.label}</a>
               {referencePhoto?<div><Text type="secondary">Product Master reference</Text><br/><Image width={88} height={72} style={{objectFit:'contain'}} src={referencePhoto} preview={{src:movementImageUrl(packProduct.imageUrl,1600)}} alt="Product Master reference photo"/></div>:null}
-              {!packProduct.active?<Text type="warning">This product is archived. Choose an active product before packing.</Text>:null}
-            </>:<Text type="secondary">Match the staff request photo to an existing product before packing.</Text>}
+              {!packProduct.active?<Text type="warning">This product is archived. Choose an active product before marking delivered.</Text>:null}
+            </>:<Text type="secondary">Match the staff request photo to an existing product before marking delivered.</Text>}
             <MovementStockTransfer master={record.movementMasterId} item={record.movementId} purpose="identify"
               disabled={busy} requestPhoto={requestPhoto} linkedLabel={packProduct?.label} onChanged={onStockChanged}/>
           </div>:null}
