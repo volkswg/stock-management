@@ -1,0 +1,35 @@
+{
+  "edits": {
+    "src/app/movements/[id]/MovementDetailPage.tsx": {
+      "beforeSha256": "62fdbe50bb7068ec85ccdb99ca9673bfc751d8e8537ee50ff26f1a5c77db48c7",
+      "afterSha256": "1f706224d7745132928ca136d00776faf9a9652b04111225d2fec9b109f0fa8b",
+      "inverse": [
+        {
+          "start": 287,
+          "count": 5,
+          "before": "                      if(productChanged)setPackedIds(current=>without(current,record.movementId));\n"
+        },
+        {
+          "start": 363,
+          "count": 0,
+          "before": "  const needsProduct=hasPacking&&!packProduct?.active;\n"
+        },
+        {
+          "start": 389,
+          "count": 1,
+          "before": "          <Checkbox disabled={busy||needsProduct} checked={checked} onChange={(event) => onChecked(event.target.checked)}>Packed</Checkbox>\n"
+        },
+        {
+          "start": 407,
+          "count": 1,
+          "before": "            <Text strong>1. Identify Product Master item</Text>\n"
+        },
+        {
+          "start": 410,
+          "count": 2,
+          "before": "              {!packProduct.active?<Text type=\"warning\">This product is archived. Choose an active product before packing.</Text>:null}\n            </>:<Text type=\"secondary\">Match the staff request photo to an existing product before packing.</Text>}\n"
+        }
+      ]
+    }
+  }
+}
