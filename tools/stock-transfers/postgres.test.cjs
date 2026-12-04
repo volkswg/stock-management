@@ -144,7 +144,8 @@ test('bulk destination is one guarded, retry-safe edit of selected undelivered i
  ('UAT-DESTINATION-SHOP','Destination Shop',true),('UAT-DESTINATION-INACTIVE','Inactive Shop',false);
  INSERT INTO stock_operational.stock_locations(name,type,"shopId") VALUES
  ('Destination counter','shop','UAT-DESTINATION-SHOP'),('Inactive counter','shop','UAT-DESTINATION-INACTIVE');
- INSERT INTO stock_operational.movements(id,status) VALUES ('UAT-DESTINATION-MASTER','created'),('UAT-DESTINATION-OTHER','created');
+ INSERT INTO stock_operational.movements(id,status) VALUES ('UAT-DESTINATION-MASTER','created'),('UAT-DESTINATION-OTHER','created');`);
+ await owner.query(`
  INSERT INTO stock_operational.movement_details(id,"movementMasterId","shopId","shopName","fromLocationId","toLocationId","fromLocation","toLocation",quantity,remark,status,"productId","stockCounted")
  SELECT x.id,x.master,'UAT-TRANSFER-SHOP','UAT Transfer Shop',f.id,t.id,f.name,t.name,2,'keep note',x.status,$1::bigint,true
  FROM (VALUES ('UAT-DESTINATION-A','UAT-DESTINATION-MASTER','created'),
