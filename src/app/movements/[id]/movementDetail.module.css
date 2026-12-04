@@ -25,6 +25,13 @@
 .itemCard { overflow: hidden; border-radius: 16px; transition: background-color 160ms ease, border-color 160ms ease; }
 .itemCard :global(.ant-card-body) { padding: 20px; background: transparent; }
 .itemCard.packed { background: #eff8f2; border-color: #75bf91; }
+.itemCard[data-destination-selected="true"] { border-color: #157347; }
+.destinationToolbar, .destinationItemSelection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.destinationToolbar:empty { display: none; }
+.destinationItemSelection { margin-bottom: 6px; }
+.destinationToolbar :global(.ant-checkbox-wrapper), .destinationItemSelection :global(.ant-checkbox-wrapper) { display: inline-flex; align-items: center; min-height: 44px; }
+.destinationDialog { display: grid; gap: 8px; }
+.destinationDialog select { width: 100%; min-height: 44px; padding: 6px 10px; color: #203a2c; font: inherit; font-size: 16px; border: 1px solid #cddbd1; border-radius: 10px; background: #fff; }
 .itemHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid #e9eeeb; }
 .itemHeading { min-width: 0; display: flex; align-items: center; gap: 12px; }
 .itemHeading > :first-child { font-size: 16px; }

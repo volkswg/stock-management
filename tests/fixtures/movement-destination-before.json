@@ -1,0 +1,121 @@
+{
+  "edits": {
+    "src/app/movements/[id]/MovementDetailPage.tsx": {
+      "beforeSha256": "1f706224d7745132928ca136d00776faf9a9652b04111225d2fec9b109f0fa8b",
+      "afterSha256": "bfeafa836509c3d821563695bb3e70590d70cd282febfc1694a548585d261966",
+      "inverse": [
+        {
+          "start": 31,
+          "count": 1,
+          "before": "import { useEffect, useMemo, useState } from \"react\";\n"
+        },
+        {
+          "start": 33,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 73,
+          "count": 29,
+          "before": ""
+        },
+        {
+          "start": 125,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 142,
+          "count": 7,
+          "before": ""
+        },
+        {
+          "start": 151,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 159,
+          "count": 1,
+          "before": "  }, [currentShop, pathname, router, searchParams, selectedShop]);\n"
+        },
+        {
+          "start": 162,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 169,
+          "count": 80,
+          "before": ""
+        },
+        {
+          "start": 351,
+          "count": 1,
+          "before": "              disabled={loading || delivering || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0}\n"
+        },
+        {
+          "start": 370,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 386,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 389,
+          "count": 1,
+          "before": "                <div className={styles.itemFilters} aria-label=\"Filter movement items\">\n"
+        },
+        {
+          "start": 392,
+          "count": 17,
+          "before": ""
+        },
+        {
+          "start": 423,
+          "count": 7,
+          "before": "                    actionsDisabled={delivering || refreshing || deletingIds.size > 0 || savingIds.size > 0 || uploadingIds.size > 0}\n"
+        },
+        {
+          "start": 451,
+          "count": 13,
+          "before": "        {!loading && records.length > 0 ? (\n"
+        },
+        {
+          "start": 488,
+          "count": 30,
+          "before": ""
+        },
+        {
+          "start": 523,
+          "count": 1,
+          "before": "function MovementItem({ checked, record, packProduct, itemNumber, saving, uploading, deleting, actionsDisabled, message, onChecked, onSave, onStockChanged, onStockCounted, onNewArrival, onUpdateImage, onDelete }: {\n"
+        },
+        {
+          "start": 532,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 572,
+          "count": 8,
+          "before": "    <Card className={`${styles.itemCard} ${checked ? styles.packed : \"\"}`} data-needs-quantity={quantityMissing}>\n"
+        }
+      ]
+    },
+    "src/app/movements/[id]/movementDetail.module.css": {
+      "beforeSha256": "17141248a3f3696871f8992815430709a69ab4f17bb954041b6f1421d5a0e675",
+      "afterSha256": "20539df4718c82238320f2acf8d0082d363b1545df9465090a185e0f0db3e10c",
+      "inverse": [
+        {
+          "start": 27,
+          "count": 7,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
