@@ -45,9 +45,9 @@ async function run(browser,width) {
   if(!checkRetry){
    await packed('DEMO-A').check();
    await packed('DEMO-B').check();
-   await page.getByRole('radio',{name:'YY · 1 item'}).click();
+   await page.getByText('YY · 1 item',{exact:true}).click();
    await packed('DEMO-D').check();
-   await page.getByRole('radio',{name:'NJ · 3 items'}).click();
+   await page.getByText('NJ · 3 items',{exact:true}).click();
   }
   const choose=async()=>{
    await button('Select items').click();
