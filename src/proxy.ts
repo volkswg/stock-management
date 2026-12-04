@@ -1,9 +1,12 @@
 import {NextRequest,NextResponse} from 'next/server';
+import {isDestinationUat,destinationUatShops} from './composition/destination-uat';
+import {isRecord} from './shared/lib/is-record';
 
 // Preview-only server bridge behind the existing Vercel Authentication perimeter.
 // The staging bearer remains server-side; ordinary staging/production auth is unchanged.
-export function proxy(request:NextRequest){
- if(process.env.STOCK_UAT_HOSTED_BROWSER!=='reviewed-preview-product-uat-v1')return NextResponse.next();
+export async function proxy(request:NextRequest){
+ const destinationUat=isDestinationUat();
+ if(!destinationUat&&process.env.STOCK_UAT_HOSTED_BROWSER!=='reviewed-preview-product-uat-v1')return NextResponse.next();
  const host=process.env.VERCEL_URL,token=process.env.STOCK_STAGING_AUTH_TOKEN;
  let database:URL;try{database=new URL(process.env.STOCK_DATABASE_URL||'');}catch{return NextResponse.json({error:'UAT target is unavailable.'},{status:503});}
  const ref='orjnazrothkdgmzlsuto';
@@ -15,6 +18,23 @@ export function proxy(request:NextRequest){
   return NextResponse.json({error:'UAT target is unavailable.'},{status:503});
  }
  const path=request.nextUrl.pathname,method=request.method;
+ if(destinationUat){
+  const fixture=path.match(/^\/api\/movements\/UAT-DESTINATION-(DEMO|SMOKE)-20261204(\/destination)?$/);
+  let allowed=!!fixture&&method==='GET';
+  if(fixture?.[2]&&method==='PATCH'&&request.headers.get('origin')==='https://'+host&&
+     /^movement-destination:[a-f0-9-]{36}$/.test(request.headers.get('idempotency-key')||'')){
+   const body:unknown=await request.clone().json().catch(()=>null);
+   const shops:readonly string[]=destinationUatShops;
+   const prefix='UAT-DEST-'+fixture[1]+'-';
+   allowed=isRecord(body)&&typeof body.shopId==='string'&&shops.includes(body.shopId)&&
+    typeof body.sourceShopId==='string'&&shops.includes(body.sourceShopId)&&
+    Array.isArray(body.items)&&body.items.length>0&&body.items.length<=3&&body.items.every(item=>
+     isRecord(item)&&typeof item.id==='string'&&['A','B','C'].some(suffix=>item.id===prefix+suffix+'-20261204'));
+  }
+  if(!allowed)return NextResponse.json({error:'This UAT only allows moving its synthetic test items.'},{status:405});
+  const headers=new Headers(request.headers);headers.set('authorization','Bearer '+token);
+  return NextResponse.next({request:{headers}});
+ }
  // Only synthetic movement fixtures can post from this UAT preview.
  const transferPath=/^\/api\/movements\/UAT-TRANSFER-[A-Z0-9-]+\/items\/UAT-TRANSFER-[A-Z0-9-]+\/stock-transfer$/.test(path);
  const read=['GET','HEAD'].includes(method)&&(transferPath||/^(\/api\/orders(?:\/[^/]+)?|\/api\/shipments(?:\/[^/]+)?|\/api\/movements(?:\/[^/]+)?|\/api\/products(?:\/[1-9][0-9]*(?:\/(?:stock|inventory))?)?|\/api\/orders\/[^/]+\/items\/[^/]+\/product|\/api\/orders\/[^/]+\/receiving|\/api\/stock\/locations)$/.test(path));

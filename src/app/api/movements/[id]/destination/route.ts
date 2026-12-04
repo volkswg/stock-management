@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { withPersistence } from "@/composition/postgres/route";
+import { isDestinationUat, destinationUatShops } from "@/composition/destination-uat";
 import { createBusinessDatabase } from "@/composition/postgres/service";
 import { getMovementItems } from "@/modules/inventory/server";
 import { changeMovementDestination, MovementDestinationError, readMovementDestinationOptions } from "@/modules/inventory/movement-destination-server";
@@ -12,7 +13,7 @@ type Params = { params: Promise<{ id: string }> };
 async function GETOperation(_request: Request, {params}: Params) {
   const movementMasterId = (await params).id.trim();
   if (!movementMasterId) return NextResponse.json({ error: "Movement ID is required." }, { status: 400 });
-  return NextResponse.json(await readMovementDestinationOptions(movementMasterId));
+  return NextResponse.json(await readMovementDestinationOptions(movementMasterId, isDestinationUat() ? destinationUatShops : undefined));
 }
 
 function parseDestinationChange(body: unknown): MovementDestinationChange | null {

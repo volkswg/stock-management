@@ -28,10 +28,11 @@ const eligible = `coalesce(lower(btrim(d.status)) IN ('created','in_progress')
   AND f.type='warehouse' AND f."deletedAt" IS NULL AND f."shopId" IS NULL
   AND NOT EXISTS (SELECT 1 FROM stock_operational.stock_transfer_postings p WHERE p."movementItemId"=m.id), false)`;
 
-export async function readMovementDestinationOptions(masterId: string): Promise<MovementDestinationOptions> {
+export async function readMovementDestinationOptions(masterId: string, shopScope?: readonly string[]): Promise<MovementDestinationOptions> {
   if (!await available()) return { available: false, shops: [], items: [] };
   const client = currentTransaction();
-  const { rows: shops } = await client.query<{ id: string; name: string }>(`SELECT s.id,s.name ${destination} ORDER BY s.name,s.id`);
+  const { rows: shops } = await client.query<{ id: string; name: string }>(
+    `SELECT s.id,s.name ${destination} AND ($1::text[] IS NULL OR s.id=ANY($1::text[])) ORDER BY s.name,s.id`, [shopScope ?? null]);
   const { rows: items } = await client.query<{ id: string; shopId: string; revision: string }>(
     `SELECT m.id,m."shopId",m.revision::text ${route} AND ${eligible} ORDER BY m.id`, [masterId.toUpperCase()]);
   return { available: true, shops, items };
