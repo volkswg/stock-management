@@ -12,7 +12,8 @@ async function run(browser,width) {
  const page=await context.newPage();page.setDefaultTimeout(14000);
  const errors=[],unexpected=[],requests=[];
  let rows=[row('DEMO-A','NJ'),row('DEMO-B','NJ'),row('DEMO-C','NJ','delivered'),row('DEMO-D','YY')];
- let conflict=true,lost=true,commits=0;const journal=new Map();
+ const checkRetry=width===390;
+ let conflict=true,lost=checkRetry,commits=0;const journal=new Map();
  page.on('pageerror',error=>errors.push(error.message));
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url()),method=req.method();
@@ -40,6 +41,14 @@ async function run(browser,width) {
   const button=(name)=>page.getByRole('button',{name,exact:true});
   const dlg=()=>page.getByRole('dialog');
   const modalButton=(label)=>dlg().locator('button').filter({hasText:new RegExp('^'+label+'$')});
+  const packed=id=>page.locator('[data-needs-quantity]').filter({has:page.getByText(id,{exact:true})}).getByRole('checkbox',{name:'Packed',exact:true});
+  if(!checkRetry){
+   await packed('DEMO-A').check();
+   await packed('DEMO-B').check();
+   await page.getByRole('radio',{name:'YY · 1 item'}).click();
+   await packed('DEMO-D').check();
+   await page.getByRole('radio',{name:'NJ · 3 items'}).click();
+  }
   const choose=async()=>{
    await button('Select items').click();
    await page.getByRole('checkbox',{name:'Select all in this shop'}).check();
@@ -56,14 +65,22 @@ async function run(browser,width) {
   await modalButton('Back').click();
   await dlg().waitFor({state:'hidden'});
   await choose();
-  await dlg().getByText('The save could not be confirmed. Check this same change again.').waitFor();
-  await page.reload({waitUntil:'domcontentloaded'});
-  await dlg().getByText(/Check the saved request for 2 items/).waitFor();
-  await modalButton('Check previous change').click();
+  if(checkRetry){
+   await dlg().getByText('The save could not be confirmed. Check this same change again.').waitFor();
+   await page.reload({waitUntil:'domcontentloaded'});
+   await dlg().getByText(/Check the saved request for 2 items/).waitFor();
+   await modalButton('Check previous change').click();
+   assert.deepEqual(requests[1],requests[2]);
+  }
   await page.getByText('2 items moved to YY. Packed cleared for the moved items.').waitFor();
   await page.waitForURL(/shop=YY/);
   await page.getByRole('region',{name:'YY movement items'}).getByText('DEMO-A',{exact:true}).waitFor();
-  assert.equal(commits,1);assert.deepEqual(requests[1],requests[2]);
+  assert.equal(commits,1);
+  if(!checkRetry){
+   assert.equal(await packed('DEMO-A').isChecked(),false);
+   assert.equal(await packed('DEMO-B').isChecked(),false);
+   assert.equal(await packed('DEMO-D').isChecked(),true);
+  }
   assert.equal(rows.find(r=>r.movementId==='DEMO-C').shopId,'NJ');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
  }finally{await context.close();}

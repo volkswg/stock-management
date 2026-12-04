@@ -116,6 +116,22 @@
           "before": ""
         }
       ]
+    },
+    "docs/database-migration.md": {
+      "beforeSha256": "7c15fcc1b1d239e569e40b9527b2300acece0132cca604230e88e1564be5e5a7",
+      "afterSha256": "b1da2c7d53801bbdab70b409574d62096432164e604f05fd3e0ffc8c3b033d09",
+      "inverse": [
+        {
+          "start": 500,
+          "count": 4,
+          "before": "web movement details, start with **Identify product**. Compare the staff request\nphoto and Product Master reference without replacing either image. Confirm the\nlink to unlock packing and delivery for Home-to-shop items. Older delivered\n"
+        },
+        {
+          "start": 532,
+          "count": 14,
+          "before": ""
+        }
+      ]
     }
   }
 }
