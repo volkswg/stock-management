@@ -132,6 +132,17 @@
           "before": ""
         }
       ]
+    },
+    "tools/migration/verify-build.sh": {
+      "beforeSha256": "15cbf7d1b2a80b2fc3cfc10d67904c64b00259cfbd2dbc0aba4e13974a4220c8",
+      "afterSha256": "281c43ca95a95af7cecb992ebdd6ffe838c08f0d1e3674c5b97e33067959e05f",
+      "inverse": [
+        {
+          "start": 23,
+          "count": 1,
+          "before": ""
+        }
+      ]
     }
   }
 }
