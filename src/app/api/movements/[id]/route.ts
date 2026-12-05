@@ -4,11 +4,12 @@ import { createBusinessDatabase } from "@/composition/postgres/service";
 import { getMovementItems, movementExists, markMovementDelivered, MovementQuantityRequiredError } from "@/modules/inventory/server";
 
 import { movementPackingProducts } from "@/modules/inventory/infrastructure/postgres/stock-transfers";
+import { readMovementPackingDate } from "@/modules/inventory/infrastructure/postgres/movements";
 
 export const runtime = "nodejs";
 
 async function GETOperation(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const movementMasterId = (await params).id.trim();
@@ -31,7 +32,14 @@ async function GETOperation(
       );
     }
     const packing = await movementPackingProducts(movementMasterId);
-    return NextResponse.json(Object.keys(packing).length ? { records, packing } : { records });
+    const packingDate = new URL(request.url).searchParams.get("includePackingDate") === "1"
+      ? await readMovementPackingDate(storage, movementMasterId)
+      : undefined;
+    return NextResponse.json({
+      records,
+      ...(Object.keys(packing).length ? { packing } : {}),
+      ...(packingDate ? { packingDate } : {}),
+    });
   } catch (error) {
     return movementError("load", movementMasterId, error);
   }

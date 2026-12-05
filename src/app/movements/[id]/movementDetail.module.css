@@ -8,6 +8,10 @@
 .pageHeader h1 { margin: 0 0 8px !important; font-size: 30px !important; letter-spacing: -.025em; }
 .movementReference { display: block; max-width: 100%; color: #68736d; font-size: 12px; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, monospace; }
 .movementStatus { margin: 4px 0 0; padding: 4px 10px; border-radius: 20px; }
+.movementNavigator { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; width: min(100%, 360px); margin-bottom: 18px; }
+.movementNavigator > span { color: #526158; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.movementNavigator :global(.ant-btn) { min-height: 44px; min-width: 76px; font-weight: 600; }
+.movementNavigator .navigationHint { grid-column: 1 / -1; text-align: left; }
 .alert { margin-bottom: 18px; }
 .shopSummary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 20px 0 12px; background: #fff; border: 1px solid #e1e5e2; border-radius: 14px; padding: 16px 0; }
 .shopSummary > div { display: grid; gap: 5px; padding: 0 18px; border-right: 1px solid #e9eeeb; }
