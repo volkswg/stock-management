@@ -498,9 +498,10 @@ rollback of the app.
 ### Home-to-shop stock transfers
 
 The existing LINE workflow still records movement items and locations. In the
-web movement details, start with **Identify product**. Compare the staff request
-photo and Product Master reference without replacing either image. Confirm the
-link to unlock packing and delivery for Home-to-shop items. Older delivered
+web movement details, **Identify product** compares the staff request photo and
+Product Master reference without replacing either image. **Packed** is a
+browser checklist and can be used before identifying the product. Confirm the
+link before marking a Home-to-shop movement delivered. Older delivered
 movements remain readable without a backfill. Saving or marking a movement delivered does
 not change inventory. Post the transfer separately once the shop has received
 the items. Posting needs a positive whole-piece quantity, an active product,
@@ -529,3 +530,17 @@ recovery. Do not reconstruct stock from historical movements or copy UAT
 fixtures to production. Roll back the app to the prior compatible release and
 retain transfer history and product links. Do not remove populated tables or
 overwrite later acknowledged work with a snapshot.
+
+For a wrong destination on saved, undelivered items, the proposed bulk edit
+starts with **Select items** in a single shop tab. Choose another active shop
+with a stock location and confirm. The transaction rechecks the selected row
+revisions, the source shop and absence of stock postings. It changes only
+destination fields and the items' edit metadata. There are no ledger writes,
+and only the selected items have their browser **Packed** checks cleared.
+
+The edit stays unavailable until the separately approved operator SQL
+[`20261204120000_movement_destination_edit.sql`](../tools/migration/operator/20261204120000_movement_destination_edit.sql)
+grants the existing runtime role column-level update access to the destination
+location ID. The source location remains immutable to the runtime. The operator
+file changes no rows and does not run automatically. Reverting the app and
+revoking that grant leaves any confirmed destination corrections in place.

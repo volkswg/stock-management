@@ -124,3 +124,67 @@ test('the ledger is private and runtime cannot overwrite or remove history',asyn
  has_table_privilege('stock_runtime','stock_operational.stock_transfer_postings','UPDATE,DELETE,TRUNCATE') AS editable`)).rows[0];
  assert.deepEqual(perms,{anonymous:false,authenticated:false,editable:false});
 });
+
+test('bulk destination is one guarded, retry-safe edit of selected undelivered items only', async()=>{
+ const destination=require('../../src/app/api/movements/[id]/destination/route.ts');
+ const master='UAT-DESTINATION-MASTER', a='UAT-DESTINATION-A', b='UAT-DESTINATION-B', delivered='UAT-DESTINATION-D', foreign='UAT-DESTINATION-X';
+ const from='UAT-TRANSFER-SHOP', to='UAT-DESTINATION-SHOP', inactive='UAT-DESTINATION-INACTIVE';
+ const url='/api/movements/'+master+'/destination';
+ const get=(auth=token)=>destination.GET(request(url,'GET',undefined,'',auth),ids(master));
+ const save=(body,key,auth=token)=>destination.PATCH(request(url,'PATCH',body,key,auth),ids(master));
+ assert.deepEqual(await json(get(),200),{available:false,shops:[],items:[],stockEditRows:[]});
+ const migration=readFileSync('tools/migration/operator/20261204120000_movement_destination_edit.sql','utf8');
+ const isolation=(await scalar('SELECT isolation_id::text AS v FROM stock_operational.environment WHERE singleton'));
+ await assert.rejects(owner.query(migration));await owner.query('ROLLBACK');
+ await owner.query(`SET stock.expected_isolation_id='${isolation}'; SET stock.movement_destination_edit='reviewed-v1';`+migration);
+ assert.equal(await scalar(`SELECT has_column_privilege('stock_runtime','stock_operational.movement_details','toLocationId','UPDATE') AS v`),true);
+ assert.equal(await scalar(`SELECT has_column_privilege('stock_runtime','stock_operational.movement_details','fromLocationId','UPDATE') AS v`),false);
+ await owner.query(`
+ INSERT INTO stock_operational.shops(id,name,active) VALUES
+ ('UAT-DESTINATION-SHOP','Destination Shop',true),('UAT-DESTINATION-INACTIVE','Inactive Shop',false);
+ INSERT INTO stock_operational.stock_locations(name,type,"shopId") VALUES
+ ('Destination counter','shop','UAT-DESTINATION-SHOP'),('Inactive counter','shop','UAT-DESTINATION-INACTIVE');
+ INSERT INTO stock_operational.movements(id,status) VALUES ('UAT-DESTINATION-MASTER','created'),('UAT-DESTINATION-OTHER','created');`);
+ await owner.query(`
+ INSERT INTO stock_operational.movement_details(id,"movementMasterId","shopId","shopName","fromLocationId","toLocationId","fromLocation","toLocation",quantity,remark,status,"productId","stockCounted")
+ SELECT x.id,x.master,'UAT-TRANSFER-SHOP','UAT Transfer Shop',f.id,t.id,f.name,t.name,2,'keep note',x.status,$1::bigint,true
+ FROM (VALUES ('UAT-DESTINATION-A','UAT-DESTINATION-MASTER','created'),
+ ('UAT-DESTINATION-B','UAT-DESTINATION-MASTER','created'),('UAT-DESTINATION-D','UAT-DESTINATION-MASTER','delivered'),
+ ('UAT-DESTINATION-X','UAT-DESTINATION-OTHER','created')) x(id,master,status)
+ CROSS JOIN stock_operational.movement_location_settings s
+ JOIN stock_operational.stock_locations f ON f.id=s."defaultSourceLocationId"
+ CROSS JOIN stock_operational.stock_locations t WHERE t."shopId"='UAT-TRANSFER-SHOP';`,[p]);
+ await json(get('wrong'),401);
+ const options=await json(get(),200);
+ assert.deepEqual(options.items.map(x=>x.id),[a,b]);
+ assert.ok(options.shops.some(x=>x.id===to));
+ assert.ok(!options.shops.some(x=>x.id===inactive));
+ const before=(await stock()).transfers;
+ const body={shopId:to,sourceShopId:from,items:options.items.map(({id,revision})=>({id,revision}))};
+ await json(save(body,'','wrong'),401);
+ await json(save(body,''),428);
+ await json(save({...body,shopId:from}),400);
+ await json(save({...body,items:[body.items[0],body.items[0]]}),400);
+ await json(save({...body,shopId:inactive}),409);
+ let refused=await json(save({...body,items:[body.items[0],{id:foreign,revision:'1'}]}),409);
+ assert.equal(refused.itemId,foreign);
+ refused=await json(save({...body,items:[body.items[0],{id:delivered,revision:'1'}]}),409);
+ assert.equal(refused.itemId,delivered);
+ await owner.query('UPDATE stock_operational.movement_details SET remark=$2 WHERE id=$1',[b,'updated note']);
+ refused=await json(save(body),409);assert.equal(refused.itemId,b);
+ const unchanged=await json(get(),200);
+ assert.deepEqual(unchanged.items.map(x=>x.shopId),[from,from]);
+ const latest={...body,items:unchanged.items.map(({id,revision})=>({id,revision}))};
+ const key='destination:'+randomUUID();
+ const [first,replay]=await Promise.all([json(save(latest,key),200),json(save(latest,key),200)]);
+ assert.deepEqual(first,replay);
+ assert.deepEqual(first.movedIds,[a,b]);
+ await json(save({...latest,shopId:inactive},key),409);
+ const rows=(await owner.query('SELECT id,"shopId","shopName","toLocation","fromLocationId"::text,"productId"::text,remark,quantity::text,"stockCounted" FROM stock_operational.movement_details WHERE id=ANY($1::text[]) ORDER BY id',[[a,b,delivered,foreign]])).rows;
+ assert.deepEqual(rows.map(r=>[r.id,r.shopId]),[[a,to],[b,to],[delivered,from],[foreign,from]]);
+ assert.deepEqual(rows.slice(0,2).map(r=>[r.shopName,r.toLocation,r.fromLocationId,r.productId,r.quantity,r.stockCounted]),Array(2).fill(['Destination Shop','Destination counter',home,p,'2',true]));
+ assert.deepEqual(rows.slice(0,2).map(r=>r.remark),['keep note','updated note']);
+ assert.deepEqual((await stock()).transfers,before);
+ await owner.query('REVOKE UPDATE ("toLocationId") ON stock_operational.movement_details FROM stock_runtime');
+ assert.equal((await json(get(),200)).available,false);
+});
