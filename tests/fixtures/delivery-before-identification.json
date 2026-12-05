@@ -1,0 +1,77 @@
+{
+  "edits": {
+    "src/app/movements/[id]/MovementDetailPage.tsx": {
+      "beforeSha256": "bfeafa836509c3d821563695bb3e70590d70cd282febfc1694a548585d261966",
+      "afterSha256": "5dcd874910e9152cce4e2d5a8b8fbb6890c1c9edefd2c2b0dc47515e18e39aad",
+      "inverse": [
+        {
+          "start": 139,
+          "count": 3,
+          "before": "  const pendingProductCount=records.filter(record=>record.status!==\"delivered\"&&Object.hasOwn(packing,record.movementId)&&!packing[record.movementId]?.active).length;\n"
+        },
+        {
+          "start": 370,
+          "count": 9,
+          "before": "          {pendingProductCount>0?<Alert className={styles.alert} title={`Identify ${pendingProductCount} restock ${pendingProductCount===1?\"product\":\"products\"} before marking delivered`} showIcon type=\"info\"/>:null}\n"
+        },
+        {
+          "start": 477,
+          "count": 1,
+          "before": "                <Text strong>{isDelivered ? \"Movement delivered\" : pendingProductCount>0 ? \"Identify products before delivery\" : missingQuantityCount > 0 ? `${missingQuantityCount} ${missingQuantityCount === 1 ? \"quantity\" : \"quantities\"} to add` : \"Ready to deliver\"}</Text>\n"
+        },
+        {
+          "start": 484,
+          "count": 1,
+          "before": "                  disabled={isDelivered || pendingProductCount>0 || delivering || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0 || refreshing}\n"
+        },
+        {
+          "start": 486,
+          "count": 1,
+          "before": "                  description={`All ${records.length} items across all shops will be marked delivered.`}\n"
+        },
+        {
+          "start": 490,
+          "count": 1,
+          "before": "                  <Button disabled={isDelivered || pendingProductCount>0 || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0 || refreshing} icon={<CheckCircleOutlined />} loading={delivering} type=\"primary\">\n"
+        },
+        {
+          "start": 617,
+          "count": 2,
+          "before": "              {!packProduct.active?<Text type=\"warning\">This product is archived. Choose an active product before marking delivered.</Text>:null}\n            </>:<Text type=\"secondary\">Match the staff request photo to an existing product before marking delivered.</Text>}\n"
+        }
+      ]
+    },
+    "src/app/api/movements/[id]/route.ts": {
+      "beforeSha256": "db37f613c063556daac4a346905f64929506212c808074faef41543575bd70f6",
+      "afterSha256": "d627add0deaef3dadadb8c0b12aadf33322113403f50110fc35c4166bef4e479",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": "import {assertPackingIdentified, movementPackingProducts, TransferError} from \"@/modules/inventory/infrastructure/postgres/stock-transfers\";\n"
+        },
+        {
+          "start": 52,
+          "count": 0,
+          "before": "    await assertPackingIdentified(movementMasterId);\n"
+        },
+        {
+          "start": 64,
+          "count": 1,
+          "before": "    if (error instanceof MovementQuantityRequiredError || error instanceof TransferError) {\n"
+        }
+      ]
+    },
+    "tests/native-postgres/api-fields.test.cjs": {
+      "beforeSha256": "13b185a95cb253d988e6313958fb9de4d6a0af48b73254cffe4f40c63a4e78e0",
+      "afterSha256": "4d8d5ab0e901e88972dd4546be2191d54fe5f971171d3c16dcf9ec41b1311c51",
+      "inverse": [
+        {
+          "start": 54,
+          "count": 1,
+          "before": " const imports={'@/composition/postgres/route':{withPersistence:handler=>handler},'next/server':{NextResponse:Response},'@/composition/postgres/service':{createBusinessDatabase:()=>f.storage},'@/modules/expenses/server':expenseBindings,'@/modules/inventory/server':inventoryOwner,'@/modules/inventory/infrastructure/postgres/stock-transfers':{assertTransferEditable:async()=>{},assertPackingIdentified:async()=>{},movementPackingProducts:async()=>({}),TransferError:class extends Error {}},'@/modules/sales/server':sales,'@/shared/lib/is-record':require('../../src/shared/lib/is-record.ts'),'@/config':{getConfig:()=>({})},'@/composition/loyverse-accounts':{listLoyverseAccounts:async()=>[{id:'AC',shopName:'Mapped account'}]}};\n"
+        }
+      ]
+    }
+  }
+}
