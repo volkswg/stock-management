@@ -3,17 +3,14 @@ import type {
   ProductMovementMasterRecord,
   ProductMovementRecord,
 } from "@/modules/inventory/contracts";
+import { movementFilterQuery } from "./navigation";
 
 export async function getMovements(
   filters: { date?: string; fromDate?: string; toDate?: string },
   signal?: AbortSignal,
 ): Promise<ProductMovementMasterRecord[]> {
-  const query = new URLSearchParams();
-  if (filters.date) query.set("date", filters.date);
-  if (filters.fromDate) query.set("fromDate", filters.fromDate);
-  if (filters.toDate) query.set("toDate", filters.toDate);
   const payload = await request<{ records: ProductMovementMasterRecord[] }>(
-    `/api/movements?${query.toString()}`,
+    `/api/movements?${movementFilterQuery(filters)}`,
     { signal },
   );
   return payload.records;
@@ -22,8 +19,10 @@ export async function getMovements(
 export function getMovement(
   movementMasterId: string,
   signal?: AbortSignal,
-): Promise<{ records: ProductMovementRecord[]; packing?: MovementPacking }> {
-  return request(`/api/movements/${encodeURIComponent(movementMasterId)}`, { signal });
+  includePackingDate = false,
+): Promise<{ records: ProductMovementRecord[]; packing?: MovementPacking; packingDate?: string }> {
+  const query = includePackingDate ? "?includePackingDate=1" : "";
+  return request(`/api/movements/${encodeURIComponent(movementMasterId)}${query}`, { signal });
 }
 
 export function deliverMovement(movementMasterId: string): Promise<{
