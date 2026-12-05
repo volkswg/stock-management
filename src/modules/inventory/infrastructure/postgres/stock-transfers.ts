@@ -148,16 +148,3 @@ export async function movementPackingProducts(master:string):Promise<MovementPac
   `,[master.toUpperCase()]);
   return Object.fromEntries(rows.map(({itemId,id,label,imageUrl,active})=>[itemId,id?{id,label,imageUrl,active}:null]));
 }
-
-export async function assertPackingIdentified(master:string) {
-  if(!await transfersInstalled())return;
-  const {rowCount}=await requireMutation().query(`
-    SELECT 1 FROM stock_operational.movement_details m
-    JOIN stock_operational.movement_location_settings s ON s.singleton AND s."defaultSourceLocationId"=m."fromLocationId"
-    LEFT JOIN stock_operational.products p ON p.id=m."productId"
-    WHERE upper(m."movementMasterId")=$1 AND m."deletedAt" IS NULL AND m."toLocationId" IS NOT NULL
-      AND lower(coalesce(m.status,''))<>'delivered' AND (p.id IS NULL OR p."deletedAt" IS NOT NULL)
-    LIMIT 1
-  `,[master.toUpperCase()]);
-  if(rowCount)throw new TransferError('Identify the Product Master record for every Home-to-shop item before marking the movement delivered.',409);
-}

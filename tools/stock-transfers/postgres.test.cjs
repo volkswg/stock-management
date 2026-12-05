@@ -31,11 +31,11 @@ const cmd=(row,mode,extra={})=>({mode,revision:row.revision,expectedPostingId:ro
 const link=async (item,master=movement)=>(await json(call(item,cmd(await review(item,master),'link',{productId:p}),undefined,master),200)).review;
 const stock=async()=> (await json(inventory.GET(request('/api/products/'+p+'/inventory'),ids(p)),200)).inventory;
 const balance=async()=>{const {balances}=await stock(), lookup=key=>balances.find(r=>r.locationId===key)?.quantity??'0';return [lookup(home),lookup(shop)];};
-const receiptsPath='/api/orders/'+order+'/receiving';
-async function receive(mode='reconcile'){
- const r=await json(receiving.GET(request(receiptsPath),ids(order)),200), x=r.items[0];
+async function receive(mode='reconcile',orderId=order){
+ const receiptsPath='/api/orders/'+orderId+'/receiving';
+ const r=await json(receiving.GET(request(receiptsPath),ids(orderId)),200), x=r.items[0];
  return receiving.POST(request(receiptsPath,'POST',{mode,note:'Synthetic receiving test',locationId:home,
- items:[{id:x.id,revision:x.revision,expectedReceived:x.received?.quantity??'0'}]}),ids(order));
+ items:[{id:x.id,revision:x.revision,expectedReceived:x.received?.quantity??'0'}]}),ids(orderId));
 }
 
 test.before(async()=>{
@@ -57,7 +57,7 @@ test.before(async()=>{
  home=await scalar(`SELECT "defaultSourceLocationId"::text AS v FROM stock_operational.movement_location_settings WHERE singleton`);
 });
 test.after(async()=>{await closePool();await owner.end();});
-test('authorization, idempotency and delivered-only rule reject before posting',async()=>{
+test('delivery allows identification later but still requires quantity, and only posting moves stock',async()=>{
  await json(transfer.GET(request(path(three),'GET',undefined,'','wrong'),ids(movement,three)),401);
  const r=await review(three);
  await json(call(three,cmd(r,'post'),''),428);
@@ -69,14 +69,36 @@ test('authorization, idempotency and delivered-only rule reject before posting',
    return movementRoute.PATCH(req,ids(draftMaster));
  };
  assert.equal((await json(movementRoute.GET(request(draftPath),ids(draftMaster)),200)).packing[draft],null);
- await json(deliver(),409);
- assert.equal((await link(draft,draftMaster)).delivered,false);
- await json(call(draft,cmd(await review(draft,draftMaster),'post'),undefined,draftMaster),409);
+ await owner.query('UPDATE stock_operational.movement_details SET quantity=NULL WHERE id=$1',[draft]);
+ assert.match((await json(deliver(),409)).error,/quantity/i);
+ assert.equal((await review(draft,draftMaster)).delivered,false);
+ await owner.query('UPDATE stock_operational.movement_details SET quantity=3 WHERE id=$1',[draft]);
+ const result=await json(deliver(),200);
+ assert.equal(result.movementMaster.status,'delivered');
+ assert.equal(result.records[0].status,'delivered');
+ assert.equal((await json(movementRoute.GET(request(draftPath),ids(draftMaster)),200)).packing[draft],null);
+ const unlinked=await review(draft,draftMaster);
+ assert.equal(unlinked.last,null);
+ assert.match((await json(call(draft,cmd(unlinked,'post'),undefined,draftMaster),409)).error,/Link an active Product Master/);
+ const demo=await scalar(`SELECT id::text AS v FROM stock_operational.products WHERE "productCode"='UAT-TRANSFER-DEMO'`);
+ await json(await receive('reconcile','UAT-TRANSFER-DEMO-ORDER'),200);
+ const demoStock=async()=>(await json(inventory.GET(request('/api/products/'+demo+'/inventory'),ids(demo)),200)).inventory;
+ const before=await demoStock();
+ const linkedReview=(await json(call(draft,cmd(unlinked,'link',{productId:demo}),undefined,draftMaster),200)).review;
+ assert.equal(linkedReview.delivered,true);
+ assert.equal(linkedReview.last,null);
+ assert.equal(linkedReview.available,'10');
+ assert.deepEqual(await demoStock(),before);
  const linked=await json(movementRoute.GET(request(draftPath),ids(draftMaster)),200);
- assert.equal(linked.packing[draft].id,p);
+ assert.equal(linked.packing[draft].id,demo);
  assert.equal(linked.packing[draft].active,true);
- assert.match(linked.packing[draft].label,/UAT Transfer Smoke Chair/);
- await json(deliver(),200);
+ assert.match(linked.packing[draft].label,/UAT Transfer Demo Chair/);
+ const posted=(await json(call(draft,cmd(linkedReview,'post'),undefined,draftMaster),200)).review;
+ assert.equal(posted.last.quantity,'3');
+ const after=await demoStock();
+ assert.equal(after.transfers.length,1);
+ assert.equal(after.balances.find(row=>row.locationId===home).quantity,'7');
+ assert.equal(after.balances.find(row=>row.locationId===shop).quantity,'3');
  assert.deepEqual(await balance(),['0','0']);
 });
 test('a receipt supplies stock and linking alone never moves it',async()=>{
@@ -159,6 +181,7 @@ test('bulk destination is one guarded, retry-safe edit of selected undelivered i
  assert.deepEqual(options.items.map(x=>x.id),[a,b]);
  assert.ok(options.shops.some(x=>x.id===to));
  assert.ok(!options.shops.some(x=>x.id===inactive));
+ assert.match((await json(call(a,cmd(await review(a,master),'post'),undefined,master),409)).error,/Mark the movement delivered/);
  const before=(await stock()).transfers;
  const body={shopId:to,sourceShopId:from,items:options.items.map(({id,revision})=>({id,revision}))};
  await json(save(body,'','wrong'),401);

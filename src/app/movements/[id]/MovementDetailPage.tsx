@@ -137,7 +137,9 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
     : currentRecords;
   const totalQuantity = sumQuantity(records);
   const missingQuantityCount = records.filter((record) => !isValidMovementQuantity(record.quantity)).length;
-  const pendingProductCount=records.filter(record=>record.status!=="delivered"&&Object.hasOwn(packing,record.movementId)&&!packing[record.movementId]?.active).length;
+  const pendingProductCount = records.filter(record =>
+    Object.hasOwn(packing, record.movementId) && !packing[record.movementId]?.active
+  ).length;
   const isDelivered =
     records.length > 0 && records.every((record) => record.status === "delivered");
   const destinationEligible = (destinationOptions?.items ?? []).filter(item =>
@@ -366,7 +368,15 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
             </Tag>
           </header>
           {missingQuantityCount > 0 ? <Alert className={styles.alert} title={`${missingQuantityCount} ${missingQuantityCount === 1 ? "item needs" : "items need"} a quantity`} description="Add a note or quantity below before marking this movement delivered." showIcon type="warning" /> : null}
-          {pendingProductCount>0?<Alert className={styles.alert} title={`Identify ${pendingProductCount} restock ${pendingProductCount===1?"product":"products"} before marking delivered`} showIcon type="info"/>:null}
+          {pendingProductCount > 0 ? (
+            <Alert className={styles.alert}
+              title={`${pendingProductCount} ${pendingProductCount === 1 ? "item still needs" : "items still need"} product identification`}
+              description={isDelivered
+                ? "Identify the products before posting their stock transfers."
+                : "You can deliver now and identify the products later. Stock balances change only when a transfer is posted."}
+              showIcon type="info"
+            />
+          ) : null}
           {error ? <Alert className={styles.alert} title={error} showIcon type="error" /> : null}
           {destinationError && !destinationOpen ? <Alert className={styles.alert} title={destinationError} showIcon type="error" /> : null}
           {notice ? <Alert className={styles.alert} title={notice} showIcon type="success" closable={{ onClose: () => setNotice(undefined) }} /> : null}
@@ -465,20 +475,20 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
           <footer className={styles.deliveryBar} aria-label="Movement completion">
             <div className={styles.deliveryInner}>
               <div className={styles.deliveryInfo}>
-                <Text strong>{isDelivered ? "Movement delivered" : pendingProductCount>0 ? "Identify products before delivery" : missingQuantityCount > 0 ? `${missingQuantityCount} ${missingQuantityCount === 1 ? "quantity" : "quantities"} to add` : "Ready to deliver"}</Text>
+                <Text strong>{isDelivered ? "Movement delivered" : missingQuantityCount > 0 ? `${missingQuantityCount} ${missingQuantityCount === 1 ? "quantity" : "quantities"} to add` : "Ready to deliver"}</Text>
                 <Text type="secondary">{records.length} items · {totalQuantity} pieces · all shops</Text>
               </div>
               {missingQuantityCount > 0 ? (
                 <Button type="primary" onClick={reviewMissingQuantities}>Add quantities</Button>
               ) : (
                 <Popconfirm
-                  disabled={isDelivered || pendingProductCount>0 || delivering || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0 || refreshing}
+                  disabled={isDelivered || otherEditsBusy}
                   title="Mark this movement as delivered?"
-                  description={`All ${records.length} items across all shops will be marked delivered.`}
+                  description="All items across all shops will be marked delivered. This does not post stock transfers."
                   okText="Mark delivered"
                   onConfirm={markDelivered}
                 >
-                  <Button disabled={isDelivered || pendingProductCount>0 || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0 || refreshing} icon={<CheckCircleOutlined />} loading={delivering} type="primary">
+                  <Button disabled={isDelivered || otherEditsBusy} icon={<CheckCircleOutlined />} loading={delivering} type="primary">
                     {isDelivered ? "Delivered" : "Mark delivered"}
                   </Button>
                 </Popconfirm>
@@ -605,8 +615,8 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
             <Text strong>Identify Product Master item</Text>
             {packProduct?<><a href={'/products/'+encodeURIComponent(packProduct.id)}>{packProduct.label}</a>
               {referencePhoto?<div><Text type="secondary">Product Master reference</Text><br/><Image width={88} height={72} style={{objectFit:'contain'}} src={referencePhoto} preview={{src:movementImageUrl(packProduct.imageUrl,1600)}} alt="Product Master reference photo"/></div>:null}
-              {!packProduct.active?<Text type="warning">This product is archived. Choose an active product before marking delivered.</Text>:null}
-            </>:<Text type="secondary">Match the staff request photo to an existing product before marking delivered.</Text>}
+              {!packProduct.active?<Text type="warning">This product is archived. Choose an active product before posting stock.</Text>:null}
+            </>:<Text type="secondary">Match the staff request photo to an existing product before posting stock. You can do this after delivery.</Text>}
             <MovementStockTransfer master={record.movementMasterId} item={record.movementId} purpose="identify"
               disabled={busy} requestPhoto={requestPhoto} linkedLabel={packProduct?.label} onChanged={onStockChanged}/>
           </div>:null}

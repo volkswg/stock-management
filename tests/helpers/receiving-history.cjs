@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'delivery-before-identification.json');
   data = restore(name, data, 'movement-destination-before.json');
   data = restore(name, data, 'movement-packed-before.json');
   data = restore(name, data, 'multi-date-work-logs-before.json');
