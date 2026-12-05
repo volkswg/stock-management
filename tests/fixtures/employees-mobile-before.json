@@ -1,0 +1,136 @@
+{
+  "edits": {
+    "src/app/employees/EmployeesPage.tsx": {
+      "beforeSha256": "738aaa0245a9f638378041bd0ac921ca432eee8e53e2c46cac84c28932d934c1",
+      "afterSha256": "629d588bf24eb01103238e14a0abe607e3ffac4dfcfb1a167e62169c86044bb9",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 7,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 10,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 30,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 39,
+          "count": 1,
+          "before": "import { useCallback, useEffect, useMemo, useState } from \"react\";\n"
+        },
+        {
+          "start": 45,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 105,
+          "count": 1,
+          "before": "  const [statusFilter, setStatusFilter] = useState<\"all\" | EmployeeStatus>(\n"
+        },
+        {
+          "start": 108,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 152,
+          "count": 16,
+          "before": ""
+        },
+        {
+          "start": 428,
+          "count": 1,
+          "before": "          <Popconfirm\n            title={\n              employee.status === \"active\"\n                ? \"Deactivate employee?\"\n                : \"Activate employee?\"\n            }\n            description={\n              employee.status === \"active\"\n                ? \"The employee remains available for timesheet history.\"\n                : \"The employee can be used for new timesheets again.\"\n            }\n            okText={employee.status === \"active\" ? \"Deactivate\" : \"Activate\"}\n            onConfirm={() => changeStatus(employee)}\n          >\n            <Tooltip\n              title={employee.status === \"active\" ? \"Deactivate\" : \"Activate\"}\n            >\n              <Button\n                aria-label={`${\n                  employee.status === \"active\" ? \"Deactivate\" : \"Activate\"\n                } ${employee.name}`}\n                danger={employee.status === \"active\"}\n                icon={\n                  employee.status === \"active\" ? (\n                    <StopOutlined />\n                  ) : (\n                    <CheckCircleOutlined />\n                  )\n                }\n                loading={updatingId === employee.id}\n              />\n            </Tooltip>\n          </Popconfirm>\n"
+        },
+        {
+          "start": 453,
+          "count": 2,
+          "before": "            <div>\n              <Text className={styles.eyebrow}>People</Text>\n"
+        },
+        {
+          "start": 456,
+          "count": 1,
+          "before": "              <Text type=\"secondary\">\n"
+        },
+        {
+          "start": 460,
+          "count": 18,
+          "before": ""
+        },
+        {
+          "start": 521,
+          "count": 2,
+          "before": "          <Row className={styles.summaryGrid} gutter={[12, 12]}>\n            <Col xs={24} sm={8}>\n              <Card>\n                <Statistic title=\"Employees\" value={employees.length} />\n              </Card>\n            </Col>\n            <Col xs={12} sm={8}>\n              <Card>\n                <Statistic title=\"Active\" value={activeCount} />\n              </Card>\n            </Col>\n            <Col xs={12} sm={8}>\n              <Card>\n                <Statistic\n                  title=\"Inactive\"\n                  value={employees.length - activeCount}\n                />\n              </Card>\n            </Col>\n          </Row>\n\n          <Card className={styles.employeeTableCard}>\n            <div className={styles.filters}>\n"
+        },
+        {
+          "start": 529,
+          "count": 1,
+          "before": "                onChange={(event) => setQuery(event.target.value)}\n"
+        },
+        {
+          "start": 531,
+          "count": 104,
+          "before": "              <Select\n                aria-label=\"Filter employee status\"\n                options={[\n                  { label: \"All statuses\", value: \"all\" },\n                  { label: \"Active\", value: \"active\" },\n                  { label: \"Inactive\", value: \"inactive\" },\n                ]}\n                value={statusFilter}\n                onChange={setStatusFilter}\n"
+        },
+        {
+          "start": 636,
+          "count": 2,
+          "before": "            </div>\n            <Table\n              columns={columns}\n              dataSource={filteredEmployees}\n              loading={loading}\n              locale={{ emptyText: \"No employees found.\" }}\n              pagination={{ pageSize: 20, showSizeChanger: false }}\n              rowKey=\"id\"\n              scroll={{ x: 1520 }}\n              size=\"middle\"\n            />\n          </Card>\n"
+        },
+        {
+          "start": 642,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 847,
+          "count": 82,
+          "before": ""
+        }
+      ]
+    },
+    "src/app/employees/employees.module.css": {
+      "beforeSha256": "c75f27cbbd14a3155de21d13e7dbbb645762098a42931ead025724a366ab7a95",
+      "afterSha256": "33878e42f321398d7f5af7114150666dc2c2b6143d299ff962c954cc0054a81a",
+      "inverse": [
+        {
+          "start": 86,
+          "count": 6,
+          "before": ""
+        },
+        {
+          "start": 94,
+          "count": 1,
+          "before": "    padding: 20px 16px;\n"
+        },
+        {
+          "start": 98,
+          "count": 5,
+          "before": "    flex-direction: column;\n"
+        },
+        {
+          "start": 105,
+          "count": 2,
+          "before": "  .pageActions {\n    width: 100%;\n    justify-content: flex-start;\n"
+        },
+        {
+          "start": 109,
+          "count": 302,
+          "before": "  .filters {\n    grid-template-columns: 1fr;\n"
+        }
+      ]
+    }
+  }
+}
