@@ -4,6 +4,11 @@ import type { ProductMovementRecord, ProductMovementMasterRecord } from "../../c
 import type { MovementStore, MovementItemReference, MovementMasterEdit } from "../../application/ports/movements";
 import { sumQuantity, toNumber } from "../../domain/movement-rules";
 import type { Storage } from "./storage";
+export async function readMovementPackingDate(storage: Pick<Storage, "movementMasters">, masterId: string): Promise<string> {
+  const records = await storage.movementMasters.select('upper(t.id)=$1', [masterId.toUpperCase()]);
+  return cell(records[0]?.packingDate);
+}
+
 export function createMovementStore(storage: Pick<Storage, "movementMasters" | "movementDetails">): MovementStore {
   type Detail = Parameters<Storage["movementDetails"]["update"]>[0];
   type Master = Parameters<Storage["movementMasters"]["update"]>[0];

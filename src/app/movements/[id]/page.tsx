@@ -12,9 +12,10 @@ export default async function MovementPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { id } = await params;
   return (
     <Suspense fallback={null}>
-      <MovementDetailPage movementMasterId={(await params).id} />
+      <MovementDetailPage key={id} movementMasterId={id} />
     </Suspense>
   );
 }
