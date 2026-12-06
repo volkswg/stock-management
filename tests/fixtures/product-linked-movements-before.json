@@ -126,7 +126,7 @@
     },
     "tools/stock-transfers/postgres.test.cjs": {
       "beforeSha256": "9912381ee6e557256fed82676a61b2b85c18245c2711d0757534037d5bd71c06",
-      "afterSha256": "79b2b94cb5c5769c128ae88ebc339749b76ecbd26d2d6d72c74a19070b928fe3",
+      "afterSha256": "b80e9829df6cd8b7dcf0ae480b5cbf729d4c954f66512fa8471fd82971f04fed",
       "inverse": [
         {
           "start": 107,

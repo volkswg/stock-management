@@ -131,7 +131,7 @@ test('Product Master lists only current item links, keeps unposted items, and pa
  await json(inventory.GET(request(view,'GET',undefined,'','wrong'),ids(product)),401);
  await json(inventory.GET(request(view+'&before='),ids(product)),400);
  await json(inventory.GET(request(view),ids('9223372036854775808')),400);
- assert.deepEqual(await json(inventory.GET(request(url),ids(product)),200),{inventory:{balances:[],transfers:[]}});
+ assert.deepEqual(await json(inventory.GET(request(url),ids(product)),200),{inventory:{balances:[],transfers:[]},stockEditRows:[]});
  const first=await read(view), second=await read(view+'&before='+encodeURIComponent(first.nextBefore));
  assert.equal(first.records.length,20);
  assert.equal(first.nextBefore,master+'-03');
