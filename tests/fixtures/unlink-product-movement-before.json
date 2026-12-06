@@ -1,0 +1,161 @@
+{
+  "edits": {
+    "docs/architecture/rules.md": {
+      "beforeSha256": "21381728c27046eecd4e26b4f5ec536f71d296d49a83f9cedb1741a81d7301ed",
+      "afterSha256": "e404311654f6e07f31e2aaa0daa088ef5ce328d6ca5f2d4fdbbba5fba556345b",
+      "inverse": [
+        {
+          "start": 88,
+          "count": 3,
+          "before": "product, independently of the posted transfer journal, and cannot change stock.\n"
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/postgres/stock-transfers.ts": {
+      "beforeSha256": "456f544a68692b822984b9d626ec7264576c898b6a4a6388d61425f7c6a978a6",
+      "afterSha256": "889173bab1660b49e03b810ef2aa5cc076201b8704f9a004e7f63495adf1af20",
+      "inverse": [
+        {
+          "start": 81,
+          "count": 1,
+          "before": "  if(!['link','post','reverse'].includes(String(mode))||typeof revision!=='string'||!/^\\d{1,19}$/.test(revision)\n"
+        },
+        {
+          "start": 86,
+          "count": 7,
+          "before": "  if(mode==='link'){\n"
+        }
+      ]
+    },
+    "src/modules/inventory/transfer-contracts.ts": {
+      "beforeSha256": "32d3870ec27551d37f582680bdc987199ad9d77bac2027d2120081e9126048a8",
+      "afterSha256": "547134b4386f0a0d7f8c94a2069c2d8f451da211727bb577db024e30f3d8ac1a",
+      "inverse": [
+        {
+          "start": 10,
+          "count": 2,
+          "before": "  mode: 'link' | 'post' | 'reverse'; revision: string; expectedPostingId: string | null; productId?: string; note?: string;\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/ProductLinkedMovements.tsx": {
+      "beforeSha256": "a77a2cc8e070260eec4e1003e42784330a4a367221b615b7f9115e5167a077df",
+      "afterSha256": "1a9f3fdec6b7c6cf6f1d6e2a0063f8d502c7dc4951a78056960e6485b7dc8492",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 2,
+          "before": "import {useEffect, useState} from 'react';\nimport {Alert, Button, Empty, Image, Spin, Tag, Typography} from 'antd';\n"
+        },
+        {
+          "start": 7,
+          "count": 2,
+          "before": "import type {ProductLinkedMovement} from '../transfer-contracts';\nimport {readProductLinkedMovements} from '../transfer-browser';\n"
+        },
+        {
+          "start": 30,
+          "count": 14,
+          "before": ""
+        },
+        {
+          "start": 52,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 77,
+          "count": 56,
+          "before": ""
+        },
+        {
+          "start": 157,
+          "count": 4,
+          "before": "        <Button className={styles.open} href={`/movements/${encodeURIComponent(row.movementId)}?${new URLSearchParams({shop: row.shopKey})}`}>\n          Open movement\n        </Button>\n"
+        },
+        {
+          "start": 165,
+          "count": 12,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/ui/linkedMovements.module.css": {
+      "beforeSha256": "8855c31db98d91a7579a0109a8e7bb4b12cebc14c97a13c3767b275413ae3af9",
+      "afterSha256": "cd7ab3078b9613c167e5bd5e1ae54de1c425944573b777e170e2a19bcd422b00",
+      "inverse": [
+        {
+          "start": 13,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 18,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "tools/stock-transfers/postgres.test.cjs": {
+      "beforeSha256": "9494b472a113e8e985ed1fa262e8538556d1820e76b712c5f7aeb665b0d58b08",
+      "afterSha256": "a5959f172c2fd8408466a793af6506c4adcd31f8b92c8a31173fa059a382af89",
+      "inverse": [
+        {
+          "start": 159,
+          "count": 21,
+          "before": ""
+        },
+        {
+          "start": 239,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 261,
+          "count": 5,
+          "before": ""
+        }
+      ]
+    },
+    "tools/stock-transfers/product-linked-browser.cjs": {
+      "beforeSha256": "ba9b772edddb6eb181e2d26b48454cf1fb0fe2c6bdad86b46bf733cf1a1ade02",
+      "afterSha256": "ebbfc5281ba99a63262953ed9575373106a91e2a03f60511f1411f78727813a6",
+      "inverse": [
+        {
+          "start": 12,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 17,
+          "count": 2,
+          "before": "  const requests = [], images = [], unexpected = [], errors = [];\n  let olderAttempts = 0, empty = false;\n"
+        },
+        {
+          "start": 25,
+          "count": 12,
+          "before": ""
+        },
+        {
+          "start": 50,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 105,
+          "count": 28,
+          "before": ""
+        },
+        {
+          "start": 138,
+          "count": 1,
+          "before": "    assert.deepEqual(requests, [null, sample.itemId, sample.itemId, null]);\n"
+        },
+        {
+          "start": 142,
+          "count": 1,
+          "before": "    console.log(`PASS ${width}px Product Master movement thumbnails, zoom, fallback, quantity, and pagination`);\n"
+        }
+      ]
+    }
+  }
+}

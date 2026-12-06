@@ -86,7 +86,9 @@ pure receiving application/domain. Source order/item writes remain with Orders.
 
 Product detail also consumes Inventory's browser-only `ui/ProductLinkedMovements`
 through the existing inventory endpoint. It reads current movement item links by
-product, independently of the posted transfer journal, and cannot change stock.
+product, independently of the posted transfer journal. Confirmed unlink uses the
+existing retry-safe movement command and refuses a changed link or an active posting.
+Unlink affects only catalogue identification and does not change stock or the ledger.
 
 Rules cover static/relative/alias imports, re-exports, erased types, import-type, dynamic import and require. An erased import can violate ownership; a legacy intermediary does not make private cross-feature access public.
 

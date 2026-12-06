@@ -157,6 +157,27 @@ test('Product Master lists only current item links, keeps unposted items, and pa
  assert.deepEqual((await json(inventory.GET(request('/api/products/'+emptyId+'/inventory?view=linked-movements'),ids(emptyId)),200)).linkedMovements,
    {records:[],nextBefore:null,totalQuantity:'0'});
  assert.equal(await v(),revision,'Reading movement links does not change revision or stock');
+
+ const item=master+'-22', snapshot=await review(item,master), key='transfer:'+randomUUID();
+ const unlink=cmd(snapshot,'unlink',{expectedProductId:product});
+ await json(call(item,cmd(snapshot,['unlink'],{expectedProductId:product}),undefined,master),400);
+ await json(call(item,cmd(snapshot,'unlink',{expectedProductId:p}),undefined,master),409);
+ await json(call(item,{...unlink,revision:String(BigInt(snapshot.revision)+1n)},undefined,master),409);
+ await json(call(item,unlink,'',master),428);
+ const [changed,replay]=await Promise.all([json(call(item,unlink,key,master),200),json(call(item,unlink,key,master),200)]);
+ assert.deepEqual(changed,replay);
+ assert.equal(changed.review.productId,null);
+ assert.equal(changed.review.last,null);
+ await json(call(item,unlink,undefined,master),409);
+ const after=await read(view);
+ assert.equal(after.totalQuantity,'58.125');
+ assert.ok(!after.records.some(row=>row.itemId===item));
+ const detailAfter=await json(movementRoute.GET(request('/api/movements/'+master),ids(master)),200);
+ const beforeItem={...detail.records.find(row=>row.movementId===item)}, afterItem={...detailAfter.records.find(row=>row.movementId===item)};
+ delete beforeItem.updatedAt;delete afterItem.updatedAt;
+ assert.deepEqual(afterItem,beforeItem);
+ assert.equal(detailAfter.packing[item],null);
+ assert.deepEqual((await json(inventory.GET(request(url),ids(product)),200)).inventory,{balances:[],transfers:[]});
 });
 
 test('delivery allows identification later but still requires quantity, and only posting moves stock',async()=>{
@@ -216,6 +237,8 @@ test('one atomic transfer 10/0 → 7/3 and identical retry replays exactly',asyn
  assert.deepEqual(...results);
  first=results[0].review.last.id;
  assert.deepEqual(await balance(),['7','3']);assert.equal((await stock()).transfers.length,1);
+ assert.match((await json(call(three,cmd(results[0].review,'unlink',{expectedProductId:p})),409)).error,/Reverse the posted transfer/);
+ assert.equal((await review(three)).productId,p);
  await json(call(three,body),409);
  await json(call(three,{...body,note:'changed key intent'},key),409);
 });
@@ -236,6 +259,11 @@ test('a reasoned reversal is append-only and two concurrent withdrawals cannot o
  await json(call(three,cmd(row,'reverse',{note:' '})),400);
  const reverse=await json(call(three,cmd(row,'reverse',{note:'Synthetic return'})),200);
  assert.equal(reverse.review.last.reversesId,first);assert.deepEqual(await balance(),['10','0']);
+ const stockAfterReverse=await stock();
+ const unlinked=await json(call(three,cmd(reverse.review,'unlink',{expectedProductId:p})),200);
+ assert.equal(unlinked.review.productId,null);
+ assert.equal(unlinked.review.last.reversesId,first);
+ assert.deepEqual(await stock(),stockAfterReverse);
  await link(eight2);
  const [a,b]=await Promise.all([review(eight1),review(eight2)]);
  const responses=await Promise.all([call(eight1,cmd(a,'post')),call(eight2,cmd(b,'post'))]);

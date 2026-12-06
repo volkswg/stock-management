@@ -8,7 +8,8 @@ export type TransferReview = {
   last: TransferPosting | null;
 };
 export type TransferCommand = {
-  mode: 'link' | 'post' | 'reverse'; revision: string; expectedPostingId: string | null; productId?: string; note?: string;
+  mode: 'link' | 'unlink' | 'post' | 'reverse'; revision: string; expectedPostingId: string | null;
+  productId?: string; expectedProductId?: string; note?: string;
 };
 export type ProductInventory = {
   balances: { locationId: string; locationName: string; quantity: string }[];
