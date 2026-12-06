@@ -6,4 +6,5 @@
 .search { max-width: 460px; width: 100%; }
 .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
 .fields { width: 100%; }
+.sectionTitle { margin: 0; font-size: inherit; font-weight: inherit; }
 @media (max-width: 640px) { .page { padding: 20px 12px 40px; } .header h1 { overflow-wrap: anywhere; font-size: 26px !important; } }

@@ -15,6 +15,22 @@ export type ProductInventory = {
   transfers: TransferPosting[];
 };
 
+export type ProductLinkedMovement = {
+  itemId: string;
+  movementId: string;
+  shopKey: string;
+  packingDate: string | null;
+  from: string;
+  to: string;
+  quantity: string | null;
+  delivered: boolean;
+};
+
+export type ProductLinkedMovements = {
+  records: ProductLinkedMovement[];
+  nextBefore: string | null;
+};
+
 export type MovementPackingProduct = {
   id: string; label: string; imageUrl: string; active: boolean;
 };

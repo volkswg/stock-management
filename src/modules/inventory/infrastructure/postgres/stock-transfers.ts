@@ -1,7 +1,7 @@
 import 'server-only';
 import {currentTransaction, requireMutation} from '@/infrastructure/persistence/postgres/database';
 import type {MovementIdentificationCount} from '../../contracts';
-import type {MovementPacking, ProductInventory, TransferPosting, TransferReview} from '../../transfer-contracts';
+import type {MovementPacking, ProductInventory, ProductLinkedMovement, ProductLinkedMovements, TransferPosting, TransferReview} from '../../transfer-contracts';
 import {positions, transfersInstalled} from './stock-position';
 
 export class TransferError extends Error {
@@ -135,6 +135,36 @@ export async function readProductInventory(productId:string,before:string|null):
   return {transfers:rows.map(publicTransfer),balances};
 }
 
+export async function readProductLinkedMovements(productId: string, before: string | null): Promise<ProductLinkedMovements | null> {
+  if (!stockId(productId) || (before !== null && (!before.length || before.length > 256 || before.includes('\0')))) {
+    throw new TransferError('Invalid product or movement history reference.');
+  }
+  if (!await transfersInstalled()) return null;
+  const pageSize = 20;
+  // Packing dates are retained text. Order by the typed creation timestamp and
+  // stable item ID, without casting a legacy date or crossing product scopes.
+  const {rows} = await currentTransaction().query<ProductLinkedMovement>(`
+    WITH boundary AS (
+      SELECT coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz) AS created, m.id
+      FROM stock_operational.movement_details m
+      JOIN stock_operational.movements d ON d.id=m."movementMasterId"
+      WHERE m.id=$2::text AND m."productId"=$1::bigint
+    )
+    SELECT m.id AS "itemId", d.id AS "movementId", d."packingDate",
+      coalesce(nullif(m."shopId", ''), nullif(m."shopName", ''), 'Unknown') AS "shopKey",
+      coalesce(m."fromLocation", '') AS "from",
+      coalesce(nullif(m."toLocation", ''), m."shopName", '') AS "to",
+      trim_scale(m.quantity)::text AS quantity, coalesce(m.status='delivered', false) AS delivered
+    FROM stock_operational.movement_details m
+    JOIN stock_operational.movements d ON d.id=m."movementMasterId" AND d."deletedAt" IS NULL
+    WHERE m."productId"=$1::bigint AND m."deletedAt" IS NULL
+      AND ($2::text IS NULL OR (coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz), m.id) < (SELECT created, id FROM boundary))
+    ORDER BY coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz) DESC, m.id DESC
+    LIMIT $3
+  `, [productId, before, pageSize + 1]);
+  const records = rows.slice(0, pageSize);
+  return {records, nextBefore: rows.length > pageSize ? records[pageSize - 1].itemId : null};
+}
 
 // Shared by the list badge and the detail's identification controls.
 const packingSource = `FROM stock_operational.movement_details m

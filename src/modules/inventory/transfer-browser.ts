@@ -1,4 +1,4 @@
-import type {ProductInventory, TransferCommand, TransferReview} from './transfer-contracts';
+import type {ProductInventory, ProductLinkedMovements, TransferCommand, TransferReview} from './transfer-contracts';
 
 const prefix='stock-transfer-pending:v1:';
 const headers={Accept:'application/json','x-stock-edit-protocol':'row-v1'};
@@ -27,6 +27,11 @@ async function read<T>(path:string, signal?:AbortSignal):Promise<T>{
 export const readTransfer=(path:string,signal?:AbortSignal)=>read<{review:TransferReview}>(path,signal);
 export const readProductInventory=(id:string,before?:string,signal?:AbortSignal)=>
   read<{inventory:ProductInventory|null}>('/api/products/'+encodeURIComponent(id)+'/inventory'+(before?'?before='+encodeURIComponent(before):''),signal);
+export function readProductLinkedMovements(id: string, before?: string, signal?: AbortSignal) {
+  const query = new URLSearchParams({view: 'linked-movements'});
+  if (before) query.set('before', before);
+  return read<{linkedMovements: ProductLinkedMovements | null}>(`/api/products/${encodeURIComponent(id)}/inventory?${query}`, signal);
+}
 async function send(path:string,body:string):Promise<{review:TransferReview}>{
   const existing=pendingTransfer(path);
   if(existing&&existing.body!==body)throw new TransferRequestError('Retry the saved request before changing its inputs.',true);
