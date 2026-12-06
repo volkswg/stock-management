@@ -30,6 +30,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { ProductMovementMasterRecord } from "@/modules/inventory/contracts";
 import { getMovements } from "./api";
+import { byNewestMovement, movementDetailHref, movementFilterQuery, movementMonthQuery, readMovementFilters, rememberMovementOrder } from "./navigation";
 import {
   formatBangkokDate,
   formatBangkokDateTime,
@@ -52,16 +53,16 @@ type DailySummary = {
 export function MovementListPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [resource, setResource] = useState<{ key: string; records: ProductMovementMasterRecord[]; error?: string }>({ key: "", records: [] });
+  const [resource, setResource] = useState<{ key: string | null; records: ProductMovementMasterRecord[]; error?: string }>({ key: null, records: [] });
   const [viewMode, setViewMode] = useState<ViewMode>();
   const screens = Grid.useBreakpoint();
   const activeView = viewMode === "table" && !screens.md ? "list" : viewMode || (screens.md ? "calendar" : "list");
   const [pickedDay, setPickedDay] = useState<{ key: string; summary: DailySummary }>();
   const filters = useMemo(
-    () => readFilters(searchParams),
+    () => readMovementFilters(searchParams),
     [searchParams],
   );
-  const requestKey = JSON.stringify(filters);
+  const requestKey = movementFilterQuery(filters);
   const loading = resource.key !== requestKey;
   const records = useMemo(() => loading ? [] : resource.records, [loading, resource.records]);
   const error = loading ? undefined : resource.error;
@@ -75,13 +76,16 @@ export function MovementListPage() {
   useEffect(() => {
     if (!selectedDate) {
       const current = getCurrentBangkokDate();
-      router.replace(`/movements?${monthQuery(current)}`);
+      router.replace(`/movements?${movementMonthQuery(current)}`);
       return;
     }
     const controller = new AbortController();
     getMovements(filters, controller.signal)
       .then((records) => {
-        if (!controller.signal.aborted) setResource({ key: requestKey, records });
+        if (!controller.signal.aborted) {
+          rememberMovementOrder(requestKey, records);
+          setResource({ key: requestKey, records });
+        }
       })
       .catch((requestError: unknown) => {
         if (!controller.signal.aborted) {
@@ -105,7 +109,7 @@ export function MovementListPage() {
 
   function setPeriod(value: Dayjs) {
     setSelectedDay(undefined);
-    router.push(`/movements?${monthQuery(value)}`);
+    router.push(`/movements?${movementMonthQuery(value)}`);
   }
 
   const columns: TableProps<ProductMovementMasterRecord>["columns"] = [
@@ -231,7 +235,7 @@ export function MovementListPage() {
                     <span>{day.movementMasters.length} {day.movementMasters.length === 1 ? "movement" : "movements"} · {day.quantity.toLocaleString()} units</span>
                   </div>
                   <div className={styles.movementCards}>
-                    {[...day.movementMasters].reverse().map((movement) => <MovementCard key={movement.id} movement={movement} />)}
+                    {day.movementMasters.map((movement) => <MovementCard key={movement.id} movement={movement} scope={requestKey} />)}
                   </div>
                 </section>
               ))}
@@ -240,18 +244,18 @@ export function MovementListPage() {
             <Card className={styles.tableCard}>
               <Table
                 columns={columns}
-                dataSource={[...records].sort((a, b) => b.packingDate.localeCompare(a.packingDate))}
+                dataSource={[...records].sort(byNewestMovement)}
                 pagination={false}
                 rowKey="id"
                 scroll={{ x: 780 }}
                 onRow={(record) => ({
                   className: styles.clickableRow,
                   tabIndex: 0,
-                  onClick: () => router.push(`/movements/${encodeURIComponent(record.id)}`),
+                  onClick: () => router.push(movementDetailHref(record.id, requestKey)),
                   onKeyDown: (event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      router.push(`/movements/${encodeURIComponent(record.id)}`);
+                      router.push(movementDetailHref(record.id, requestKey));
                     }
                   },
                 })}
@@ -290,6 +294,7 @@ export function MovementListPage() {
       </div>
       <MovementPicker
         summary={selectedDay}
+        scope={requestKey}
         onClose={() => setSelectedDay(undefined)}
       />
     </ConfigProvider>
@@ -308,9 +313,9 @@ function ShopTotals({ totals, pending = false }: { totals: Record<string, number
   )) : <span className={styles.shopPlaceholder}>No shop quantities</span>;
 }
 
-function MovementCard({ movement }: { movement: ProductMovementMasterRecord }) {
+function MovementCard({ movement, scope }: { movement: ProductMovementMasterRecord; scope: string }) {
   return (
-    <Link className={styles.movementCard} href={`/movements/${encodeURIComponent(movement.id)}`} aria-label={`View movement ${movement.id}`}>
+    <Link className={styles.movementCard} href={movementDetailHref(movement.id, scope)} aria-label={`View movement ${movement.id}`}>
       <div className={styles.movementCardTop}>
         {statusTag(movement.status)}
         <time dateTime={movement.packingDate}>{formatBangkokDateTime(movement.packingDate) || "Packing date unavailable"}</time>
@@ -374,8 +379,9 @@ function CalendarCell({ date, period, summary, onSelect }: {
   );
 }
 
-function MovementPicker({ summary, onClose }: {
+function MovementPicker({ summary, scope, onClose }: {
   summary?: DailySummary;
+  scope: string;
   onClose: () => void;
 }) {
   return (
@@ -392,7 +398,7 @@ function MovementPicker({ summary, onClose }: {
         <Text strong>{summary?.quantity.toLocaleString() || 0} units</Text>
       </div>
       <div className={styles.pickerList}>
-        {summary?.movementMasters.map((movement) => <MovementCard key={movement.id} movement={movement} />)}
+        {summary?.movementMasters.map((movement) => <MovementCard key={movement.id} movement={movement} scope={scope} />)}
       </div>
     </Modal>
   );
@@ -407,7 +413,7 @@ function summarizeDays(records: ProductMovementMasterRecord[]): DailySummary[] {
   return Array.from(groups, ([date, movementMasters]) => ({
     date,
     itemCount: movementMasters.reduce((sum, item) => sum + item.itemCount, 0),
-    movementMasters: [...movementMasters].sort((a, b) => a.packingDate.localeCompare(b.packingDate)),
+    movementMasters: [...movementMasters].sort(byNewestMovement),
     quantity: movementMasters.reduce((sum, item) => sum + toNumber(item.totalQuantity), 0),
     shopQuantities: summarizeShops(movementMasters),
   }));
@@ -418,21 +424,6 @@ function summarizeShops(records: ProductMovementMasterRecord[]): Record<string, 
     for (const [shop, quantity] of Object.entries(record.shopQuantities)) totals[shop] = (totals[shop] || 0) + quantity;
     return totals;
   }, {});
-}
-
-function readFilters(searchParams: ReturnType<typeof useSearchParams>) {
-  const date = validDate(searchParams.get("date"));
-  const fromDate = validDate(searchParams.get("fromDate"));
-  const toDate = validDate(searchParams.get("toDate"));
-  return { date, fromDate, toDate };
-}
-
-function validDate(value: string | null): string | undefined {
-  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
-}
-
-function monthQuery(date: Dayjs): string {
-  return new URLSearchParams({ fromDate: date.startOf("month").format("YYYY-MM-DD"), toDate: date.endOf("month").format("YYYY-MM-DD") }).toString();
 }
 
 function statusTag(status: ProductMovementMasterRecord["status"]) {

@@ -3,12 +3,13 @@ import { NextResponse } from "next/server";
 import { createBusinessDatabase } from "@/composition/postgres/service";
 import { getMovementItems, movementExists, markMovementDelivered, MovementQuantityRequiredError } from "@/modules/inventory/server";
 
-import {assertPackingIdentified, movementPackingProducts, TransferError} from "@/modules/inventory/infrastructure/postgres/stock-transfers";
+import { movementPackingProducts } from "@/modules/inventory/infrastructure/postgres/stock-transfers";
+import { readMovementPackingDate } from "@/modules/inventory/infrastructure/postgres/movements";
 
 export const runtime = "nodejs";
 
 async function GETOperation(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const movementMasterId = (await params).id.trim();
@@ -31,7 +32,14 @@ async function GETOperation(
       );
     }
     const packing = await movementPackingProducts(movementMasterId);
-    return NextResponse.json(Object.keys(packing).length ? { records, packing } : { records });
+    const packingDate = new URL(request.url).searchParams.get("includePackingDate") === "1"
+      ? await readMovementPackingDate(storage, movementMasterId)
+      : undefined;
+    return NextResponse.json({
+      records,
+      ...(Object.keys(packing).length ? { packing } : {}),
+      ...(packingDate ? { packingDate } : {}),
+    });
   } catch (error) {
     return movementError("load", movementMasterId, error);
   }
@@ -50,7 +58,6 @@ async function PATCHOperation(
     );
   }
   try {
-    await assertPackingIdentified(movementMasterId);
     const result = await markMovementDelivered({
       storage: createBusinessDatabase(),
       movementMasterId,
@@ -63,7 +70,7 @@ async function PATCHOperation(
     }
     return NextResponse.json(result);
   } catch (error) {
-    if (error instanceof MovementQuantityRequiredError || error instanceof TransferError) {
+    if (error instanceof MovementQuantityRequiredError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
     return movementError("update", movementMasterId, error);

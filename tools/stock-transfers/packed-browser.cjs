@@ -24,17 +24,26 @@ async function verify(browser, width) {
     viewport:{width,height:900}, isMobile:width<600, hasTouch:width<600, serviceWorkers:'block',
   });
   const errors=[], unexpected=[], writes=[];
-  let product, revision=1;
+  let product, revision=1, delivered=false, quantity='';
+  const currentRecord=()=>({...record,quantity,status:delivered?'delivered':'created'});
   const review=()=>({
     revision:String(revision),productId:product?.id??null,productLabel:product?.productName??null,
-    quantity:'2',from:'Home',to:'Test Shop',delivered:false,eligibleRoute:true,available:'7',last:null,
+    quantity,from:'Home',to:'Test Shop',delivered,eligibleRoute:true,available:'7',last:null,
   });
   await context.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url()),method=request.method();
     if(url.origin!==origin){unexpected.push(url.origin);return route.abort();}
     if(method==='GET'&&url.pathname===details){
-      return route.fulfill({json:{records:[record],packing:{[item]:product
+      return route.fulfill({json:{records:[currentRecord()],packing:{[item]:product
         ?{id:product.id,label:product.productName,active:true,imageUrl:''}:null}}});
+    }
+    if(method==='PATCH'&&url.pathname===details){
+      assert.deepEqual(request.postDataJSON(),{status:'delivered'});
+      assert.equal(product,undefined,'Delivery does not require a Product Master link');
+      writes.push('deliver');
+      delivered=true;
+      revision++;
+      return route.fulfill({json:{movementMaster:{deliverDateTime:'2026-12-03T05:00:00Z'},records:[currentRecord()]}});
     }
     if(method==='GET'&&url.pathname===transfer) return route.fulfill({json:{review:review()}});
     if(method==='GET'&&url.pathname==='/api/products') return route.fulfill({json:{products}});
@@ -61,16 +70,29 @@ async function verify(browser, width) {
     page.on('pageerror',error=>errors.push(error.message));
     assert.equal((await page.goto(origin+movement+'?shop='+record.shopId)).status(),200);
     const packed=page.locator('label').filter({hasText:/^Packed$/}).getByRole('checkbox');
-    const deliver=page.locator('footer[aria-label="Movement completion"] button').filter({hasText:'Mark delivered'});
-    await page.getByText('Identify products before delivery',{exact:true}).waitFor();
-    assert.ok(await deliver.isDisabled());
+    const completion=page.getByRole('contentinfo',{name:'Movement completion'});
+    const deliver=completion.getByRole('button',{name:/Mark delivered/});
+    const pending=page.getByText('1 item still needs product identification',{exact:true});
+    await completion.getByRole('button',{name:'Add quantities',exact:true}).waitFor();
+    assert.equal(await deliver.count(),0,'Missing quantity still blocks delivery');
+    quantity='2';
+    await page.reload();
+    await pending.waitFor();
+    await deliver.waitFor();
+    assert.equal(await deliver.isDisabled(),false);
     await packed.check();
     assert.ok(await packed.isChecked());
     await packed.uncheck();
     await packed.check();
     assert.ok(await packed.isChecked());
-    assert.ok(await deliver.isDisabled());
+    assert.equal(await deliver.isDisabled(),false);
     assert.deepEqual(writes,[],'Packing is only a checklist action');
+    await deliver.click();
+    await page.getByText('All items across all shops will be marked delivered. This does not post stock transfers.').waitFor();
+    await page.locator('.ant-popconfirm-buttons').getByRole('button',{name:'Mark delivered',exact:true}).click();
+    await completion.getByText('Movement delivered',{exact:true}).waitFor();
+    assert.ok(await pending.isVisible(),'Unidentified items remain visible after delivery');
+    assert.deepEqual(writes,['deliver'],'Delivery does not write stock or link a product');
 
     async function link(label, candidate) {
       await page.getByRole('button',{name:label,exact:true}).click();
@@ -85,11 +107,17 @@ async function verify(browser, width) {
 
     await link('Identify product',products[0]);
     assert.ok(await packed.isChecked(),'The first product match preserves the check');
-    await deliver.waitFor();
-    assert.equal(await deliver.isDisabled(),false);
+    await pending.waitFor({state:'hidden'});
+    await page.getByRole('button',{name:'Stock transfer',exact:true}).click();
+    const stock=page.getByRole('dialog',{name:'Stock transfer'});
+    const post=stock.getByRole('button',{name:'Post stock transfer',exact:true});
+    await post.waitFor();
+    assert.equal(await post.isDisabled(),false,'Posting remains a separate action after identification');
+    await stock.getByRole('button',{name:'Close',exact:true}).click();
+    await stock.waitFor({state:'hidden'});
     await link('Change product',products[1]);
     assert.equal(await packed.isChecked(),false,'Replacing a match requires rechecking');
-    assert.deepEqual(writes,['link','link']);
+    assert.deepEqual(writes,['deliver','link','link']);
     assert.deepEqual(unexpected,[]);
     assert.deepEqual(errors,[]);
   } finally {
@@ -103,7 +131,7 @@ async function verify(browser, width) {
   });
   try {
     for(const width of [390,1280]) await verify(browser,width);
-    console.log('PASS: Packed toggle, first link, replacement, no stock writes, and unchanged delivery gate on mobile and desktop.');
+    console.log('PASS: Quantity gate, deliver-before-identify, pending identification, separate stock posting and packing on mobile and desktop.');
   } finally {
     await browser.close();
   }

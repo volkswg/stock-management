@@ -6,7 +6,7 @@ const expenseOwner=require('../../src/modules/expenses/server.ts');
 const inventoryOwner=require('../../src/modules/inventory/server.ts');
 const salesOwner=require('../../src/modules/sales/server.ts');
 const {PostgresExpenseStore}=require('../../src/modules/expenses/infrastructure/postgres/expense-store.ts');
-const {createMovementStore}=require('../../src/modules/inventory/infrastructure/postgres/movements.ts');
+const {createMovementStore,readMovementPackingDate}=require('../../src/modules/inventory/infrastructure/postgres/movements.ts');
 const {createSalesReports}=require('../../src/modules/sales/application/reports.ts');
 const plain=value=>JSON.parse(JSON.stringify(value));
 const at='2026-11-01T00:00:00.000Z';
@@ -52,7 +52,7 @@ function route(file,f,{previous=false}={}){
  const emptyReader=()=>({receipts:async()=>[],items:async()=>[],payments:async()=>[],syncs:async()=>[]});
  const reports=previous?evaluate('src/modules/sales/application/reports.ts',beforeSalesNaming('src/modules/sales/application/reports.ts').toString()).createSalesReports(emptyReader):createSalesReports(emptyReader);
  const sales={projectProfitExpenses:salesOwner.projectProfitExpenses,listSalesProfitCostOverrides:async()=>[],[previous?'getGoogleSheetsProfitSummary':'getProfitSummary']:input=>reports[previous?'getGoogleSheetsProfitSummary':'getProfitSummary'](input)};
- const imports={'@/composition/postgres/route':{withPersistence:handler=>handler},'next/server':{NextResponse:Response},'@/composition/postgres/service':{createBusinessDatabase:()=>f.storage},'@/modules/expenses/server':expenseBindings,'@/modules/inventory/server':inventoryOwner,'@/modules/inventory/infrastructure/postgres/stock-transfers':{assertTransferEditable:async()=>{},assertPackingIdentified:async()=>{},movementPackingProducts:async()=>({}),TransferError:class extends Error {}},'@/modules/sales/server':sales,'@/shared/lib/is-record':require('../../src/shared/lib/is-record.ts'),'@/config':{getConfig:()=>({})},'@/composition/loyverse-accounts':{listLoyverseAccounts:async()=>[{id:'AC',shopName:'Mapped account'}]}};
+ const imports={'@/composition/postgres/route':{withPersistence:handler=>handler},'next/server':{NextResponse:Response},'@/composition/postgres/service':{createBusinessDatabase:()=>f.storage},'@/modules/expenses/server':expenseBindings,'@/modules/inventory/server':inventoryOwner,'@/modules/inventory/infrastructure/postgres/movements':{readMovementPackingDate},'@/modules/inventory/infrastructure/postgres/stock-transfers':{assertTransferEditable:async()=>{},movementPackingProducts:async()=>({}),TransferError:class extends Error {}},'@/modules/sales/server':sales,'@/shared/lib/is-record':require('../../src/shared/lib/is-record.ts'),'@/config':{getConfig:()=>({})},'@/composition/loyverse-accounts':{listLoyverseAccounts:async()=>[{id:'AC',shopName:'Mapped account'}]}};
  return evaluate(file,previous?beforeSalesNaming(file).toString():fs.readFileSync(file,'utf8'),imports);
 }
 const context=(id='M',itemId='D1')=>({params:Promise.resolve({id,itemId})});
@@ -86,6 +86,19 @@ test('actual movement GET, quantity PATCH and DELETE responses consistently omit
  const patch=await items.PATCH(request('/api/movements/M/items/D1','PATCH',{quantity:'5'}),context());assert.equal(patch.status,200);const body=await patch.json();assert.equal(body.record.quantity,'5');assert.equal(Object.hasOwn(body.record,'purchaseDetailId'),false);assert.ok(body.records.every(row=>!Object.hasOwn(row,'purchaseDetailId')));assert.equal(f.rows.movementMasters[0].totalQuantity,'9');
  const deleted=await items.DELETE(request('/api/movements/M/items/D2','DELETE'),context('M','D2'));assert.equal(deleted.status,200);const after=await deleted.json();assert.equal(after.records.length,1);assert.equal(after.records[0].movementId,'D1');assert.equal(Object.hasOwn(after.records[0],'purchaseDetailId'),false);
  assert.equal((await detail.GET(request('/api/movements/missing'),context('missing'))).status,404);
+});
+
+test('direct movement links can opt in to the saved master packing date without changing ordinary GETs',async()=>{
+ const f=fixture(),api=route('src/app/api/movements/[id]/route.ts',f);
+ const original=f.storage.movementMasters.select, reads=[];
+ f.storage.movementMasters.select=async(sql,params)=>{reads.push({sql,params});return original(sql,params);};
+ const origin=await api.GET(request('/api/movements/M'),context());
+ const normal=await origin.json();
+ assert.deepEqual(Object.keys(normal),['records']);assert.deepEqual(reads,[]);
+ const direct=await api.GET(request('/api/movements/m?includePackingDate=1'),context('m'));
+ assert.equal(direct.status,200);assert.deepEqual(await direct.json(),{...normal,packingDate:'2026-11-01'});
+ assert.deepEqual(reads,[{sql:'upper(t.id)=$1',params:['M']}]);
+ assert.deepEqual(f.writes,[]);
 });
 
 test('expense create/retry/delete still use canonical identifiers and never persist supplied aliases',async()=>{

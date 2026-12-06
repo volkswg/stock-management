@@ -5,8 +5,10 @@ import {
   CheckCircleOutlined,
   EditOutlined,
   DeleteOutlined,
+  LeftOutlined,
   MoreOutlined,
   ReloadOutlined,
+  RightOutlined,
   UploadOutlined,
 } from "@ant-design/icons";
 import {
@@ -29,7 +31,7 @@ import {
   Upload,
 } from "antd";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {MovementStockTransfer} from "@/modules/inventory/ui/MovementStockTransfer";
 import { beginMovementDestination, MovementDestinationRequestError, pendingMovementDestination, readMovementDestinations, saveMovementDestination, type PendingMovementDestination } from "@/modules/inventory/ui/movement-destination-client";
 import { maxMovementDestinationItems, type MovementDestinationOptions } from "@/modules/inventory/movement-destination-contracts";
@@ -39,10 +41,12 @@ import { isValidMovementQuantity, parseQuantity } from "@/modules/inventory/quan
 import {
   deliverMovement,
   getMovement,
+  getMovements,
   removeMovementItem,
   saveMovementImage,
   saveMovementItem,
 } from "../api";
+import { movementDetailHref, movementFilterQuery, movementMonthForPackingDate, readMovementFilters, recentMovementOrder, rememberMovementOrder } from "../navigation";
 import {
   formatBangkokDateTime,
   movementImageUrl,
@@ -59,6 +63,10 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
   const router = useRouter();
   const searchParams = useSearchParams();
   const [records, setRecords] = useState<ProductMovementRecord[]>([]);
+  const [packingDate, setPackingDate] = useState<string>();
+  const [navigation, setNavigation] = useState<{ scope: string; ids: readonly string[]; failed?: boolean }>();
+  const [navigating, startNavigation] = useTransition();
+  const [dirtyItemIds, setDirtyItemIds] = useState<Set<string>>(new Set());
   const [packing, setPacking] = useState<MovementPacking>({});
   const [packedIds, setPackedIds] = useState<Set<string>>(new Set());
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
@@ -82,6 +90,20 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
   const [pendingDestination, setPendingDestination] = useState<PendingMovementDestination | null>(null);
   const [nextShop, setNextShop] = useState("");
   const destinationFlight = useRef(false);
+  const filterScope = movementFilterQuery(readMovementFilters(searchParams));
+  const includePackingDate = !filterScope;
+  const browseScope = filterScope || movementMonthForPackingDate(packingDate);
+  const movementOrder = navigation?.scope === browseScope ? navigation : undefined;
+  const movementIndex = movementOrder?.ids.findIndex(id => id.toUpperCase() === movementMasterId.toUpperCase()) ?? -1;
+  const previousId = movementIndex > 0 ? movementOrder?.ids[movementIndex - 1] : undefined;
+  const nextId = movementIndex >= 0 ? movementOrder?.ids[movementIndex + 1] : undefined;
+  const onDirtyChange = useCallback((id: string, dirty: boolean) => {
+    setDirtyItemIds(current => {
+      if (current.has(id) === dirty) return current;
+      if (!dirty) return without(current, id);
+      return new Set(current).add(id);
+    });
+  }, []);
 
   useEffect(() => {
     setDestinationSelecting(false);
@@ -105,9 +127,13 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
     const controller = new AbortController();
     setLoading(true);
     setError(undefined);
-    getMovement(movementMasterId, controller.signal)
+    getMovement(movementMasterId, controller.signal, includePackingDate)
       .then((next) => {
-        if(!controller.signal.aborted){setRecords(next.records);setPacking(next.packing??{});}
+        if (!controller.signal.aborted) {
+          setRecords(next.records);
+          setPacking(next.packing ?? {});
+          setPackingDate(next.packingDate);
+        }
       })
       .catch((requestError: unknown) => {
         if (!controller.signal.aborted) setError(errorMessage(requestError));
@@ -116,7 +142,25 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [movementMasterId]);
+  }, [includePackingDate, movementMasterId]);
+
+  useEffect(() => {
+    if (!browseScope) return;
+    const cached = recentMovementOrder(browseScope, movementMasterId);
+    if (cached) {
+      setNavigation({ scope: browseScope, ids: cached });
+      return;
+    }
+    const controller = new AbortController();
+    getMovements(readMovementFilters(new URLSearchParams(browseScope)), controller.signal)
+      .then(rows => {
+        if (!controller.signal.aborted) setNavigation({ scope: browseScope, ids: rememberMovementOrder(browseScope, rows) });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setNavigation({ scope: browseScope, ids: [], failed: true });
+      });
+    return () => controller.abort();
+  }, [browseScope, movementMasterId]);
 
   const recordsByShop = useMemo(() => groupByShop(records), [records]);
   const shops = Object.keys(recordsByShop);
@@ -137,7 +181,9 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
     : currentRecords;
   const totalQuantity = sumQuantity(records);
   const missingQuantityCount = records.filter((record) => !isValidMovementQuantity(record.quantity)).length;
-  const pendingProductCount=records.filter(record=>record.status!=="delivered"&&Object.hasOwn(packing,record.movementId)&&!packing[record.movementId]?.active).length;
+  const pendingProductCount = records.filter(record =>
+    Object.hasOwn(packing, record.movementId) && !packing[record.movementId]?.active
+  ).length;
   const isDelivered =
     records.length > 0 && records.every((record) => record.status === "delivered");
   const destinationEligible = (destinationOptions?.items ?? []).filter(item =>
@@ -147,6 +193,12 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
   const allSelected = destinationEligible.length > 0 && destinationEligible.every(item => destinationIds.has(item.id));
   const otherEditsBusy = delivering || refreshing || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0;
   const destinationLocked = destinationBusy || destinationSelecting || destinationOpen || pendingDestination !== null;
+  const navigationBlocked = loading || navigating || otherEditsBusy || destinationLocked || dirtyItemIds.size > 0;
+
+  function goToMovement(id?: string) {
+    if (!id || navigationBlocked) return;
+    startNavigation(() => router.push(movementDetailHref(id, browseScope, currentShop)));
+  }
 
   useEffect(() => {
     if (nextShop && selectedShop === nextShop) setNextShop("");
@@ -346,7 +398,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
       <div className={styles.appShell}>
         <main className={styles.content}>
           <div className={styles.topBar}>
-            <Button className={styles.backButton} href="/movements" icon={<ArrowLeftOutlined />} type="text">Movements</Button>
+            <Button className={styles.backButton} href={browseScope ? `/movements?${browseScope}` : "/movements"} icon={<ArrowLeftOutlined />} type="text">Movements</Button>
             <Button
               className={styles.refreshButton}
               disabled={loading || otherEditsBusy || destinationLocked}
@@ -365,8 +417,22 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
               {isDelivered ? "Delivered" : "Created"}
             </Tag>
           </header>
+          <nav className={styles.movementNavigator} aria-label="Browse movements">
+            <Button aria-label="Previous movement" icon={<LeftOutlined aria-hidden="true" />} disabled={navigationBlocked || !previousId} onClick={() => goToMovement(previousId)}>Prev</Button>
+            <span role="status">{movementIndex >= 0 ? `${movementIndex + 1} of ${movementOrder?.ids.length}` : movementOrder?.failed ? "Unavailable" : loading || (browseScope && !movementOrder) ? "Loading…" : "No adjacent movements"}</span>
+            <Button aria-label="Next movement" icon={<RightOutlined aria-hidden="true" />} iconPlacement="end" disabled={navigationBlocked || !nextId} onClick={() => goToMovement(nextId)}>Next</Button>
+            {dirtyItemIds.size > 0 ? <Text type="secondary" className={styles.navigationHint}>Save or cancel edits to browse other movements.</Text> : null}
+          </nav>
           {missingQuantityCount > 0 ? <Alert className={styles.alert} title={`${missingQuantityCount} ${missingQuantityCount === 1 ? "item needs" : "items need"} a quantity`} description="Add a note or quantity below before marking this movement delivered." showIcon type="warning" /> : null}
-          {pendingProductCount>0?<Alert className={styles.alert} title={`Identify ${pendingProductCount} restock ${pendingProductCount===1?"product":"products"} before marking delivered`} showIcon type="info"/>:null}
+          {pendingProductCount > 0 ? (
+            <Alert className={styles.alert}
+              title={`${pendingProductCount} ${pendingProductCount === 1 ? "item still needs" : "items still need"} product identification`}
+              description={isDelivered
+                ? "Identify the products before posting their stock transfers."
+                : "You can deliver now and identify the products later. Stock balances change only when a transfer is posted."}
+              showIcon type="info"
+            />
+          ) : null}
           {error ? <Alert className={styles.alert} title={error} showIcon type="error" /> : null}
           {destinationError && !destinationOpen ? <Alert className={styles.alert} title={destinationError} showIcon type="error" /> : null}
           {notice ? <Alert className={styles.alert} title={notice} showIcon type="success" closable={{ onClose: () => setNotice(undefined) }} /> : null}
@@ -429,6 +495,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
                       onChange: checked => toggleDestinationItem(record.movementId, checked),
                     } : undefined}
                     message={messages[record.movementId]}
+                    onDirtyChange={onDirtyChange}
                     onChecked={(checked) => setPackedIds((current) => checked ? new Set(current).add(record.movementId) : without(current, record.movementId))}
                     onSave={updateItem}
                     onStockChanged={(productChanged) => {
@@ -465,20 +532,20 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
           <footer className={styles.deliveryBar} aria-label="Movement completion">
             <div className={styles.deliveryInner}>
               <div className={styles.deliveryInfo}>
-                <Text strong>{isDelivered ? "Movement delivered" : pendingProductCount>0 ? "Identify products before delivery" : missingQuantityCount > 0 ? `${missingQuantityCount} ${missingQuantityCount === 1 ? "quantity" : "quantities"} to add` : "Ready to deliver"}</Text>
+                <Text strong>{isDelivered ? "Movement delivered" : missingQuantityCount > 0 ? `${missingQuantityCount} ${missingQuantityCount === 1 ? "quantity" : "quantities"} to add` : "Ready to deliver"}</Text>
                 <Text type="secondary">{records.length} items · {totalQuantity} pieces · all shops</Text>
               </div>
               {missingQuantityCount > 0 ? (
                 <Button type="primary" onClick={reviewMissingQuantities}>Add quantities</Button>
               ) : (
                 <Popconfirm
-                  disabled={isDelivered || pendingProductCount>0 || delivering || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0 || refreshing}
+                  disabled={isDelivered || otherEditsBusy}
                   title="Mark this movement as delivered?"
-                  description={`All ${records.length} items across all shops will be marked delivered.`}
+                  description="All items across all shops will be marked delivered. This does not post stock transfers."
                   okText="Mark delivered"
                   onConfirm={markDelivered}
                 >
-                  <Button disabled={isDelivered || pendingProductCount>0 || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0 || refreshing} icon={<CheckCircleOutlined />} loading={delivering} type="primary">
+                  <Button disabled={isDelivered || otherEditsBusy} icon={<CheckCircleOutlined />} loading={delivering} type="primary">
                     {isDelivered ? "Delivered" : "Mark delivered"}
                   </Button>
                 </Popconfirm>
@@ -521,7 +588,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
   );
 }
 
-function MovementItem({ checked, record, packProduct, itemNumber, saving, uploading, deleting, actionsDisabled, destinationSelection, message, onChecked, onSave, onStockChanged, onStockCounted, onNewArrival, onUpdateImage, onDelete }: {
+function MovementItem({ checked, record, packProduct, itemNumber, saving, uploading, deleting, actionsDisabled, destinationSelection, message, onChecked, onDirtyChange, onSave, onStockChanged, onStockCounted, onNewArrival, onUpdateImage, onDelete }: {
   checked: boolean;
   record: ProductMovementRecord;
   packProduct?: MovementPackingProduct|null;
@@ -533,6 +600,7 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
   destinationSelection?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
   message?: string;
   onChecked: (checked: boolean) => void;
+  onDirtyChange: (id: string, dirty: boolean) => void;
   onStockChanged: (productChanged:boolean) => void;
   onSave: (input: { movementId: string; quantity: string; remark: string }) => Promise<void>;
   onStockCounted: (value: boolean) => Promise<void>;
@@ -556,6 +624,13 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
   const noteInputId = `movement-note-${record.movementId}`;
   const quantityInputId = `movement-quantity-${record.movementId}`;
   const changed = nextQuantity !== record.quantity || nextRemark !== record.remark;
+  const dirty = editing && changed;
+  const itemId = record.movementId;
+  useEffect(() => {
+    if (!dirty) return;
+    onDirtyChange(itemId, true);
+    return () => onDirtyChange(itemId, false);
+  }, [dirty, itemId, onDirtyChange]);
 
   function updateRemark(value: string) {
     setRemark(value);
@@ -605,8 +680,8 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
             <Text strong>Identify Product Master item</Text>
             {packProduct?<><a href={'/products/'+encodeURIComponent(packProduct.id)}>{packProduct.label}</a>
               {referencePhoto?<div><Text type="secondary">Product Master reference</Text><br/><Image width={88} height={72} style={{objectFit:'contain'}} src={referencePhoto} preview={{src:movementImageUrl(packProduct.imageUrl,1600)}} alt="Product Master reference photo"/></div>:null}
-              {!packProduct.active?<Text type="warning">This product is archived. Choose an active product before marking delivered.</Text>:null}
-            </>:<Text type="secondary">Match the staff request photo to an existing product before marking delivered.</Text>}
+              {!packProduct.active?<Text type="warning">This product is archived. Choose an active product before posting stock.</Text>:null}
+            </>:<Text type="secondary">Match the staff request photo to an existing product before posting stock. You can do this after delivery.</Text>}
             <MovementStockTransfer master={record.movementMasterId} item={record.movementId} purpose="identify"
               disabled={busy} requestPhoto={requestPhoto} linkedLabel={packProduct?.label} onChanged={onStockChanged}/>
           </div>:null}

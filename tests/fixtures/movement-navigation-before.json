@@ -1,0 +1,302 @@
+{
+  "edits": {
+    "src/app/api/movements/[id]/route.ts": {
+      "beforeSha256": "d627add0deaef3dadadb8c0b12aadf33322113403f50110fc35c4166bef4e479",
+      "afterSha256": "71d73f59c37f96a3ad7d66a615f25dbb2245b7e2a28b5b9bcda3ead23d7e770e",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 11,
+          "count": 1,
+          "before": "  _request: Request,\n"
+        },
+        {
+          "start": 34,
+          "count": 8,
+          "before": "    return NextResponse.json(Object.keys(packing).length ? { records, packing } : { records });\n"
+        }
+      ]
+    },
+    "src/app/movements/MovementListPage.tsx": {
+      "beforeSha256": "8d4394887d85819ca1e733a71cd1f3a8691dfaa747e78014c415105e3d6a3c2e",
+      "afterSha256": "949f9390b4cdf574c14a73dd18485ab1b2ac10c1c8d08f1612712c0b97e0dab5",
+      "inverse": [
+        {
+          "start": 32,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 55,
+          "count": 1,
+          "before": "  const [resource, setResource] = useState<{ key: string; records: ProductMovementMasterRecord[]; error?: string }>({ key: \"\", records: [] });\n"
+        },
+        {
+          "start": 61,
+          "count": 1,
+          "before": "    () => readFilters(searchParams),\n"
+        },
+        {
+          "start": 64,
+          "count": 1,
+          "before": "  const requestKey = JSON.stringify(filters);\n"
+        },
+        {
+          "start": 78,
+          "count": 1,
+          "before": "      router.replace(`/movements?${monthQuery(current)}`);\n"
+        },
+        {
+          "start": 84,
+          "count": 4,
+          "before": "        if (!controller.signal.aborted) setResource({ key: requestKey, records });\n"
+        },
+        {
+          "start": 111,
+          "count": 1,
+          "before": "    router.push(`/movements?${monthQuery(value)}`);\n"
+        },
+        {
+          "start": 237,
+          "count": 1,
+          "before": "                    {[...day.movementMasters].reverse().map((movement) => <MovementCard key={movement.id} movement={movement} />)}\n"
+        },
+        {
+          "start": 246,
+          "count": 1,
+          "before": "                dataSource={[...records].sort((a, b) => b.packingDate.localeCompare(a.packingDate))}\n"
+        },
+        {
+          "start": 253,
+          "count": 1,
+          "before": "                  onClick: () => router.push(`/movements/${encodeURIComponent(record.id)}`),\n"
+        },
+        {
+          "start": 257,
+          "count": 1,
+          "before": "                      router.push(`/movements/${encodeURIComponent(record.id)}`);\n"
+        },
+        {
+          "start": 296,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 315,
+          "count": 1,
+          "before": "function MovementCard({ movement }: { movement: ProductMovementMasterRecord }) {\n"
+        },
+        {
+          "start": 317,
+          "count": 1,
+          "before": "    <Link className={styles.movementCard} href={`/movements/${encodeURIComponent(movement.id)}`} aria-label={`View movement ${movement.id}`}>\n"
+        },
+        {
+          "start": 381,
+          "count": 1,
+          "before": "function MovementPicker({ summary, onClose }: {\n"
+        },
+        {
+          "start": 383,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 400,
+          "count": 1,
+          "before": "        {summary?.movementMasters.map((movement) => <MovementCard key={movement.id} movement={movement} />)}\n"
+        },
+        {
+          "start": 415,
+          "count": 1,
+          "before": "    movementMasters: [...movementMasters].sort((a, b) => a.packingDate.localeCompare(b.packingDate)),\n"
+        },
+        {
+          "start": 426,
+          "count": 0,
+          "before": "}\n\nfunction readFilters(searchParams: ReturnType<typeof useSearchParams>) {\n  const date = validDate(searchParams.get(\"date\"));\n  const fromDate = validDate(searchParams.get(\"fromDate\"));\n  const toDate = validDate(searchParams.get(\"toDate\"));\n  return { date, fromDate, toDate };\n}\n\nfunction validDate(value: string | null): string | undefined {\n  return value && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : undefined;\n}\n\nfunction monthQuery(date: Dayjs): string {\n  return new URLSearchParams({ fromDate: date.startOf(\"month\").format(\"YYYY-MM-DD\"), toDate: date.endOf(\"month\").format(\"YYYY-MM-DD\") }).toString();\n"
+        }
+      ]
+    },
+    "src/app/movements/[id]/MovementDetailPage.tsx": {
+      "beforeSha256": "5dcd874910e9152cce4e2d5a8b8fbb6890c1c9edefd2c2b0dc47515e18e39aad",
+      "afterSha256": "a80514cc8d8ccd4f5c7486e42b09ccb10398cdb329a827eaf7f1d0e23bc509f9",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 10,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 33,
+          "count": 1,
+          "before": "import { useEffect, useMemo, useRef, useState } from \"react\";\n"
+        },
+        {
+          "start": 43,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 48,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 65,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 92,
+          "count": 14,
+          "before": ""
+        },
+        {
+          "start": 129,
+          "count": 1,
+          "before": "    getMovement(movementMasterId, controller.signal)\n"
+        },
+        {
+          "start": 131,
+          "count": 5,
+          "before": "        if(!controller.signal.aborted){setRecords(next.records);setPacking(next.packing??{});}\n"
+        },
+        {
+          "start": 144,
+          "count": 19,
+          "before": "  }, [movementMasterId]);\n"
+        },
+        {
+          "start": 195,
+          "count": 6,
+          "before": ""
+        },
+        {
+          "start": 400,
+          "count": 1,
+          "before": "            <Button className={styles.backButton} href=\"/movements\" icon={<ArrowLeftOutlined />} type=\"text\">Movements</Button>\n"
+        },
+        {
+          "start": 419,
+          "count": 6,
+          "before": ""
+        },
+        {
+          "start": 497,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 590,
+          "count": 1,
+          "before": "function MovementItem({ checked, record, packProduct, itemNumber, saving, uploading, deleting, actionsDisabled, destinationSelection, message, onChecked, onSave, onStockChanged, onStockCounted, onNewArrival, onUpdateImage, onDelete }: {\n"
+        },
+        {
+          "start": 602,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 626,
+          "count": 7,
+          "before": ""
+        }
+      ]
+    },
+    "src/app/movements/[id]/movementDetail.module.css": {
+      "beforeSha256": "20539df4718c82238320f2acf8d0082d363b1545df9465090a185e0f0db3e10c",
+      "afterSha256": "0d2c815a7594fdd7526a36162eccaeef7883bf49e8d37bc020116e0309d49109",
+      "inverse": [
+        {
+          "start": 10,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "src/app/movements/[id]/page.tsx": {
+      "beforeSha256": "1b18bcd42be93658564355d2cf55a22daeab29460c52a90e9f58e19774badbb2",
+      "afterSha256": "025f2ed541149ab9ddf0ea837cd0f98d5c931168625dcf0a44b2618b5b084d0a",
+      "inverse": [
+        {
+          "start": 14,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 17,
+          "count": 1,
+          "before": "      <MovementDetailPage movementMasterId={(await params).id} />\n"
+        }
+      ]
+    },
+    "src/app/movements/api.ts": {
+      "beforeSha256": "4ed172d66904054b80b73ab096d263ef1a3566c2e3cfc7c55d88bc271035d54e",
+      "afterSha256": "e60e02633be18587b839fa071687e906a5178060712bda2c37e447b9cf4ee467",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 11,
+          "count": 0,
+          "before": "  const query = new URLSearchParams();\n  if (filters.date) query.set(\"date\", filters.date);\n  if (filters.fromDate) query.set(\"fromDate\", filters.fromDate);\n  if (filters.toDate) query.set(\"toDate\", filters.toDate);\n"
+        },
+        {
+          "start": 12,
+          "count": 1,
+          "before": "    `/api/movements?${query.toString()}`,\n"
+        },
+        {
+          "start": 21,
+          "count": 4,
+          "before": "): Promise<{ records: ProductMovementRecord[]; packing?: MovementPacking }> {\n  return request(`/api/movements/${encodeURIComponent(movementMasterId)}`, { signal });\n"
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/postgres/movements.ts": {
+      "beforeSha256": "f98881c84014bfb7b716b3cb9ffa1e2f2a1b2213f87061ca8c0ef4db00c08e2b",
+      "afterSha256": "29e70677a57a892fd215ef2aca9747af35154579de21fc9e28f8da6cca74d56f",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 5,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/api-fields.test.cjs": {
+      "beforeSha256": "4d8d5ab0e901e88972dd4546be2191d54fe5f971171d3c16dcf9ec41b1311c51",
+      "afterSha256": "661bad9f75deb0b9ae2664360b451e715b77746c64195e78fd0cf93ae16e00bb",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 1,
+          "before": "const {createMovementStore}=require('../../src/modules/inventory/infrastructure/postgres/movements.ts');\n"
+        },
+        {
+          "start": 54,
+          "count": 1,
+          "before": " const imports={'@/composition/postgres/route':{withPersistence:handler=>handler},'next/server':{NextResponse:Response},'@/composition/postgres/service':{createBusinessDatabase:()=>f.storage},'@/modules/expenses/server':expenseBindings,'@/modules/inventory/server':inventoryOwner,'@/modules/inventory/infrastructure/postgres/stock-transfers':{assertTransferEditable:async()=>{},movementPackingProducts:async()=>({}),TransferError:class extends Error {}},'@/modules/sales/server':sales,'@/shared/lib/is-record':require('../../src/shared/lib/is-record.ts'),'@/config':{getConfig:()=>({})},'@/composition/loyverse-accounts':{listLoyverseAccounts:async()=>[{id:'AC',shopName:'Mapped account'}]}};\n"
+        },
+        {
+          "start": 90,
+          "count": 13,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
