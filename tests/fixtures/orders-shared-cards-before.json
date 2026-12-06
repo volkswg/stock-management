@@ -204,6 +204,28 @@
         }
       ]
     },
+    "tests/native-postgres/order-list-pagination.test.mjs": {
+      "beforeSha256": "7161566a35d9cf82fb8258cfe45c89eb7931b8b5440486a0d0442b4bf3c33771",
+      "afterSha256": "bfeecdde89e1cca7387f2e12a21ebe462c97d31305678d089ffa5fb29b9ac2ef",
+      "inverse": [
+        {
+          "start": 12,
+          "count": 1,
+          "before": "const {componentHarness,elements}=load('tests/helpers/component-harness.mjs',{source:readFileSync('tests/helpers/component-harness.mjs','utf8').replace(/^import .*;\\n/gm,''),globals:{readFileSync,dirname,resolve,ts,canonicalPath:path=>path,loadSource:load}});\n"
+        }
+      ]
+    },
+    "tests/native-postgres/order-page-size.test.mjs": {
+      "beforeSha256": "37ad4eb96c1880db96a2bdab4402535b55fd942ca8de36359684042130868018",
+      "afterSha256": "4cfc7ee3a31facc9b0b5d59352a063ec755018c19559185419ed561a34b497d2",
+      "inverse": [
+        {
+          "start": 9,
+          "count": 1,
+          "before": "const{componentHarness,elements}=load('tests/helpers/component-harness.mjs',{source:readFileSync('tests/helpers/component-harness.mjs','utf8').replace(/^import .*;\\n/gm,'').replace('const imports = {','const imports = {\\\"next/link\\\":{__esModule:true,default:\\\"Link\\\"},'),globals:{readFileSync,dirname,resolve,ts,canonicalPath:path=>path,loadSource:load}});\n"
+        }
+      ]
+    },
     "tests/native-postgres/scoped-order-pagination.test.mjs": {
       "beforeSha256": "7202c7b867601192fed5231a3a17e805697d0397f229fbc899a61595ed01a6a4",
       "afterSha256": "bbe891a0c8ba1aebc68265a39f2547aff8ca99520e89ceda5f586c904ab0bed5",
