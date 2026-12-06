@@ -87,7 +87,8 @@ async function verify(browser, width, direct) {
     await nav.getByText("1 of 3", { exact: true }).waitFor();
     assert.equal(await prev.isDisabled(), true);
     assert.equal(new URL(page.url()).pathname, "/movements/SAMPLE-NEW");
-    assert.deepEqual(listing, [expectedScope], "No additional monthly listing request while browsing");
+    assert.deepEqual(listing, [direct ? expectedScope : expectedScope + "&includeIdentification=1"],
+      "Only the list requests identification counts; browsing reuses its movement order");
     assert.deepEqual(dates, [direct, false, false, false]);
     assert.equal(await page.getByRole("main").getByRole("link", { name: /Movements/ }).getAttribute("href"), "/movements?" + expectedScope);
     assert.deepEqual(unexpected, []);

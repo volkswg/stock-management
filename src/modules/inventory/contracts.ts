@@ -72,6 +72,8 @@ export type ProductMovementRecord = {
   isNewArrival: boolean;
 };
 
+export type MovementIdentificationCount = { identified: number; total: number };
+
 export type ProductMovementMasterRecord = {
   id: string;
   userId: string;
@@ -82,6 +84,7 @@ export type ProductMovementMasterRecord = {
   createdAt: string;
   updatedAt: string;
   itemCount: number;
+  identification?: MovementIdentificationCount;
   shopQuantities: Record<string, number>;
   sourceLocations?: string[];
   shopIdQuantities?: Record<string, number>;

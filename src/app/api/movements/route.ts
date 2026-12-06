@@ -2,11 +2,13 @@ import { withPersistence } from "@/composition/postgres/route";
 import { NextResponse } from "next/server";
 import { createBusinessDatabase } from "@/composition/postgres/service";
 import { listMovements, type MovementDateFilter } from "@/modules/inventory/server";
+import { movementIdentificationCounts } from "@/modules/inventory/infrastructure/postgres/stock-transfers";
 
 export const runtime = "nodejs";
 
 async function GETOperation(request: Request): Promise<NextResponse> {
-  const filter = parseDateFilter(new URL(request.url).searchParams);
+  const query = new URL(request.url).searchParams;
+  const filter = parseDateFilter(query);
   if (!filter) {
     return NextResponse.json(
       { error: "Use YYYY-MM-DD for date, fromDate, and toDate." },
@@ -19,6 +21,13 @@ async function GETOperation(request: Request): Promise<NextResponse> {
       filter,
       storage: createBusinessDatabase(),
     });
+    if (query.get("includeIdentification") === "1") {
+      const counts = await movementIdentificationCounts(records.map(({ id }) => id));
+      return NextResponse.json({ records: records.map(record => {
+        const identification = counts.get(record.id);
+        return identification ? { ...record, identification } : record;
+      }) });
+    }
     return NextResponse.json({ records });
   } catch (error) {
     console.error("Failed to list movements", {

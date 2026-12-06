@@ -8,9 +8,12 @@ import { movementFilterQuery } from "./navigation";
 export async function getMovements(
   filters: { date?: string; fromDate?: string; toDate?: string },
   signal?: AbortSignal,
+  { includeIdentification = false }: { includeIdentification?: boolean } = {},
 ): Promise<ProductMovementMasterRecord[]> {
+  const query = new URLSearchParams(movementFilterQuery(filters));
+  if (includeIdentification) query.set("includeIdentification", "1");
   const payload = await request<{ records: ProductMovementMasterRecord[] }>(
-    `/api/movements?${movementFilterQuery(filters)}`,
+    `/api/movements?${query}`,
     { signal },
   );
   return payload.records;
