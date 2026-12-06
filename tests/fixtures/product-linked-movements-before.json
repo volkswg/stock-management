@@ -13,7 +13,7 @@
     },
     "eslint/receiving-boundaries.mjs": {
       "beforeSha256": "ca23848bfd8f7fe0fb0a8aea92b092940addd36de0da51a6312f66b032c81b87",
-      "afterSha256": "edc501a05a9d7260d36041bb5fbb44a678a7a2fac77e87f19c35e35d9d4349ac",
+      "afterSha256": "08779ab2dceb20ef098009609e1c0cce3dce92683a857f48bf67600739efa451",
       "inverse": [
         {
           "start": 11,
@@ -40,7 +40,7 @@
     },
     "src/modules/inventory/infrastructure/postgres/stock-transfers.ts": {
       "beforeSha256": "7713192f75ca2609505baba1c82842cea34d537db31f236f266d1735ea836eb8",
-      "afterSha256": "c9793fbf4f0164b0666a17581132120bb0059330174510982d2ac653ef54e7c2",
+      "afterSha256": "4bcfdcb4d1d21530060573f91057e9b7499f47e5f3d75092cbd29436394d5956",
       "inverse": [
         {
           "start": 3,
@@ -126,11 +126,11 @@
     },
     "tools/stock-transfers/postgres.test.cjs": {
       "beforeSha256": "9912381ee6e557256fed82676a61b2b85c18245c2711d0757534037d5bd71c06",
-      "afterSha256": "b80e9829df6cd8b7dcf0ae480b5cbf729d4c954f66512fa8471fd82971f04fed",
+      "afterSha256": "49d8317dee2e336cddb4013440507eda1b035884b306cedf77cf03cfdc40d312",
       "inverse": [
         {
           "start": 107,
-          "count": 38,
+          "count": 40,
           "before": ""
         }
       ]

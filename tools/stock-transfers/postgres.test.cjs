@@ -107,12 +107,14 @@ test('movement list identification counts match the detail, including after deli
  assert.deepEqual(await stock(),beforeStock,'Changing identification does not post stock');
 });
 
-test('Product Master lists only current item links, keeps unposted items, and pages by packing date and item ID', async () => {
+test('Product Master lists only current item links, keeps unposted items, and pages by creation time and item ID', async () => {
  const master='UAT-LINKED-MOVEMENTS', noDate=master+'-NO-DATE', removed=master+'-DELETED';
  const product=(await owner.query(`INSERT INTO stock_operational.products("productCode","productName")
    VALUES ('UAT-TRANSFER-LINKED-READ', 'Synthetic linked product') RETURNING id::text`)).rows[0].id;
- await owner.query(`INSERT INTO stock_operational.movements(id,"packingDate","deletedAt") VALUES
-   ($1,'2027-02-12T18:05:00.123456Z',NULL),($2,NULL,NULL),($3,'2027-02-13T18:00:00Z',now())`, [master,noDate,removed]);
+ await owner.query(`INSERT INTO stock_operational.movements(id,"packingDate","createdAt","updatedAt","deletedAt") VALUES
+   ($1,'2027-02-12T18:05:00.123456Z','2026-01-02','2026-01-02',NULL),
+   ($2,'legacy value without a date','2026-01-01','2026-01-01',NULL),
+   ($3,NULL,'2026-01-03','2026-01-03',now())`, [master,noDate,removed]);
  await owner.query(`INSERT INTO stock_operational.movement_details
    (id,"movementMasterId","shopId","shopName","fromLocationId","toLocationId","fromLocation","toLocation",quantity,status,"productId","deletedAt")
    SELECT $1||'-'||lpad(g::text,2,'0'),
@@ -136,9 +138,9 @@ test('Product Master lists only current item links, keeps unposted items, and pa
  assert.equal(first.records.length,20);
  assert.equal(first.nextBefore,master+'-03');
  assert.deepEqual(first.records[0],{itemId:master+'-22',movementId:master,shopKey:'UAT-TRANSFER-SHOP',
-   packingDate:'2027-02-12T18:05:00.123Z',from:'Home',to:'UAT Transfer Shop',quantity:'3',delivered:true});
+   packingDate:'2027-02-12T18:05:00.123456Z',from:'Home',to:'UAT Transfer Shop',quantity:'3',delivered:true});
  assert.deepEqual(second.records.map(r=>[r.itemId,r.delivered,r.quantity]),[[master+'-02',false,'3'],[master+'-01',false,null]]);
- assert.equal(second.records[1].packingDate,null);
+ assert.equal(second.records[1].packingDate,'legacy value without a date');
  assert.equal(second.nextBefore,null);
  assert.equal(new Set([...first.records,...second.records].map(r=>r.itemId)).size,22);
  assert.deepEqual(await read(view+'&before='+master+'-24'),{records:[],nextBefore:null});

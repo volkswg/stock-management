@@ -5,7 +5,7 @@ const origin = `http://127.0.0.1:${process.env.STOCK_TEST_PORT || 3203}`;
 const id = '9007199254740993', path = `/products/${id}`;
 const sample = { itemId: 'SAMPLE-1', movementId: 'SAMPLE-MOVE', shopKey: 'SHOP A&B',
   packingDate: '2026-12-05T18:05:00.000Z', from: 'Home', to: 'Riverside', quantity: '5', delivered: false };
-const older = { ...sample, itemId: 'SAMPLE-2', movementId: 'SAMPLE-OLDER', packingDate: null, quantity: null, delivered: true };
+const older = { ...sample, itemId: 'SAMPLE-2', movementId: 'SAMPLE-OLDER', packingDate: 'legacy value without a date', quantity: null, delivered: true };
 
 async function verify(browser, width) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 640,

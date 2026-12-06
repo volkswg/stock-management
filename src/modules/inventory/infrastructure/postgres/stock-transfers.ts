@@ -141,11 +141,11 @@ export async function readProductLinkedMovements(productId: string, before: stri
   }
   if (!await transfersInstalled()) return null;
   const pageSize = 20;
-  // Seek by the exact database timestamp and the stable item ID, including ties
-  // and old movements with no packing date. A cursor is scoped to this product.
-  const {rows} = await currentTransaction().query<Omit<ProductLinkedMovement, 'packingDate'> & {packingDate: Date | null}>(`
+  // Packing dates are retained text. Order by the typed creation timestamp and
+  // stable item ID, without casting a legacy date or crossing product scopes.
+  const {rows} = await currentTransaction().query<ProductLinkedMovement>(`
     WITH boundary AS (
-      SELECT coalesce(d."packingDate", '-infinity'::timestamptz) AS packed, m.id
+      SELECT coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz) AS created, m.id
       FROM stock_operational.movement_details m
       JOIN stock_operational.movements d ON d.id=m."movementMasterId"
       WHERE m.id=$2::text AND m."productId"=$1::bigint
@@ -158,11 +158,11 @@ export async function readProductLinkedMovements(productId: string, before: stri
     FROM stock_operational.movement_details m
     JOIN stock_operational.movements d ON d.id=m."movementMasterId" AND d."deletedAt" IS NULL
     WHERE m."productId"=$1::bigint AND m."deletedAt" IS NULL
-      AND ($2::text IS NULL OR (coalesce(d."packingDate", '-infinity'::timestamptz), m.id) < (SELECT packed, id FROM boundary))
-    ORDER BY coalesce(d."packingDate", '-infinity'::timestamptz) DESC, m.id DESC
+      AND ($2::text IS NULL OR (coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz), m.id) < (SELECT created, id FROM boundary))
+    ORDER BY coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz) DESC, m.id DESC
     LIMIT $3
   `, [productId, before, pageSize + 1]);
-  const records = rows.slice(0, pageSize).map(row => ({...row, packingDate: row.packingDate?.toISOString() ?? null}));
+  const records = rows.slice(0, pageSize);
   return {records, nextBefore: rows.length > pageSize ? records[pageSize - 1].itemId : null};
 }
 

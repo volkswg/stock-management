@@ -2,13 +2,21 @@
 
 import {useEffect, useState} from 'react';
 import {Alert, Button, Empty, Spin, Tag, Typography} from 'antd';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import type {ProductLinkedMovement} from '../transfer-contracts';
 import {readProductLinkedMovements} from '../transfer-browser';
 import styles from './linkedMovements.module.css';
 
+dayjs.extend(utc);
 const bangkok = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok',
 });
+
+function PackingDate({value}: {value: string | null}) {
+  const date = dayjs.utc(value);
+  return date.isValid() ? <time dateTime={date.toISOString()}>{bangkok.format(date.toDate())} (Bangkok)</time> : 'Packing date unavailable';
+}
 
 export function ProductLinkedMovements({productId}: {productId: string}) {
   const [rows, setRows] = useState<ProductLinkedMovement[]>([]);
@@ -48,9 +56,7 @@ export function ProductLinkedMovements({productId}: {productId: string}) {
       {rows.map(row => <li className={styles.row} key={row.itemId}>
         <div className={styles.route}>
           <Typography.Text strong>{row.from || 'Unknown source'} → {row.to || 'Unknown destination'}</Typography.Text>
-          <Typography.Text type="secondary">{row.packingDate
-            ? <time dateTime={row.packingDate}>{bangkok.format(new Date(row.packingDate))} (Bangkok)</time>
-            : 'Packing date unavailable'}</Typography.Text>
+          <Typography.Text type="secondary"><PackingDate value={row.packingDate}/></Typography.Text>
         </div>
         <div className={styles.details}>
           <Typography.Text>{row.quantity === null ? 'Quantity not set' : `Qty ${row.quantity}`}</Typography.Text>
