@@ -1,0 +1,42 @@
+{
+  "edits": {
+    "src/modules/orders/ui/OrderItemCatalogue.tsx": {
+      "beforeSha256": "ccc5a48aadf37e7c16b95c74dd604739bc987dbc7001c0ecc82c24ff60bfe074",
+      "afterSha256": "ee5581ebe7342c94b1e08bd7119f49c255371d6a9c597a2a4278dcac8f6104ae",
+      "inverse": [
+        {
+          "start": 113,
+          "count": 3,
+          "before": "    <Typography.Text className={styles.value}>{productLabel(preview.product)}</Typography.Text>\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/orderItemCatalogue.module.css": {
+      "beforeSha256": "67732406f6b0546b5e844e730296ab5d95893918fefb001f28f0f4758e8f95b4",
+      "afterSha256": "cfe64119d311459821a1d1aba6c8c1fe0540ebc29061795c50646494ae6a397f",
+      "inverse": [
+        {
+          "start": 25,
+          "count": 3,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/product-catalogue-ui.test.mjs": {
+      "beforeSha256": "2d16c60b5dc9bbacfc2f8b388309e65caa5298c74b3c0d3960892e0d117cbd67",
+      "afterSha256": "68e082e70a9213f5abd122e37125011a8ff6b13f6a79be09038f6b4d4bd5eded",
+      "inverse": [
+        {
+          "start": 28,
+          "count": 10,
+          "before": ""
+        },
+        {
+          "start": 44,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

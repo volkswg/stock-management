@@ -26,12 +26,23 @@ function setup(initial=original,overrides={}){
 const footer=(b,name)=>{const modal=elements(b.tree,'Modal')[0],children=modal.props.footer.props.children;const button=(Array.isArray(children)?children:[children]).find(v=>v?.props.children===name);assert.ok(button,name);return button;};
 const select=b=>elements(b.tree,'Select')[0];
 const open=async b=>{await b.ready();await b.click('Change linked product: Blue chair');};
+const productLink=b=>elements(b.tree,'Link').find(link=>link.props.target==='_blank');
+test('the linked name opens the exact Product Master detail in a separate tab without changing the order',async()=>{
+ const b=setup();await b.ready();const link=productLink(b);
+ assert.equal(link.props.href,'/products/1');
+ assert.equal(link.props.children,'CHAIR · Blue chair · Blue');
+ assert.match(link.props['aria-label'],/opens in a new tab/);
+ assert.equal(link.props.rel,'noopener noreferrer');assert.equal(link.props.prefetch,false);
+ assert.equal(elements(b.tree,'Modal').length,0);assert.equal(b.calls.length,0);
+ const unlinked=setup({...original,product:null});await unlinked.ready();assert.equal(productLink(unlinked),undefined);
+});
 test('the item pencil opens a dropdown with the current product selected, not a catalogue editor',async()=>{
  const b=setup();await b.ready();assert.equal(elements(b.tree,'Modal').length,0);await open(b);
  assert.equal(elements(b.tree,'Modal')[0].props.title,'Select linked product');assert.equal(select(b).props.value,'1');assert.deepEqual(plain(select(b).props.options.map(o=>o.value)),['1','2']);assert.equal(elements(b.tree,'Input').length,0);assert.equal(elements(b.tree,'Checkbox').length,0);assert.ok(footer(b,'Save link').props.disabled);assert.equal(b.calls.some(c=>c.type==='link'),false);
 });
 test('selecting another product waits for Save link, changes only the item link and closes the popup',async()=>{
  const b=setup();await open(b);select(b).props.onChange('2');assert.equal(b.calls.some(c=>c.type==='link'),false);assert.equal(footer(b,'Save link').props.disabled,false);footer(b,'Save link').props.onClick();await b.ready();assert.equal(elements(b.tree,'Modal').length,0);assert.deepEqual(b.calls.find(c=>c.type==='link'),{type:'link',input:{mode:'link',productId:'2',expectedRevision:'8'}});assert.ok(elements(b.tree,'Button').some(x=>x.props['aria-label']==='Change linked product: Green chair'));
+ assert.equal(productLink(b).props.href,'/products/2');
 });
 test('Cancel discards a draft selection without writes and reopens with the saved link',async()=>{
  const b=setup();await open(b);select(b).props.onChange('2');footer(b,'Cancel').props.onClick();assert.equal(elements(b.tree,'Modal').length,0);await b.click('Change linked product: Blue chair');assert.equal(select(b).props.value,'1');assert.equal(b.calls.some(c=>c.type==='link'),false);

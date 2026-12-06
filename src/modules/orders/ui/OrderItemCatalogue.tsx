@@ -111,7 +111,9 @@ export function OrderItemCatalogue({orderId,itemId,onSaved,reloadVersion=0}:Prop
   <Typography.Text type="secondary" className={styles.label}>Linked product</Typography.Text>
   {pending||needsRefresh?<Button size="small" onClick={launch}>{pending?'Review pending product change':'Refresh saved product'}</Button>:
    preview?.product?<div className={styles.display}>
-    <Typography.Text className={styles.value}>{productLabel(preview.product)}</Typography.Text>
+    <Link className={styles.value} href={'/products/'+encodeURIComponent(preview.product.id)}
+     target="_blank" rel="noopener noreferrer" prefetch={false}
+     aria-label={`${productLabel(preview.product)} (opens in a new tab)`}>{productLabel(preview.product)}</Link>
     <Button type="text" size="small" className={styles.edit} icon={<EditOutlined/>} onClick={launch} aria-label={'Change linked product: '+preview.product.productName} title="Change linked product"/>
    </div>:
    <Button size="small" loading={loading} disabled={loading} onClick={launch}>{readError?'Retry loading product':'Link product'}</Button>}

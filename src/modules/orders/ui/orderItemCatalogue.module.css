@@ -23,6 +23,9 @@
 .display .value {
   min-width: 0;
   overflow-wrap: anywhere;
+  color: #157347;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .display .edit {
