@@ -57,14 +57,18 @@ test('Orders API preserves unpaged shape and validates opt-in pages before readi
  assert.equal(await (await get('')).text(),'{"orders":[],"total":0}');
  assert.equal((await get('?page=999&pageSize=20&query=%25_&status=completed&shipmentLink=linked')).status,200);
  assert.equal(last.query,'%_');assert.equal(last.page,999);assert.equal(last.pageSize,20);
+ for(const deliveryStatus of ['not-counted','short','not-counted-or-short']){
+  assert.equal((await get(`?deliveryStatus=${deliveryStatus}`)).status,200);
+  assert.equal(last.deliveryStatus,deliveryStatus);assert.equal(last.page,1);
+ }
  const before=reads;
- for(const invalid of ['?page=0','?page=1e2','?page=9007199254740992','?pageSize=500','?page=1&status=wrong','?page=1&shipmentLink=wrong'])assert.equal((await get(invalid)).status,400);
+ for(const invalid of ['?page=0','?page=1e2','?page=9007199254740992','?pageSize=500','?page=1&status=wrong','?page=1&shipmentLink=wrong','?deliveryStatus=matched','?deliveryStatus='])assert.equal((await get(invalid)).status,400);
  assert.equal(reads,before);
 });
 test('paged browser API sends all filters and row protocol, rejects invalid pages and preserves HTTP errors',async()=>{
  let reply={orders:[],total:0,page:1,pageSize:20},status=200,request;
  const api=load('src/modules/orders/ui/api.ts',{}, {fetch:async(url,options)=>{request={url,options};return Response.json(reply,{status});}});
- const query={page:3,pageSize:20,query:'ไทย %_',status:'completed',shipmentLink:'linked'};
+ const query={page:3,pageSize:20,query:'ไทย %_',status:'completed',shipmentLink:'linked',deliveryStatus:'short'};
  await api.getOrderPage(query);
  const url=new URL(request.url,'https://example.invalid');for(const[k,v]of Object.entries(query))assert.equal(url.searchParams.get(k),String(v));
  assert.equal(request.options.headers['x-stock-edit-protocol'],'row-v1');assert.equal(request.options.cache,'no-store');

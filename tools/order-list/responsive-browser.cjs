@@ -46,9 +46,13 @@ async function verify(browser, width) {
       if (url.pathname === "/api/orders") {
         const requested = Number(url.searchParams.get("page")), pageSize = Number(url.searchParams.get("pageSize"));
         const shipment = url.searchParams.get("shipmentLink"), query = url.searchParams.get("query");
-        reads.push({ requested, pageSize, shipment, query });
+        const deliveryStatus = url.searchParams.get("deliveryStatus");
+        reads.push({ requested, pageSize, shipment, query, deliveryStatus });
         const selected = rows.filter(order => (shipment!=="linked" || Boolean(order.shipmentId)) &&
-          (shipment!=="not-linked" || !order.shipmentId) && (!query || order.seller.toLowerCase().includes(query.toLowerCase())));
+          (shipment!=="not-linked" || !order.shipmentId) && (!query || order.seller.toLowerCase().includes(query.toLowerCase())) &&
+          (!deliveryStatus || [...order.productImages, ...order.productsWithoutImages].some(item =>
+            (deliveryStatus!=='short' && item.deliveredQuantity==='') ||
+            (deliveryStatus!=='not-counted' && Number(item.deliveredQuantity)>0 && Number(item.deliveredQuantity)<Number(item.quoteQuantity)))));
         const page = Math.min(requested, Math.max(1, Math.ceil(selected.length / pageSize)));
         const orders = selected.slice((page - 1) * pageSize, page * pageSize);
         const stockEditRows = orders.flatMap(order => [...order.productImages, ...order.productsWithoutImages].map(item => ({ scope: scope(order, item), token })));
@@ -152,9 +156,45 @@ async function verify(browser, width) {
     await top.getByText("1–20 of 35 orders", { exact: true }).waitFor();
     assert.equal(await size.inputValue(), "20");
 
+    if (width === 390 || width === 1280) {
+      await page.goto(origin + "/orders?page=3");
+      await top.getByText("21–30 of 35 orders", { exact: true }).waitFor();
+      const pick = async (value, label) => {
+        const requested = page.waitForRequest(req => {
+          const url = new URL(req.url());
+          return url.pathname === "/api/orders" && url.searchParams.get("deliveryStatus") === value;
+        });
+        if (desktop) {
+          await page.getByRole("combobox", { name: "Filter orders by delivery count" }).click();
+          await page.locator('.ant-select-item-option').filter({hasText:new RegExp(`^${label}$`)}).click();
+        } else {
+          await page.getByRole("button", { name: /^Filters/ }).click();
+          const dialog = page.getByRole("dialog", {name:"Filter orders"});
+          await dialog.getByRole("combobox", {name:"Filter orders by delivery count"}).selectOption(value);
+          await dialog.getByRole("button", {name:"Apply",exact:true}).click();
+        }
+        await requested;
+      };
+      await pick("short", "Short");
+      await top.getByText("1–10 of 24 orders", { exact: true }).waitFor();
+      assert.equal(reads.at(-1).requested,1);
+      assert.equal(reads.at(-1).deliveryStatus,"short");
+      assert.equal(new URL(page.url()).searchParams.get("deliveryStatus"),"short");
+      await pick("not-counted", "Not counted");
+      const matched = desktop ? "1–10 of 23 orders" : "1–10 of 24 orders";
+      await top.getByText(matched, {exact:true}).waitFor();
+      assert.equal(reads.at(-1).deliveryStatus,"not-counted");
+      await page.reload();
+      await top.getByText(matched, {exact:true}).waitFor();
+      assert.equal(reads.at(-1).deliveryStatus,"not-counted");
+      await pick("not-counted-or-short", "Not counted or short");
+      await top.getByText("1–10 of 24 orders", {exact:true}).waitFor();
+      assert.equal(reads.at(-1).deliveryStatus,"not-counted-or-short");
+    }
+
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
-    console.log(`PASS ${width}px Orders status badges, inline count updates, and pagination`);
+    console.log(`PASS ${width}px Orders status badges, delivery filters, and pagination`);
   } finally {
     await context.close();
   }

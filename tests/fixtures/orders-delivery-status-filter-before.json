@@ -1,0 +1,243 @@
+{
+  "edits": {
+    "src/app/api/orders/route.ts": {
+      "beforeSha256": "7a4514d2154a919564e6799370a81f349c5f5ebf7cce27f37e41aef1ee1b122e",
+      "afterSha256": "e18083b5c072979a3d8530e8007f3b8cec800ac3260457244fc5691b82826a0a",
+      "inverse": [
+        {
+          "start": 11,
+          "count": 1,
+          "before": "    const paged = params.has(\"page\") || params.has(\"pageSize\");\n"
+        },
+        {
+          "start": 34,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 36,
+          "count": 3,
+          "before": "    ![\"all\",\"in-progress\",\"completed\"].includes(status) || ![\"all\",\"linked\",\"not-linked\"].includes(shipmentLink)) return;\n  return {page:Number(page),pageSize:Number(pageSize),query:params.get(\"query\") ?? \"\",status:status as OrderListQuery[\"status\"],shipmentLink:shipmentLink as OrderListQuery[\"shipmentLink\"]};\n"
+        }
+      ]
+    },
+    "src/modules/orders/contracts.ts": {
+      "beforeSha256": "74220a8e642dc9187a98f0ac25453ab019440cfaa702f80fe5e831e713c42da3",
+      "afterSha256": "9ab472556589db6daeb92d8a6d0e8e0f8509db009d98454443270232face1624",
+      "inverse": [
+        {
+          "start": 58,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/infrastructure/postgres/order-list-reader.ts": {
+      "beforeSha256": "62080a65eaa75239808641b289ed60cfe5afa064db69924a67f3c3a07c008033",
+      "afterSha256": "c73238b9e3ff4fb925b12b33ca43faeaa9e6852b23cbacf028e4ed1edf833620",
+      "inverse": [
+        {
+          "start": 37,
+          "count": 10,
+          "before": ""
+        },
+        {
+          "start": 68,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderListPage.tsx": {
+      "beforeSha256": "6cba96801ba636af60ea0034870060acb5643a363c97abc452a82460968ab320",
+      "afterSha256": "ceef9eaaf57f8a030495b6b0753825567a4a6fd9834af2e6e482751e97333383",
+      "inverse": [
+        {
+          "start": 48,
+          "count": 1,
+          "before": "function writePaginationToUrl(page: number, pageSize: number): void {\n"
+        },
+        {
+          "start": 54,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 62,
+          "count": 11,
+          "before": ""
+        },
+        {
+          "start": 91,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 97,
+          "count": 1,
+          "before": "  const requestKey = JSON.stringify([page,pageSize,search,status,shipmentLink,requestId]);\n"
+        },
+        {
+          "start": 106,
+          "count": 2,
+          "before": "  const [shipmentDraft, setShipmentDraft] = useState<ShipmentLinkFilter>();\n"
+        },
+        {
+          "start": 118,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 126,
+          "count": 1,
+          "before": "  const changePage = (value: number, nextPageSize = pageSize): void => {\n"
+        },
+        {
+          "start": 128,
+          "count": 1,
+          "before": "    writePaginationToUrl(value, nextPageSize);\n"
+        },
+        {
+          "start": 140,
+          "count": 1,
+          "before": "    getOrderPage({page,pageSize,query:search,status,shipmentLink},controller.signal)\n"
+        },
+        {
+          "start": 144,
+          "count": 1,
+          "before": "        writePaginationToUrl(response.page,pageSize);\n"
+        },
+        {
+          "start": 150,
+          "count": 1,
+          "before": "  }, [initialized,page,pageSize,query,search,status,shipmentLink,requestId,requestKey]);\n"
+        },
+        {
+          "start": 153,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 265,
+          "count": 7,
+          "before": ""
+        },
+        {
+          "start": 273,
+          "count": 2,
+          "before": "                <Button icon={<FilterOutlined aria-hidden />} onClick={() => setShipmentDraft(shipmentLink)}>\n                  {shipmentLink === \"all\" ? \"Filters\" : \"Filters (1)\"}\n"
+        },
+        {
+          "start": 277,
+          "count": 1,
+          "before": "              {shipmentDraft !== undefined && <Modal\n"
+        },
+        {
+          "start": 279,
+          "count": 7,
+          "before": "                onCancel={() => setShipmentDraft(undefined)}\n                onOk={() => { setShipmentLink(shipmentDraft); setShipmentDraft(undefined); changePage(1); }}\n"
+        },
+        {
+          "start": 289,
+          "count": 2,
+          "before": "                  <select aria-label=\"Filter orders by shipment link\" value={shipmentDraft}\n                    onChange={event => setShipmentDraft(event.target.value as ShipmentLinkFilter)}>\n"
+        },
+        {
+          "start": 292,
+          "count": 7,
+          "before": ""
+        },
+        {
+          "start": 348,
+          "count": 1,
+          "before": "                <div className={mobile.emptyOrders}><OrderEmptyState /></div>\n"
+        },
+        {
+          "start": 378,
+          "count": 1,
+          "before": "function OrderEmptyState() {\n"
+        },
+        {
+          "start": 384,
+          "count": 1,
+          "before": "          <Text strong>No orders yet</Text>\n"
+        },
+        {
+          "start": 386,
+          "count": 1,
+          "before": "            Orders created from LINE will appear here.\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/api.ts": {
+      "beforeSha256": "b4a47fdb3db8e14f73d7868774584aaa6e7eca7e2df5961423f372cef67b3d45",
+      "afterSha256": "b1c1ed2b909cdd2e2f70d8bb4124d02da35a02f4c83ed034cb517f246284cfaa",
+      "inverse": [
+        {
+          "start": 103,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/orders.module.css": {
+      "beforeSha256": "231233739ab7e5e570b7a3eaeda81028bd214bbe7b26586b22718b7a5d2bf14c",
+      "afterSha256": "39c78084366bd1f64cfe08e34bea4d618ef1eebe830957f771f7bed9883b5e5a",
+      "inverse": [
+        {
+          "start": 74,
+          "count": 5,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/ordersMobile.module.css": {
+      "beforeSha256": "71e41d180877a1a90572731e2ca1e9842ccb05ddffc4e4584fc1cd6d40f87e99",
+      "afterSha256": "6f1e34ce4ffd95cef6563527221c59968c7395d764c027b3f7396ab5166f92ef",
+      "inverse": [
+        {
+          "start": 223,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/acceptance.sh": {
+      "beforeSha256": "86029ca7f300238758a1aa981b6775dd09b31cdc07f9ec98a04ab350084362a1",
+      "afterSha256": "fe9d007879ebf9bb38ce82bd6c294491d903c2521637c72159545854df37f4a5",
+      "inverse": [
+        {
+          "start": 359,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "tools/order-list/responsive-browser.cjs": {
+      "beforeSha256": "309f56f0c86901846aaec31ad4acb05406779efade7b859367eb06ed0dbb9646",
+      "afterSha256": "8476008befd89701b4912208bee80cd95469aa68dda0270cb43fabbbc26df1cc",
+      "inverse": [
+        {
+          "start": 48,
+          "count": 2,
+          "before": "        reads.push({ requested, pageSize, shipment, query });\n"
+        },
+        {
+          "start": 51,
+          "count": 4,
+          "before": "          (shipment!==\"not-linked\" || !order.shipmentId) && (!query || order.seller.toLowerCase().includes(query.toLowerCase())));\n"
+        },
+        {
+          "start": 158,
+          "count": 36,
+          "before": ""
+        },
+        {
+          "start": 196,
+          "count": 1,
+          "before": "    console.log(`PASS ${width}px Orders status badges, inline count updates, and pagination`);\n"
+        }
+      ]
+    }
+  }
+}

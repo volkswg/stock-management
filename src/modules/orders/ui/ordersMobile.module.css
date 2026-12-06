@@ -223,6 +223,10 @@
   font: 16px system-ui, sans-serif;
 }
 
+.filterField + .filterField {
+  margin-top: 12px;
+}
+
 .card {
   min-width: 0;
   overflow: hidden;

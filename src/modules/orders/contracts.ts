@@ -56,6 +56,7 @@ export type OrderListQuery = {
   query: string;
   status: "all" | "in-progress" | "completed";
   shipmentLink: "all" | "linked" | "not-linked";
+  deliveryStatus?: "all" | "not-counted" | "short" | "not-counted-or-short";
 };
 export type OrderListPageResult = {
   orders: OrderListItem[];
