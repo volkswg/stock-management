@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import { OrderStatus, type OrderListItem, type OrderProductImage } from "@/modules/orders/contracts";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 import { OrderDeliveryCountEditor, parseDeliveryCount } from "./OrderDeliveryCountEditor";
+import { compareOrderQuantities } from "./orderQuantityComparison";
 import { formatOrderStatus, formatOrderTotal } from "./orderListFormat";
 import styles from "./ordersMobile.module.css";
 
@@ -88,20 +89,25 @@ export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onRel
               {products.map((item, index) => {
                 const title = item.productCode || `Product ${index + 1}`;
                 const quantity = parseDeliveryCount(item.deliveredQuantity);
+                const comparison = compareOrderQuantities(quantity, Number(item.quoteQuantity));
+                const badge = comparison?.label ?? (quantity === null ? "Not counted" : "Counted");
+                const state = comparison?.state ?? (quantity === null ? "uncounted" : "counted");
+                const countLabel = comparison ? `, delivered ${quantity} of ${comparison.quoted} quoted`
+                  : quantity === null ? "" : `, delivered ${quantity}`;
                 return (
                   <li key={item.id}>
                     <button
                       type="button"
                       className={styles.productTile}
-                      aria-label={`${title}, ${quantity === null ? "not counted" : `counted, delivered ${quantity}`}. Edit delivery count`}
+                      aria-label={`${title}, ${badge.toLowerCase()}${countLabel}. Edit delivery count`}
                       onClick={() => setEditing({ item, title })}
                     >
                       <ProductThumbnail key={item.imageUrl} source={item.imageUrl} />
                       <span className={styles.productCopy}>
                         <strong>{title}</strong>
                         <span>Delivered {quantity ?? "—"}</span>
-                        <span className={styles.deliveryBadge} data-counted={quantity !== null}>
-                          {quantity === null ? "Not counted" : "Counted"}
+                        <span className={styles.deliveryBadge} data-state={state}>
+                          {badge}
                         </span>
                       </span>
                     </button>

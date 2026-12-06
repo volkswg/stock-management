@@ -8,16 +8,18 @@ const sampleNames = ["Lotus Home", "Siam Studio", "Riverwood Goods", "Bamboo Hou
 const items = n => [
   { id: String(n * 10 + 1), productCode: "TOTE-BAG", deliveredQuantity: "2", imageUrl: "https://drive.google.com/file/d/ORDERS_DEMO_BAG/view" },
   { id: String(n * 10 + 2), productCode: "CERAMIC-VASE", deliveredQuantity: "", imageUrl: "https://drive.google.com/file/d/ORDERS_DEMO_VASE/view" },
-  { id: String(n * 10 + 3), productCode: "LINEN-NAPKIN", deliveredQuantity: "", imageUrl: "" },
-].map(item => ({ ...item, quoteQuantity: "4", createdAt: at }));
+  { id: String(n * 10 + 3), productCode: "LINEN-NAPKIN", deliveredQuantity: "4", imageUrl: "" },
+  { id: String(n * 10 + 4), productCode: "TEA-CUP", deliveredQuantity: "6", imageUrl: "" },
+  { id: String(n * 10 + 5), productCode: "ORGANIZER", deliveredQuantity: "3", quoteQuantity: "", imageUrl: "" },
+].map(item => ({ quoteQuantity: "4", ...item, createdAt: at }));
 const data = Array.from({ length: 35 }, (_, n) => {
-  const [a, b, c] = items(n);
+  const [a, b, ...withoutPhotos] = items(n);
   return {
     id: "SYNTHETIC-ORDER-" + n, seller: sampleNames[n - 20] || "Sample supplier " + (n + 1),
     status: ["complete", "waiting_for_total_price", "paid"][n % 3],
     shipmentId: n % 2 === 0 ? "SYNTHETIC-SHIPMENT" : null, totalPrice: n % 3 === 1 ? null : 2500 + n,
     createdAt: at, updatedAt: at, createdBy: "fixture", remark: "",
-    productImages: n < 24 ? [a, b] : [], productsWithoutImages: n < 24 ? [c] : [],
+    productImages: n < 24 ? [a, b] : [], productsWithoutImages: n < 24 ? withoutPhotos : [],
   };
 });
 const svg = id => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 66 66"><rect width="66" height="66" fill="#ebe2d1"/>' +
@@ -101,8 +103,16 @@ async function verify(browser, width) {
     assert.equal(await orderLink.getAttribute("href"), "/orders/SYNTHETIC-ORDER-20");
     assert.doesNotMatch(await seller.innerText(), /SYNTHETIC-ORDER/);
     const products = seller.getByRole("list", { name: "Products for Lotus Home" });
-    const toggle = seller.getByRole("button", { name: /Products · 3/ });
-    assert.equal(await products.locator("li").count(), 3);
+    const toggle = seller.getByRole("button", { name: /Products · 5/ });
+    assert.equal(await products.locator("li").count(), 5);
+    assert.match(await toggle.innerText(), /4 \/ 5 counted/);
+    for (const [name, label] of [
+      [/TOTE-BAG, short, delivered 2 of 4 quoted/, "Short"],
+      [/CERAMIC-VASE, not counted/, "Not counted"],
+      [/LINEN-NAPKIN, matched, delivered 4 of 4 quoted/, "Matched"],
+      [/TEA-CUP, extra, delivered 6 of 4 quoted/, "Extra"],
+      [/ORGANIZER, counted, delivered 3/, "Counted"],
+    ]) await products.getByRole("button", { name }).getByText(label, { exact: true }).waitFor();
     assert.match(await products.locator("li").last().innerText(), /No photo/);
     await products.locator("img").first().evaluate(img => img.decode());
     assert.match(await products.locator("img").first().getAttribute("src"), /\/thumbnail\?id=ORDERS_DEMO_BAG&sz=w320$/);
@@ -114,10 +124,10 @@ async function verify(browser, width) {
     await toggle.click();
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     await page.getByRole("button", { name: "Collapse all", exact: true }).click();
-    assert.equal(await page.getByRole("button", { name: /Products · 3/ }).filter({ visible: true }).count(), 4);
+    assert.equal(await page.getByRole("button", { name: /Products · 5/ }).filter({ visible: true }).count(), 4);
     assert.equal(await page.getByRole("region", { name: "Orders list" }).getByRole("list").count(), 0);
     await page.getByRole("button", { name: "Expand all", exact: true }).click();
-    assert.equal(await products.locator("li").count(), 3);
+    assert.equal(await products.locator("li").count(), 5);
     if (desktop && width === 1280) {
       const beforeCount = reads.length;
       await products.getByRole("button", { name: /CERAMIC-VASE, not counted/ }).click();
@@ -125,8 +135,8 @@ async function verify(browser, width) {
       await editor.getByRole("spinbutton", { name: "Delivered quantity" }).fill("5");
       await editor.getByRole("button", { name: "Save count", exact: true }).click();
       await editor.waitFor({ state: "hidden" });
-      await products.getByRole("button", { name: /CERAMIC-VASE, counted, delivered 5/ }).waitFor();
-      assert.match(await toggle.innerText(), /2 \/ 3 counted/);
+      await products.getByRole("button", { name: /CERAMIC-VASE, extra, delivered 5 of 4 quoted/ }).getByText("Extra", { exact: true }).waitFor();
+      assert.match(await toggle.innerText(), /5 \/ 5 counted/);
       assert.equal(reads.length, beforeCount, "Saving a count updates that card without a second list request");
       assert.equal(writes.length, 1);
     }
@@ -144,7 +154,7 @@ async function verify(browser, width) {
 
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
-    console.log(`PASS ${width}px shared cards, pagination and product controls`);
+    console.log(`PASS ${width}px Orders status badges, inline count updates, and pagination`);
   } finally {
     await context.close();
   }

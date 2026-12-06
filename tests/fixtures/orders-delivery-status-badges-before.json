@@ -1,0 +1,138 @@
+{
+  "edits": {
+    "src/modules/orders/ui/OrderMobileCard.tsx": {
+      "beforeSha256": "e5a0b269eeec185f9970788e20df585b0a375e57dc747a02bd0c6a062643f993",
+      "afterSha256": "190aa008b010c68c9d2f75f5e209abaf8d2658b449a117d3caa7cf62dc8bebce",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 91,
+          "count": 5,
+          "before": ""
+        },
+        {
+          "start": 101,
+          "count": 1,
+          "before": "                      aria-label={`${title}, ${quantity === null ? \"not counted\" : `counted, delivered ${quantity}`}. Edit delivery count`}\n"
+        },
+        {
+          "start": 108,
+          "count": 2,
+          "before": "                        <span className={styles.deliveryBadge} data-counted={quantity !== null}>\n                          {quantity === null ? \"Not counted\" : \"Counted\"}\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderQuantityStatus.tsx": {
+      "beforeSha256": "3c6c7771f8808f243db59d144fdd9673572bcc38b12b9408cfc04881b28663ad",
+      "afterSha256": "04a098cca01bd1aecd6931e7a98bd9d595073a8af6d0e0d8eed6049ce5ba938b",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 13,
+          "count": 4,
+          "before": "  if (\n    deliveredQuantity === null || quoteQuantity === null ||\n    !Number.isInteger(deliveredQuantity) || !Number.isInteger(quoteQuantity) ||\n    deliveredQuantity <= 0 || quoteQuantity <= 0\n  ) return null;\n\n  const state = deliveredQuantity === quoteQuantity ? \"matched\"\n    : deliveredQuantity < quoteQuantity ? \"partial\" : \"exceeds\";\n  const percentage = Math.round((deliveredQuantity / quoteQuantity) * 100);\n"
+        },
+        {
+          "start": 18,
+          "count": 3,
+          "before": "    matched: { label: \"Matched\", color: \"#16a34a\", tagColor: \"success\" },\n    partial: { label: \"Short\", color: \"#ef2222\", tagColor: \"error\" },\n    exceeds: { label: \"Extra\", color: \"#1677ff\", tagColor: \"blue\" },\n"
+        },
+        {
+          "start": 26,
+          "count": 1,
+          "before": "        {deliveredQuantity} / {quoteQuantity}\n"
+        },
+        {
+          "start": 28,
+          "count": 1,
+          "before": "      <Tag className={styles.status} color={appearance.tagColor}>{appearance.label}</Tag>\n"
+        },
+        {
+          "start": 37,
+          "count": 1,
+          "before": "        aria-label={`${appearance.label}: delivered ${deliveredQuantity} of ${quoteQuantity} quoted pieces (${percentage}%)`}\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/ordersMobile.module.css": {
+      "beforeSha256": "352a76678d216703ae7389bbebd7965f308d94e805f43f2063c21ce157363088",
+      "afterSha256": "71e41d180877a1a90572731e2ca1e9842ccb05ddffc4e4584fc1cd6d40f87e99",
+      "inverse": [
+        {
+          "start": 296,
+          "count": 1,
+          "before": ".deliveryBadge[data-counted=\"true\"] {\n"
+        },
+        {
+          "start": 302,
+          "count": 1,
+          "before": ".deliveryBadge[data-counted=\"false\"] {\n"
+        },
+        {
+          "start": 307,
+          "count": 2,
+          "before": ".status[data-tone=\"progress\"] {\n"
+        },
+        {
+          "start": 313,
+          "count": 2,
+          "before": ".status[data-tone=\"canceled\"] {\n"
+        }
+      ]
+    },
+    "tools/order-list/responsive-browser.cjs": {
+      "beforeSha256": "6a8411bec5197960f5f8df47c0643719226d5e731d7f89063f2937f5eef81411",
+      "afterSha256": "309f56f0c86901846aaec31ad4acb05406779efade7b859367eb06ed0dbb9646",
+      "inverse": [
+        {
+          "start": 10,
+          "count": 4,
+          "before": "  { id: String(n * 10 + 3), productCode: \"LINEN-NAPKIN\", deliveredQuantity: \"\", imageUrl: \"\" },\n].map(item => ({ ...item, quoteQuantity: \"4\", createdAt: at }));\n"
+        },
+        {
+          "start": 15,
+          "count": 1,
+          "before": "  const [a, b, c] = items(n);\n"
+        },
+        {
+          "start": 21,
+          "count": 1,
+          "before": "    productImages: n < 24 ? [a, b] : [], productsWithoutImages: n < 24 ? [c] : [],\n"
+        },
+        {
+          "start": 105,
+          "count": 10,
+          "before": "    const toggle = seller.getByRole(\"button\", { name: /Products \u00b7 3/ });\n    assert.equal(await products.locator(\"li\").count(), 3);\n"
+        },
+        {
+          "start": 126,
+          "count": 1,
+          "before": "    assert.equal(await page.getByRole(\"button\", { name: /Products \u00b7 3/ }).filter({ visible: true }).count(), 4);\n"
+        },
+        {
+          "start": 129,
+          "count": 1,
+          "before": "    assert.equal(await products.locator(\"li\").count(), 3);\n"
+        },
+        {
+          "start": 137,
+          "count": 2,
+          "before": "      await products.getByRole(\"button\", { name: /CERAMIC-VASE, counted, delivered 5/ }).waitFor();\n      assert.match(await toggle.innerText(), /2 \\/ 3 counted/);\n"
+        },
+        {
+          "start": 156,
+          "count": 1,
+          "before": "    console.log(`PASS ${width}px shared cards, pagination and product controls`);\n"
+        }
+      ]
+    }
+  }
+}
