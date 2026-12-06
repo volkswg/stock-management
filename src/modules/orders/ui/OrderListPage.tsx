@@ -46,18 +46,31 @@ function readPageSizeFromUrl(): number {
   return PAGE_SIZE_OPTIONS.find((size) => String(size) === value) ?? 10;
 }
 
-function writePaginationToUrl(page: number, pageSize: number): void {
+function writePaginationToUrl(page: number, pageSize: number, deliveryStatus: DeliveryStatusFilter): void {
   const url = new URL(window.location.href);
   if (page === 1) url.searchParams.delete("page");
   else url.searchParams.set("page", String(page));
   if (pageSize === 10) url.searchParams.delete("pageSize");
   else url.searchParams.set("pageSize", String(pageSize));
+  if (deliveryStatus === "all") url.searchParams.delete("deliveryStatus");
+  else url.searchParams.set("deliveryStatus", deliveryStatus);
   if (url.href !== window.location.href) {
     window.history.replaceState(window.history.state, "", url);
   }
 }
 
 type ShipmentLinkFilter = "all" | "linked" | "not-linked";
+type DeliveryStatusFilter = NonNullable<OrderListQuery["deliveryStatus"]>;
+const DELIVERY_FILTER_OPTIONS: { label: string; value: DeliveryStatusFilter }[] = [
+  { label: "All delivery counts", value: "all" },
+  { label: "Not counted", value: "not-counted" },
+  { label: "Short", value: "short" },
+  { label: "Not counted or short", value: "not-counted-or-short" },
+];
+function readDeliveryStatusFromUrl(): DeliveryStatusFilter {
+  const value = new URL(window.location.href).searchParams.get("deliveryStatus");
+  return DELIVERY_FILTER_OPTIONS.find(option => option.value === value)?.value ?? "all";
+}
 const SHIPMENT_FILTER_OPTIONS: { label: string; value: ShipmentLinkFilter }[] = [
   { label: "All shipments", value: "all" },
   { label: "Linked", value: "linked" },
@@ -76,12 +89,13 @@ export function OrderListPage() {
   const [status, setStatus] = useState<OrderListQuery["status"]>("all");
   const [shipmentLink, setShipmentLink] =
     useState<ShipmentLinkFilter>("all");
+  const [deliveryStatus, setDeliveryStatus] = useState<DeliveryStatusFilter>("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [requestId, setRequestId] = useState(0);
   const [initialized, setInitialized] = useState(false);
   const [search, setSearch] = useState("");
-  const requestKey = JSON.stringify([page,pageSize,search,status,shipmentLink,requestId]);
+  const requestKey = JSON.stringify([page,pageSize,search,status,shipmentLink,deliveryStatus,requestId]);
   const current = query === search && result?.requestKey === requestKey ? result : undefined;
   const loading = current === undefined;
   const error = current?.error;
@@ -90,7 +104,8 @@ export function OrderListPage() {
   const visibleOrders = current?.orders ?? [];
   const [expandProducts, setExpandProducts] = useState(true);
   const [productExpansion, setProductExpansion] = useState(new Map<string, boolean>());
-  const [shipmentDraft, setShipmentDraft] = useState<ShipmentLinkFilter>();
+  const [filterDraft, setFilterDraft] = useState<{shipmentLink: ShipmentLinkFilter; deliveryStatus: DeliveryStatusFilter}>();
+  const activeFilterCount = Number(shipmentLink !== "all") + Number(deliveryStatus !== "all");
   const listTop = useRef<HTMLDivElement>(null);
   const expanded = (id: string) => productExpansion.get(id) ?? expandProducts;
   const ordersWithProducts = visibleOrders.filter(order => order.productImages.length || order.productsWithoutImages?.length);
@@ -101,6 +116,7 @@ export function OrderListPage() {
     const restorePage = () => {
       setPage(readPageFromUrl());
       setPageSize(readPageSizeFromUrl());
+      setDeliveryStatus(readDeliveryStatusFromUrl());
       setInitialized(true);
     };
     restorePage();
@@ -108,9 +124,9 @@ export function OrderListPage() {
     return () => window.removeEventListener("popstate", restorePage);
   }, []);
 
-  const changePage = (value: number, nextPageSize = pageSize): void => {
+  const changePage = (value: number, nextPageSize = pageSize, nextDeliveryStatus = deliveryStatus): void => {
     setPage(value);
-    writePaginationToUrl(value, nextPageSize);
+    writePaginationToUrl(value, nextPageSize, nextDeliveryStatus);
   };
 
   useEffect(() => {
@@ -122,19 +138,22 @@ export function OrderListPage() {
     if (!initialized || query !== search) return;
     const controller = new AbortController();
     let active = true;
-    getOrderPage({page,pageSize,query:search,status,shipmentLink},controller.signal)
+    getOrderPage({page,pageSize,query:search,status,shipmentLink,deliveryStatus},controller.signal)
       .then((response) => {
         if (!active) return;
         setResult({...response,requestKey});
-        writePaginationToUrl(response.page,pageSize);
+        writePaginationToUrl(response.page,pageSize,deliveryStatus);
       })
       .catch((requestError: unknown) => {
         if (active) setResult({requestKey,orders:[],total:0,page,pageSize,error:requestError instanceof Error ? requestError.message : "Failed to load orders."});
       });
     return () => { active = false; controller.abort(); };
-  }, [initialized,page,pageSize,query,search,status,shipmentLink,requestId,requestKey]);
+  }, [initialized,page,pageSize,query,search,status,shipmentLink,deliveryStatus,requestId,requestKey]);
 
   const rememberCount = (orderId: string, itemId: string, deliveredQuantity: string) => {
+    // A saved count can remove an order from the filtered result. Refresh its
+    // membership, total and page from the server after acknowledgement.
+    if (deliveryStatus !== "all") { reload(); return; }
     // Only an acknowledged update changes the displayed count, and only on
     // the currently displayed page. No second list GET after a confirmed write.
     setResult(previous => {
@@ -244,21 +263,40 @@ export function OrderListPage() {
                   changePage(1);
                 }}
               />
+              <Select<DeliveryStatusFilter>
+                aria-label="Filter orders by delivery count"
+                className={styles.deliveryFilter + " " + mobile.desktopOnly}
+                options={DELIVERY_FILTER_OPTIONS}
+                value={deliveryStatus}
+                onChange={value => { setDeliveryStatus(value); changePage(1, pageSize, value); }}
+              />
               <div className={mobile.mobileOnly}>
-                <Button icon={<FilterOutlined aria-hidden />} onClick={() => setShipmentDraft(shipmentLink)}>
-                  {shipmentLink === "all" ? "Filters" : "Filters (1)"}
+                <Button icon={<FilterOutlined aria-hidden />} onClick={() => setFilterDraft({shipmentLink, deliveryStatus})}>
+                  {activeFilterCount ? `Filters (${activeFilterCount})` : "Filters"}
                 </Button>
               </div>
-              {shipmentDraft !== undefined && <Modal
+              {filterDraft && <Modal
                 title="Filter orders" open centered width={420} okText="Apply"
-                onCancel={() => setShipmentDraft(undefined)}
-                onOk={() => { setShipmentLink(shipmentDraft); setShipmentDraft(undefined); changePage(1); }}
+                onCancel={() => setFilterDraft(undefined)}
+                onOk={() => {
+                  setShipmentLink(filterDraft.shipmentLink);
+                  setDeliveryStatus(filterDraft.deliveryStatus);
+                  changePage(1, pageSize, filterDraft.deliveryStatus);
+                  setFilterDraft(undefined);
+                }}
               >
                 <label className={mobile.filterField}>
                   <span>Shipment</span>
-                  <select aria-label="Filter orders by shipment link" value={shipmentDraft}
-                    onChange={event => setShipmentDraft(event.target.value as ShipmentLinkFilter)}>
+                  <select aria-label="Filter orders by shipment link" value={filterDraft.shipmentLink}
+                    onChange={event => setFilterDraft({...filterDraft, shipmentLink: event.target.value as ShipmentLinkFilter})}>
                     {SHIPMENT_FILTER_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <label className={mobile.filterField}>
+                  <span>Delivery count</span>
+                  <select aria-label="Filter orders by delivery count" value={filterDraft.deliveryStatus}
+                    onChange={event => setFilterDraft({...filterDraft, deliveryStatus: event.target.value as DeliveryStatusFilter})}>
+                    {DELIVERY_FILTER_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
                 </label>
               </Modal>}
@@ -308,7 +346,7 @@ export function OrderListPage() {
                     onCountSaved={rememberCount} onReload={reload} />
                 ))
               ) : (
-                <div className={mobile.emptyOrders}><OrderEmptyState /></div>
+                <div className={mobile.emptyOrders}><OrderEmptyState filtered={deliveryStatus !== "all"} /></div>
               )}
             </section>
 
@@ -338,15 +376,15 @@ export function OrderListPage() {
   );
 }
 
-function OrderEmptyState() {
+function OrderEmptyState({filtered}: {filtered: boolean}) {
   return (
     <Empty
       image={<InboxOutlined className={styles.emptyIcon} />}
       description={
         <Space orientation="vertical" size={2}>
-          <Text strong>No orders yet</Text>
+          <Text strong>{filtered ? "No matching orders" : "No orders yet"}</Text>
           <Text type="secondary">
-            Orders created from LINE will appear here.
+            {filtered ? "Try another delivery count filter." : "Orders created from LINE will appear here."}
           </Text>
         </Space>
       }

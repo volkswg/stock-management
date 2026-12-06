@@ -52,6 +52,17 @@ test('failed loads preserve the requested URL and retry the same page; returning
  fail=false;elements(b.tree(),'Button').find(c=>c.props.children==='Retry').props.onClick();await b.settle();assert.equal(b.rows()[0].id,'order-40');
  b.controls()[0].props.onChange(1,20);await b.settle();b.controls()[0].props.onChange(3,20);await b.settle();assert.equal(b.rows()[0].id,'order-40');assert.equal(b.calls.length,4);b.h.unmount();
 });
+test('delivery filter resets page, survives reload, and refreshes results after a saved count',async()=>{
+ const b=setup('https://example.invalid/orders?page=3&pageSize=20');await b.settle();
+ const select=()=>elements(b.tree(),'Select').find(e=>e.props['aria-label']==='Filter orders by delivery count');
+ select().props.onChange('not-counted');await b.settle();
+ assert.equal(b.calls.at(-1).query.deliveryStatus,'not-counted');assert.equal(b.calls.at(-1).query.page,1);
+ assert.equal(b.calls.at(-1).query.pageSize,20);assert.equal(new URL(b.href).searchParams.get('deliveryStatus'),'not-counted');
+ const url=b.href;b.h.unmount();
+ const refreshed=setup(url);await refreshed.settle();assert.equal(refreshed.calls[0].query.deliveryStatus,'not-counted');
+ const row=elements(refreshed.tree(),'OrderMobileCard')[0];row.props.onCountSaved(row.props.order.id,'item-1','4');await refreshed.settle();
+ assert.equal(refreshed.calls.length,2);assert.equal(refreshed.calls[1].query.deliveryStatus,'not-counted');refreshed.h.unmount();
+});
 test('late responses from aborted filter requests never overwrite newer rows, totals or URL',async()=>{
  const pending=[];const b=setup('https://example.invalid/orders?page=2',q=>new Promise(resolve=>pending.push({q,resolve})));await b.settle();
  elements(b.tree(),'Tabs')[0].props.onChange('completed');await b.settle();assert.equal(pending.length,2);assert.equal(b.calls[0].signal.aborted,true);

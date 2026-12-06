@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 async function GETOperation(request: Request): Promise<NextResponse> {
   try {
     const params = new URL(request.url).searchParams;
-    const paged = params.has("page") || params.has("pageSize");
+    const paged = params.has("page") || params.has("pageSize") || params.has("deliveryStatus");
     const query = paged ? parseOrderPage(params) : undefined;
     if (paged && !query) return NextResponse.json({error:"Invalid order pagination or filters."},{status:400});
     const storage = createBusinessDatabase();
@@ -32,9 +32,11 @@ async function GETOperation(request: Request): Promise<NextResponse> {
 function parseOrderPage(params: URLSearchParams): OrderListQuery | undefined {
   const page = params.get("page") ?? "1", pageSize = params.get("pageSize") ?? "10";
   const status = params.get("status") ?? "all", shipmentLink = params.get("shipmentLink") ?? "all";
+  const deliveryStatus = params.get("deliveryStatus") ?? "all";
   if (!/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page)) || !["10","20","50","100"].includes(pageSize) ||
-    !["all","in-progress","completed"].includes(status) || !["all","linked","not-linked"].includes(shipmentLink)) return;
-  return {page:Number(page),pageSize:Number(pageSize),query:params.get("query") ?? "",status:status as OrderListQuery["status"],shipmentLink:shipmentLink as OrderListQuery["shipmentLink"]};
+    !["all","in-progress","completed"].includes(status) || !["all","linked","not-linked"].includes(shipmentLink) ||
+    !["all","not-counted","short","not-counted-or-short"].includes(deliveryStatus)) return;
+  return {page:Number(page),pageSize:Number(pageSize),query:params.get("query") ?? "",status:status as OrderListQuery["status"],shipmentLink:shipmentLink as OrderListQuery["shipmentLink"],deliveryStatus:deliveryStatus as OrderListQuery["deliveryStatus"]};
 }
 
 async function POSTOperation(request: Request): Promise<NextResponse> {

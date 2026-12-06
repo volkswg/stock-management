@@ -75,6 +75,11 @@
   flex: 0 0 auto;
 }
 
+.deliveryFilter {
+  width: 195px;
+  flex: 0 0 auto;
+}
+
 .filterTabs {
   padding: 0 22px;
 }
