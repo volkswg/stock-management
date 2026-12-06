@@ -23,7 +23,7 @@ const thumb=(size)=>'https://drive.google.com/thumbnail?id=PRODUCT_PICKER_CHAIR&
 
 async function verify(browser, width) {
   const context = await browser.newContext({
-    viewport:{width,height:900}, isMobile:width<600, hasTouch:width<600, serviceWorkers:'block',
+    viewport:{width,height:width<600?700:900}, isMobile:width<600, hasTouch:width<600, serviceWorkers:'block',
   });
   const errors=[], unexpected=[], writes=[];
   let product, revision=1, delivered=false, quantity='';
@@ -106,6 +106,12 @@ async function verify(browser, width) {
       await page.getByRole('button',{name:label,exact:true}).click();
       const dialog=page.getByRole('dialog',{name:'Identify restock product'});
       const chooser=dialog.getByRole('combobox',{name:'Product Master'});
+      const comparison=dialog.getByRole('group',{name:'Photo comparison'});
+      const staffPhoto=comparison.getByRole('img',{name:'Staff request photo',exact:true});
+      await staffPhoto.waitFor();
+      assert.equal(await comparison.getAttribute('data-expanded'),'false');
+      const compactWidth=await dialog.evaluate(el=>el.offsetWidth);
+      const compactHeight=await staffPhoto.evaluate(img=>img.offsetHeight);
       if(candidate.id==='1'){
         await chooser.click();
         const results=page.getByRole('listbox');
@@ -133,7 +139,16 @@ async function verify(browser, width) {
         const photo=dialog.getByRole('img',{name:'Product Master reference photo',exact:true});
         assert.equal(await photo.getAttribute('src'),thumb(600));
         await photo.evaluate(img=>img.decode());
-        assert.equal(await dialog.getByRole('img',{name:'Staff request photo',exact:true}).getAttribute('src'),record.productImageUrl);
+        assert.equal(await staffPhoto.getAttribute('src'),record.productImageUrl);
+        assert.equal(await comparison.getAttribute('data-expanded'),'true');
+        const height=await photo.evaluate(img=>img.offsetHeight);
+        assert.ok(height>=210 && height>compactHeight);
+        assert.equal(await staffPhoto.evaluate(img=>img.offsetHeight),height);
+        const columns=await comparison.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+        assert.equal(columns,width<600?1:2);
+        if(width>=600)assert.ok((await dialog.evaluate(el=>el.offsetWidth))>compactWidth+200);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        assert.equal(await dialog.getByRole('link',{name:'Open in Drive'}).getAttribute('href'),products[0].imageUrl);
       }
       await dialog.getByRole('button',{name:'Confirm product',exact:true}).click();
       await dialog.waitFor({state:'hidden'});
@@ -165,8 +180,8 @@ async function verify(browser, width) {
     executablePath:process.env.STOCK_CHROMIUM_EXECUTABLE,headless:true,
   });
   try {
-    for(const width of [390,1280]) await verify(browser,width);
-    console.log('PASS: Product Master dropdown thumbnails and fallback, selected reference photo, and unchanged packing and linking on mobile and desktop.');
+    for(const width of [320,390,1280]) await verify(browser,width);
+    console.log('PASS: Product Master thumbnails, enlarged responsive photo comparison, and unchanged packing and linking on mobile and desktop.');
   } finally {
     await browser.close();
   }
