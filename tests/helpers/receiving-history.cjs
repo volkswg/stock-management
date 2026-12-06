@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'movement-product-picker-thumbnails-before.json');
   data = restore(name, data, 'order-linked-product-new-tab-before.json');
   data = restore(name, data, 'orders-delivery-status-filter-before.json');
   data = restore(name, data, 'orders-delivery-status-badges-before.json');

@@ -1,0 +1,76 @@
+{
+  "edits": {
+    "src/modules/inventory/ui/MovementStockTransfer.tsx": {
+      "beforeSha256": "6b45d73b26afdb55ed76157f1899ddfc971dd58f1d8dbf0240470d37dbe731d9",
+      "afterSha256": "5d34ed963f3e5e478d37c61d0fb777d5400c4d9ae17e8e6eed84b1bb20a20457",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 8,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 11,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 14,
+          "count": 13,
+          "before": ""
+        },
+        {
+          "start": 91,
+          "count": 1,
+          "before": "            <label>Product Master<Select aria-label=\"Product Master\" showSearch={{filterOption:false,onSearch:setQuery}} value={choice}\n"
+        },
+        {
+          "start": 93,
+          "count": 6,
+          "before": "              options={options.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' \u00b7 ')}))}\n"
+        }
+      ]
+    },
+    "tools/stock-transfers/packed-browser.cjs": {
+      "beforeSha256": "65c5814cc48686cc823dacf9f56150beb4dd921316b9b6c7a6dff1e18ad5ce6b",
+      "afterSha256": "ff0a8e4d70949e38eb52df5f2b9ede79494e0e1ce86cd48ab57f045db04a2a06",
+      "inverse": [
+        {
+          "start": 17,
+          "count": 1,
+          "before": "  {id:'1',productCode:'SAMPLE-CHAIR',productName:'Sample Chair',variant:'',imageUrl:'',deletedAt:null},\n"
+        },
+        {
+          "start": 19,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 21,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 36,
+          "count": 7,
+          "before": "    if(url.origin!==origin){unexpected.push(url.origin);return route.abort();}\n"
+        },
+        {
+          "start": 108,
+          "count": 29,
+          "before": "      await chooser.fill(candidate.productCode);\n      await page.locator('.ant-select-item-option').filter({hasText:candidate.productName}).click();\n"
+        },
+        {
+          "start": 168,
+          "count": 1,
+          "before": "    console.log('PASS: Quantity gate, deliver-before-identify, pending identification, separate stock posting and packing on mobile and desktop.');\n"
+        }
+      ]
+    }
+  }
+}
