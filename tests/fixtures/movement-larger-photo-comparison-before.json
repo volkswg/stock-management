@@ -1,0 +1,93 @@
+{
+  "edits": {
+    "src/modules/inventory/ui/MovementStockTransfer.tsx": {
+      "beforeSha256": "5d34ed963f3e5e478d37c61d0fb777d5400c4d9ae17e8e6eed84b1bb20a20457",
+      "afterSha256": "80d2f1a652674afa5bae0c61fad429e9f3e411ed305d71f2416cca317b436f02",
+      "inverse": [
+        {
+          "start": 14,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 79,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 83,
+          "count": 1,
+          "before": "    <Modal title={identifying?'Identify restock product':'Stock transfer'} open={open}\n"
+        },
+        {
+          "start": 103,
+          "count": 1,
+          "before": "          <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}}>\n"
+        },
+        {
+          "start": 105,
+          "count": 1,
+          "before": "              {requestPhoto?<Image width=\"100%\" height={150} style={{objectFit:'contain'}} src={requestPhoto} alt=\"Staff request photo\"/>:\n"
+        },
+        {
+          "start": 108,
+          "count": 1,
+          "before": "              {selected?.imageUrl?<ProductReferencePhoto key={selected.id+':'+selected.imageUrl} source={selected.imageUrl}/>:\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/ProductReferencePhoto.tsx": {
+      "beforeSha256": "caf3cd5f97d28d5f7c696f8db04da2649d23faebe6f5a186799c91ca85721365",
+      "afterSha256": "6331715697626b406c2cc2081ca8d50ea11f2d8b806c66077fe18773091393bb",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 1,
+          "before": "export function ProductReferencePhoto({source}: {source: string}) {\n"
+        },
+        {
+          "start": 12,
+          "count": 1,
+          "before": "      <Image width=\"100%\" height={150} style={{objectFit:'contain'}} src={preview}\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/movementProductPicker.module.css": {
+      "beforeSha256": "edb2304d16706f62c4b2333afd11ed0961ba1aa85266ec63f0ea7eaae3605afc",
+      "afterSha256": "003cda77f53c1f29ae4e223b0053293ae1cf01b9088f95e1d10ad4512917b6c4",
+      "inverse": [
+        {
+          "start": 30,
+          "count": 26,
+          "before": ""
+        }
+      ]
+    },
+    "tools/stock-transfers/packed-browser.cjs": {
+      "beforeSha256": "ff0a8e4d70949e38eb52df5f2b9ede79494e0e1ce86cd48ab57f045db04a2a06",
+      "afterSha256": "9e476827ea3f7bfad40f5a70e58c7eb4c7677b0975ace5af5dbd5a525f5e0d2b",
+      "inverse": [
+        {
+          "start": 25,
+          "count": 1,
+          "before": "    viewport:{width,height:900}, isMobile:width<600, hasTouch:width<600, serviceWorkers:'block',\n"
+        },
+        {
+          "start": 108,
+          "count": 6,
+          "before": ""
+        },
+        {
+          "start": 141,
+          "count": 10,
+          "before": "        assert.equal(await dialog.getByRole('img',{name:'Staff request photo',exact:true}).getAttribute('src'),record.productImageUrl);\n"
+        },
+        {
+          "start": 182,
+          "count": 2,
+          "before": "    for(const width of [390,1280]) await verify(browser,width);\n    console.log('PASS: Product Master dropdown thumbnails and fallback, selected reference photo, and unchanged packing and linking on mobile and desktop.');\n"
+        }
+      ]
+    }
+  }
+}

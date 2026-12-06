@@ -12,6 +12,7 @@ import {pendingTransfer,readTransfer,retryTransfer,saveTransfer,transferPath} fr
 import styles from './movementProductPicker.module.css';
 
 const message=(error:unknown)=>error instanceof Error?error.message:'Could not load stock transfer.';
+const comparisonPhotoHeight='var(--movement-comparison-photo-height)';
 type ProductOption={value:string;label:string;photo:string};
 
 function ProductOptionPhoto({source}:{source:string}) {
@@ -76,10 +77,11 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
   const enough=validQty&&review?.available!==null&&review?.available!==undefined&&BigInt(review.available)>=BigInt(review.quantity);
   const canPost=!disabled&&!busy&&!!review?.delivered&&review.eligibleRoute&&!!review.productId&&enough;
   const selected=options.find(product=>product.id===choice);
+  const expandedCompare=identifying&&!pending&&!!review&&!!selected;
   const buttonLabel=identifying?(linkedLabel?'Change product':'Identify product'):'Stock transfer';
   return <>
     <Button disabled={disabled} type={identifying&&!linkedLabel?'primary':'default'} onClick={()=>{setOpen(true);void load();}}>{buttonLabel}</Button>
-    <Modal title={identifying?'Identify restock product':'Stock transfer'} open={open}
+    <Modal title={identifying?'Identify restock product':'Stock transfer'} open={open} width={expandedCompare?880:undefined}
       onCancel={()=>{if(!busy)setOpen(false);}} closable={!busy} footer={null}>
       <Space orientation="vertical" style={{width:'100%'}}>
         {error?<Alert type="error" showIcon title={error}/>:null}
@@ -99,12 +101,12 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
               </span>}
               onChange={setChoice}/></label>
           </>:<Alert type="info" showIcon title="Reverse the posted transfer before changing the product."/>}
-          <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}}>
+          <div className={styles.comparison} data-expanded={expandedCompare} role="group" aria-label="Photo comparison">
             <div><Typography.Text strong>Staff request photo</Typography.Text>
-              {requestPhoto?<Image width="100%" height={150} style={{objectFit:'contain'}} src={requestPhoto} alt="Staff request photo"/>:
+              {requestPhoto?<Image width="100%" height={comparisonPhotoHeight} style={{objectFit:'contain'}} src={requestPhoto} alt="Staff request photo"/>:
                 <div><Typography.Text type="secondary">No request photo</Typography.Text></div>}</div>
             <div><Typography.Text strong>Product Master reference</Typography.Text>
-              {selected?.imageUrl?<ProductReferencePhoto key={selected.id+':'+selected.imageUrl} source={selected.imageUrl}/>:
+              {selected?.imageUrl?<ProductReferencePhoto key={selected.id+':'+selected.imageUrl} source={selected.imageUrl} height={comparisonPhotoHeight}/>:
                 <div><Typography.Text type="secondary">{selected?'This product has no reference photo.':review.productLabel??'Choose a product to compare.'}</Typography.Text></div>}</div>
           </div>
           {!posted?<Button type="primary" loading={busy} disabled={!choice||choice===review.productId||disabled} onClick={()=>void command('link')}>Confirm product</Button>:null}
