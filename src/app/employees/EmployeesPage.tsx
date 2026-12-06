@@ -3,9 +3,12 @@
 import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
+  DownOutlined,
   EditOutlined,
+  LeftOutlined,
   PhoneOutlined,
   ReloadOutlined,
+  RightOutlined,
   SearchOutlined,
   StopOutlined,
   UserAddOutlined,
@@ -25,6 +28,7 @@ import {
   Row,
   Select,
   Space,
+  Spin,
   Statistic,
   Table,
   Tag,
@@ -33,12 +37,14 @@ import {
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./employees.module.css";
 
 const { Text, Title } = Typography;
 
 type EmployeeStatus = "active" | "inactive";
+type EmployeeFilter = "all" | EmployeeStatus;
+const directoryPageSize = 20;
 
 type Employee = {
   id: string;
@@ -97,9 +103,11 @@ export function EmployeesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [updatingId, setUpdatingId] = useState<string>();
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | EmployeeStatus>(
+  const [statusFilter, setStatusFilter] = useState<EmployeeFilter>(
     "all",
   );
+  const [mobilePage, setMobilePage] = useState(1);
+  const mobileResults = useRef<HTMLParagraphElement>(null);
   const [editingEmployee, setEditingEmployee] = useState<Employee>();
   const [modalOpen, setModalOpen] = useState(false);
   const [error, setError] = useState<string>();
@@ -142,6 +150,22 @@ export function EmployeesPage() {
       return matchesStatus && matchesQuery;
     });
   }, [employees, query, statusFilter]);
+
+  const mobilePageCount = Math.max(1, Math.ceil(filteredEmployees.length / directoryPageSize));
+  const currentMobilePage = Math.min(mobilePage, mobilePageCount);
+  const startIndex = (currentMobilePage - 1) * directoryPageSize;
+  const updateQuery = (value: string) => {
+    setQuery(value);
+    setMobilePage(1);
+  };
+  const updateStatusFilter = (value: EmployeeFilter) => {
+    setStatusFilter(value);
+    setMobilePage(1);
+  };
+  const goToMobilePage = (value: number) => {
+    setMobilePage(value);
+    mobileResults.current?.focus();
+  };
 
   const openCreateModal = () => {
     setEditingEmployee(undefined);
@@ -402,39 +426,7 @@ export function EmployeesPage() {
               onClick={() => openEditModal(employee)}
             />
           </Tooltip>
-          <Popconfirm
-            title={
-              employee.status === "active"
-                ? "Deactivate employee?"
-                : "Activate employee?"
-            }
-            description={
-              employee.status === "active"
-                ? "The employee remains available for timesheet history."
-                : "The employee can be used for new timesheets again."
-            }
-            okText={employee.status === "active" ? "Deactivate" : "Activate"}
-            onConfirm={() => changeStatus(employee)}
-          >
-            <Tooltip
-              title={employee.status === "active" ? "Deactivate" : "Activate"}
-            >
-              <Button
-                aria-label={`${
-                  employee.status === "active" ? "Deactivate" : "Activate"
-                } ${employee.name}`}
-                danger={employee.status === "active"}
-                icon={
-                  employee.status === "active" ? (
-                    <StopOutlined />
-                  ) : (
-                    <CheckCircleOutlined />
-                  )
-                }
-                loading={updatingId === employee.id}
-              />
-            </Tooltip>
-          </Popconfirm>
+          <EmployeeStatusAction employee={employee} busy={updatingId === employee.id} onConfirm={changeStatus} />
         </Space>
       ),
     },
@@ -459,13 +451,31 @@ export function EmployeesPage() {
       <div className={styles.appShell}>
         <main className={styles.content}>
           <header className={styles.pageHeader}>
-            <div>
-              <Text className={styles.eyebrow}>People</Text>
+            <div className={styles.pageHeading}>
+              <span className={styles.eyebrow}>People</span>
               <Title level={1}>Employees</Title>
-              <Text type="secondary">
+              <Text className={styles.pageSubtitle} type="secondary">
                 Manage employees.
               </Text>
             </div>
+            <a href="/employees/advances" className={styles.advancesLink}>Salary advances</a>
+            <nav className={styles.mobileActions} aria-label="Employee page actions">
+              <Button
+                icon={<UserAddOutlined aria-hidden="true" />}
+                type="primary"
+                onClick={openCreateModal}
+                className={styles.mobileAdd}
+              >
+                Add employee
+              </Button>
+              <Button
+                aria-label="Refresh employees"
+                icon={<ReloadOutlined />}
+                loading={loading}
+                onClick={() => void loadEmployees()}
+                className={styles.mobileRefresh}
+              />
+            </nav>
             <Space className={styles.pageActions} wrap>
               <Button href="/employees/advances">Salary advances</Button>
               <Button href="/" icon={<ArrowLeftOutlined />}>
@@ -509,63 +519,128 @@ export function EmployeesPage() {
             />
           ) : null}
 
-          <Row className={styles.summaryGrid} gutter={[12, 12]}>
-            <Col xs={24} sm={8}>
-              <Card>
-                <Statistic title="Employees" value={employees.length} />
-              </Card>
-            </Col>
-            <Col xs={12} sm={8}>
-              <Card>
-                <Statistic title="Active" value={activeCount} />
-              </Card>
-            </Col>
-            <Col xs={12} sm={8}>
-              <Card>
-                <Statistic
-                  title="Inactive"
-                  value={employees.length - activeCount}
-                />
-              </Card>
-            </Col>
-          </Row>
-
-          <Card className={styles.employeeTableCard}>
-            <div className={styles.filters}>
+          <section className={styles.mobileDirectory} aria-label="Employee directory" aria-busy={loading}>
+            <div className={styles.mobileControls}>
               <Input
                 allowClear
                 aria-label="Search employees"
                 prefix={<SearchOutlined />}
                 placeholder="Search name, phone, or ID"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => updateQuery(event.target.value)}
               />
-              <Select
-                aria-label="Filter employee status"
-                options={[
-                  { label: "All statuses", value: "all" },
-                  { label: "Active", value: "active" },
-                  { label: "Inactive", value: "inactive" },
-                ]}
-                value={statusFilter}
-                onChange={setStatusFilter}
-              />
+              <div className={styles.statusFilters} role="group" aria-label="Filter employee status">
+                {([
+                  ["all", "All", employees.length],
+                  ["active", "Active", activeCount],
+                  ["inactive", "Inactive", employees.length - activeCount],
+                ] as const).map(([value, label, count]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={statusFilter === value}
+                    onClick={() => updateStatusFilter(value)}
+                  >
+                    {label} <span>{count}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <Table
-              columns={columns}
-              dataSource={filteredEmployees}
-              loading={loading}
-              locale={{ emptyText: "No employees found." }}
-              pagination={{ pageSize: 20, showSizeChanger: false }}
-              rowKey="id"
-              scroll={{ x: 1520 }}
-              size="middle"
-            />
-          </Card>
+
+            {loading && !employees.length ? (
+              <div className={styles.directoryMessage} role="status"><Spin size="small" /> Loading employees…</div>
+            ) : !filteredEmployees.length ? (
+              <p className={styles.directoryMessage} role="status">
+                {error ? "Employee directory unavailable." : "No employees found."}
+              </p>
+            ) : (
+              <>
+                <p className={styles.resultCount} role="status" tabIndex={-1} ref={mobileResults}>
+                  Showing {startIndex + 1}–{Math.min(startIndex + directoryPageSize, filteredEmployees.length)} of {filteredEmployees.length}
+                </p>
+                <ul className={styles.employeeList} aria-label="Employees">
+                  {filteredEmployees.slice(startIndex, startIndex + directoryPageSize).map((employee) => (
+                    <li key={employee.id}>
+                      <EmployeeCard
+                        employee={employee}
+                        busy={updatingId === employee.id}
+                        onEdit={openEditModal}
+                        onStatusChange={changeStatus}
+                      />
+                    </li>
+                  ))}
+                </ul>
+                {mobilePageCount > 1 ? (
+                  <nav className={styles.mobilePagination} aria-label="Employee pages">
+                    <Button icon={<LeftOutlined />} disabled={currentMobilePage === 1} onClick={() => goToMobilePage(currentMobilePage - 1)}>Previous</Button>
+                    <span>Page {currentMobilePage} of {mobilePageCount}</span>
+                    <Button icon={<RightOutlined />} iconPlacement="end" disabled={currentMobilePage === mobilePageCount} onClick={() => goToMobilePage(currentMobilePage + 1)}>Next</Button>
+                  </nav>
+                ) : null}
+              </>
+            )}
+          </section>
+
+          <div className={styles.desktopDirectory}>
+            <Row className={styles.summaryGrid} gutter={[12, 12]}>
+              <Col xs={24} sm={8}>
+                <Card>
+                  <Statistic title="Employees" value={employees.length} />
+                </Card>
+              </Col>
+              <Col xs={12} sm={8}>
+                <Card>
+                  <Statistic title="Active" value={activeCount} />
+                </Card>
+              </Col>
+              <Col xs={12} sm={8}>
+                <Card>
+                  <Statistic
+                    title="Inactive"
+                    value={employees.length - activeCount}
+                  />
+                </Card>
+              </Col>
+            </Row>
+
+            <Card className={styles.employeeTableCard}>
+              <div className={styles.filters}>
+                <Input
+                  allowClear
+                  aria-label="Search employees"
+                  prefix={<SearchOutlined />}
+                  placeholder="Search name, phone, or ID"
+                  value={query}
+                  onChange={(event) => updateQuery(event.target.value)}
+                />
+                <Select
+                  aria-label="Filter employee status"
+                  options={[
+                    { label: "All statuses", value: "all" },
+                    { label: "Active", value: "active" },
+                    { label: "Inactive", value: "inactive" },
+                  ]}
+                  value={statusFilter}
+                  onChange={updateStatusFilter}
+                />
+              </div>
+              <Table
+                columns={columns}
+                dataSource={filteredEmployees}
+                loading={loading}
+                locale={{ emptyText: "No employees found." }}
+                pagination={{ pageSize: directoryPageSize, showSizeChanger: false }}
+                rowKey="id"
+                scroll={{ x: 1520 }}
+                size="middle"
+              />
+            </Card>
+          </div>
         </main>
       </div>
 
       <Modal
+        className={styles.editorModal}
         destroyOnHidden
         open={modalOpen}
         title={editingEmployee ? "Edit employee" : "Add employee"}
@@ -767,6 +842,88 @@ export function EmployeesPage() {
         </Form>
       </Modal>
     </ConfigProvider>
+  );
+}
+
+function EmployeeCard({ employee, busy, onEdit, onStatusChange }: {
+  employee: Employee;
+  busy: boolean;
+  onEdit: (employee: Employee) => void;
+  onStatusChange: (employee: Employee) => Promise<void>;
+}) {
+  const { compensation } = employee;
+  const active = employee.status === "active";
+  return (
+    <article className={styles.employeeCard} aria-label={employee.name}>
+      <div className={styles.employeeCardHeader}>
+        <h2>{employee.name}</h2>
+        <span className={styles.employeeBadge} data-active={active}>{active ? "Active" : "Inactive"}</span>
+      </div>
+      <div className={styles.employeeCardActions}>
+        {employee.phone ? (
+          <a className={styles.employeePhone} href={`tel:${employee.phone}`}>
+            <PhoneOutlined /> <span>{employee.phone}</span>
+          </a>
+        ) : <span className={styles.mobileMuted}>No phone number</span>}
+        <Button icon={<EditOutlined />} aria-label={`Edit ${employee.name}`} onClick={() => onEdit(employee)}>Edit</Button>
+      </div>
+      <details className={styles.employeeDetails}>
+        <summary><span>Details</span><DownOutlined aria-hidden="true" /></summary>
+        <div className={styles.detailPanel}>
+          <dl className={styles.employeeFacts}>
+            <div><dt>Hired</dt><dd>{formatDate(employee.hiredDate)}</dd></div>
+            {employee.terminatedDate ? <div><dt>Terminated</dt><dd>{formatDate(employee.terminatedDate)}</dd></div> : null}
+            <div><dt>Updated</dt><dd>{formatDateTime(employee.updatedAt)}</dd></div>
+            <div><dt>Pay type</dt><dd>{compensation ? (compensation.compensationType === "daily" ? "Daily" : "Monthly") : "Not set"}</dd></div>
+            <div><dt>Base salary</dt><dd>{formatMoney(compensation?.baseSalary)}{compensation ? <small>From {formatDate(compensation.effectiveFrom)}</small> : null}</dd></div>
+            <div className={styles.wideFact}>
+              <dt>Commission</dt>
+              <dd>{compensation?.commissionType === "sales_bucket" ? (
+                <>{formatMoney(compensation.commissionBucketAmount)} per {formatMoney(compensation.commissionBucketSales)}
+                  <small>Round at {formatMoney(compensation.commissionRoundupThreshold)}</small></>
+              ) : "None"}</dd>
+            </div>
+            <div className={styles.wideFact}>
+              <dt>Employee ID</dt>
+              <dd><Text copyable={{ text: employee.id }}>{employee.id}</Text></dd>
+            </div>
+          </dl>
+          <EmployeeStatusAction employee={employee} busy={busy} onConfirm={onStatusChange} showLabel />
+        </div>
+      </details>
+    </article>
+  );
+}
+
+function EmployeeStatusAction({ employee, busy, onConfirm, showLabel = false }: {
+  employee: Employee;
+  busy: boolean;
+  onConfirm: (employee: Employee) => Promise<void>;
+  showLabel?: boolean;
+}) {
+  const active = employee.status === "active";
+  const action = active ? "Deactivate" : "Activate";
+  const button = (
+    <Button
+      aria-label={`${action} ${employee.name}`}
+      danger={active}
+      icon={active ? <StopOutlined /> : <CheckCircleOutlined />}
+      loading={busy}
+    >
+      {showLabel ? action : null}
+    </Button>
+  );
+  return (
+    <Popconfirm
+      title={`${action} employee?`}
+      description={active ? "The employee remains available for timesheet history." : "The employee can be used for new timesheets again."}
+      okText={action}
+      classNames={showLabel ? { root: styles.mobileConfirmation } : undefined}
+      placement={showLabel ? "topLeft" : undefined}
+      onConfirm={() => onConfirm(employee)}
+    >
+      {showLabel ? button : <Tooltip title={action}>{button}</Tooltip>}
+    </Popconfirm>
   );
 }
 
