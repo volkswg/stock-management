@@ -13,6 +13,9 @@ const mobileDate = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Bangkok", day: "numeric", month: "short",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
+const fullDate = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short",
+});
 
 const waitingLabels: Partial<Record<OrderStatus, string>> = {
   [OrderStatus.WaitingForBillImage]: "Needs bill",
@@ -43,7 +46,8 @@ export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onRel
   const counted = products.filter(item => parseDeliveryCount(item.deliveredQuantity) !== null).length;
   const seller = order.seller.trim() || "Seller not set";
   const created = new Date(order.createdAt);
-  const date = Number.isFinite(created.valueOf()) ? mobileDate.format(created) : "Date not set";
+  const hasDate = Number.isFinite(created.valueOf());
+  const date = hasDate ? mobileDate.format(created) : "Date not set";
   const status = waitingLabels[order.status] ?? formatOrderStatus(order.status);
   const tone = waitingLabels[order.status] ? "waiting" :
     [OrderStatus.Complete, OrderStatus.Delivered].includes(order.status) ? "complete" :
@@ -62,7 +66,8 @@ export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onRel
             <strong className={styles.seller}>{seller}</strong>
             <strong className={styles.total}>{order.totalPrice === null ? "Total not set" : formatOrderTotal(order.totalPrice)}</strong>
           </span>
-          <time className={styles.date}>{date}</time>
+          <time className={styles.date} dateTime={hasDate ? created.toISOString() : undefined}
+            title={hasDate ? fullDate.format(created) : undefined}>{date}</time>
           <span className={styles.summaryLine}>
             <span className={styles.status} data-tone={tone}>{status}</span>
             <span className={styles.shipment}>{order.shipmentId ? "Shipment linked" : "Not linked"}</span>

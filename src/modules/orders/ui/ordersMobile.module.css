@@ -1,6 +1,82 @@
 .mobileOnly,
-.mobileCards {
+.compactPagerButtons {
   display: none;
+}
+
+.listContent .listPanel {
+  background: transparent;
+  border: none;
+}
+
+.orderCards {
+  display: grid;
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.emptyOrders {
+  grid-column: 1 / -1;
+  padding-block: 24px;
+  border: 1px solid #dce5dd;
+  border-radius: 13px;
+  background: #fff;
+}
+
+@media (min-width: 769px) {
+  .listContent .listPanel {
+    margin-top: 18px;
+  }
+
+  .listContent .toolbar {
+    justify-content: flex-start;
+    padding: 0 0 10px;
+  }
+
+  .listContent .toolbar :global(.ant-input-affix-wrapper),
+  .listContent .toolbar :global(.ant-select) {
+    min-height: 44px;
+  }
+
+  .listContent .tabs {
+    padding-inline: 0;
+  }
+
+  .listContent .tabs :global(.ant-tabs-nav) {
+    padding-inline: 0;
+    margin-block-end: 8px;
+  }
+
+  .orderCards {
+    gap: 16px;
+  }
+
+  .orderCards .summary {
+    padding: 14px 16px;
+  }
+
+  .orderCards .seller {
+    font-size: 17px;
+  }
+
+  .orderCards .products {
+    margin-inline: 16px;
+  }
+
+  .orderCards .productGrid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100px, 100%), 1fr));
+    gap: 10px;
+  }
+
+  .orderCards .productCopy {
+    padding: 7px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .orderCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 768px) {
@@ -39,8 +115,6 @@
   }
 
   .listContent .listPanel {
-    background: transparent;
-    border: none;
     margin-top: 13px;
   }
 
@@ -75,10 +149,9 @@
     min-height: 44px;
   }
 
-  .mobileCards {
-    display: grid;
-    gap: 10px;
-    min-width: 0;
+  .pager .compactPagerButtons {
+    display: flex;
+    gap: 6px;
   }
 }
 
@@ -124,12 +197,7 @@
   margin-top: 8px;
 }
 
-.pagerButtons {
-  display: flex;
-  gap: 6px;
-}
-
-.pager .pagerButtons :global(.ant-btn) {
+.pager .compactPagerButtons :global(.ant-btn) {
   height: 44px;
   width: 44px;
   border-radius: 9px;

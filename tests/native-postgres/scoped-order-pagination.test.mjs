@@ -19,14 +19,19 @@ function setup(href='https://example.invalid/orders',request=async q=>result(q))
  let url=new URL(href);const listeners=new Map(),calls=[],historyState={keep:true};
  const window={get location(){return{href:url.href};},history:{state:historyState,replaceState(state,_title,next){assert.equal(state,historyState);url=new URL(next);}},addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:(n)=>listeners.delete(n)};
  const h=componentHarness('src/modules/orders/ui/OrderListPage.tsx',{load,globals:{window},api:{getOrderPage:(q,signal)=>{calls.push({query:plain(q),signal});return request(q,signal);}}});h.mount(h.module.OrderListPage);
- const tree=()=>h.render(),controls=()=>elements(tree(),'Pagination'),rows=()=>plain(elements(tree(),'Table')[0].props.dataSource);
- return{h,tree,controls,rows,calls,listeners,get href(){return url.href;},navigate(href){url=new URL(href);listeners.get('popstate')();},async settle(){for(let i=0;i<5;i++){tree();await new Promise(resolve=>setImmediate(resolve));}}};
+ const tree=()=>h.render(),controls=()=>elements(tree(),'Pagination'),rows=()=>plain(elements(tree(),'OrderMobileCard').map(card=>card.props.order));
+ const size=()=>elements(tree(),'select').find(e=>e.props.id==='orders-page-size');
+ return{h,tree,controls,rows,size,calls,listeners,get href(){return url.href;},navigate(href){url=new URL(href);listeners.get('popstate')();},async settle(){for(let i=0;i<5;i++){tree();await new Promise(resolve=>setImmediate(resolve));}}};
 }
 test('current page fetches only its requested slice; top/bottom size changes stay synchronized and survive refresh',async()=>{
  const b=setup('https://example.invalid/orders?page=2&pageSize=20&keep=yes#list');await b.settle();
- assert.equal(b.calls.length,1);assert.equal(b.calls[0].query.page,2);assert.equal(b.rows().length,20);assert.equal(b.rows()[0].id,'order-20');assert.equal(elements(b.tree(),'OrderMobileCard').length,20);
+ assert.equal(b.calls.length,1);assert.equal(b.calls[0].query.page,2);assert.equal(b.rows().length,20);assert.equal(b.rows()[0].id,'order-20');
+ assert.equal(elements(b.tree(),'Table').length,0,'One shared card list renders at all widths');
+ assert.equal(elements(b.tree(),'section').filter(e=>e.props['aria-label']==='Orders list').length,1);
+ assert.deepEqual(plain(elements(b.tree(),'nav').map(e=>e.props['aria-label'])),['Orders pagination above list','Orders pagination below list']);
+ assert.ok(b.controls().every(c=>c.props.showSizeChanger===false));
  b.controls()[1].props.onChange(3,20);await b.settle();assert.ok(b.controls().every(c=>c.props.current===3));assert.equal(b.rows()[0].id,'order-40');
- b.controls()[0].props.onChange(1,50);await b.settle();assert.ok(b.controls().every(c=>c.props.pageSize===50&&c.props.current===1&&c.props.responsive));assert.equal(b.rows().length,50);
+ b.size().props.onChange({target:{value:'50'}});await b.settle();assert.ok(b.controls().every(c=>c.props.pageSize===50&&c.props.current===1&&c.props.responsive));assert.equal(b.rows().length,50);
  assert.equal(new URL(b.href).searchParams.get('pageSize'),'50');assert.equal(new URL(b.href).searchParams.get('keep'),'yes');assert.equal(new URL(b.href).hash,'#list');
  const url=b.href;b.h.unmount();const refreshed=setup(url);await refreshed.settle();assert.deepEqual(refreshed.rows(),b.rows());assert.equal(refreshed.calls[0].query.pageSize,50);refreshed.h.unmount();
 });
@@ -54,7 +59,7 @@ test('late responses from aborted filter requests never overwrite newer rows, to
  pending[0].resolve(result(pending[0].q));await b.settle();assert.deepEqual(b.rows(),rows);assert.equal(b.controls()[0].props.total,total);assert.equal(b.href,url);b.h.unmount();assert.equal(b.listeners.size,0);
 });
 
-test('mobile page size resets page and is shared with desktop controls; product expansion can be toggled individually or together',async()=>{
+test('shared page size resets the page; product expansion can be toggled individually or together',async()=>{
  const first={id:'item-1',deliveredQuantity:'',imageUrl:'/test.png'};
  const second={id:'item-2',deliveredQuantity:'',imageUrl:''};
  const b=setup('https://example.invalid/orders?page=2&pageSize=20&keep=yes#list',async q=>{
@@ -62,10 +67,9 @@ test('mobile page size resets page and is shared with desktop controls; product 
   return {...response,orders:response.orders.map((order,index)=>index===0?{...order,productImages:[first],productsWithoutImages:[second]}:order)};
  });
  await b.settle();
- const select=()=>elements(b.tree(),'select').find(e=>e.props.id==='mobile-orders-page-size');
  const card=()=>elements(b.tree(),'OrderMobileCard')[0];
  const toggle=label=>elements(b.tree(),'Button').find(e=>e.props.children===label);
- assert.equal(select().props.value,20);
+ assert.equal(b.size().props.value,20);
  assert.equal(card().props.expanded,true);
  card().props.onToggle();assert.equal(card().props.expanded,false);
  toggle('Expand all').props.onClick();assert.equal(card().props.expanded,true);
@@ -76,7 +80,7 @@ test('mobile page size resets page and is shared with desktop controls; product 
  assert.equal(card().props.order.productsWithoutImages[0].deliveredQuantity,'4');
  assert.equal(card().props.order.productImages[0].deliveredQuantity,'');
  assert.equal(b.calls.length,calls);
- select().props.onChange({target:{value:'50'}});
+ b.size().props.onChange({target:{value:'50'}});
  await b.settle();
  assert.equal(b.calls.at(-1).query.page,1);
  assert.equal(b.calls.at(-1).query.pageSize,50);
