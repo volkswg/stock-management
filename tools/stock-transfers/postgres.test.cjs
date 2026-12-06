@@ -107,6 +107,44 @@ test('movement list identification counts match the detail, including after deli
  assert.deepEqual(await stock(),beforeStock,'Changing identification does not post stock');
 });
 
+test('Product Master lists only current item links, keeps unposted items, and pages by packing date and item ID', async () => {
+ const master='UAT-LINKED-MOVEMENTS', noDate=master+'-NO-DATE', removed=master+'-DELETED';
+ const product=(await owner.query(`INSERT INTO stock_operational.products("productCode","productName")
+   VALUES ('UAT-TRANSFER-LINKED-READ', 'Synthetic linked product') RETURNING id::text`)).rows[0].id;
+ await owner.query(`INSERT INTO stock_operational.movements(id,"packingDate","deletedAt") VALUES
+   ($1,'2027-02-12T18:05:00.123456Z',NULL),($2,NULL,NULL),($3,'2027-02-13T18:00:00Z',now())`, [master,noDate,removed]);
+ await owner.query(`INSERT INTO stock_operational.movement_details
+   (id,"movementMasterId","shopId","shopName","fromLocationId","toLocationId","fromLocation","toLocation",quantity,status,"productId","deletedAt")
+   SELECT $1||'-'||lpad(g::text,2,'0'),
+     CASE g WHEN 1 THEN $2 WHEN 25 THEN $3 ELSE $1 END,
+     'UAT-TRANSFER-SHOP','UAT Transfer Shop',$4::bigint,$5::bigint,'Home','',
+     CASE WHEN g<>1 THEN 3 END,CASE WHEN g=22 THEN 'delivered' ELSE 'created' END,
+     CASE g WHEN 23 THEN NULL WHEN 24 THEN $7::bigint ELSE $6::bigint END,CASE WHEN g=26 THEN now() END
+   FROM generate_series(1,26) AS g`, [master,noDate,removed,home,shop,product,p]);
+ await owner.query('UPDATE stock_operational.products SET "deletedAt"=now() WHERE id=$1',[product]);
+
+ const v=()=>scalar('SELECT value::text AS v FROM stock_operational.revision WHERE singleton');
+ const revision=await v();
+ const url='/api/products/'+product+'/inventory';
+ const view=url+'?view=linked-movements';
+ const read=async url=>(await json(inventory.GET(request(url),ids(product)),200)).linkedMovements;
+ await json(inventory.GET(request(view,'GET',undefined,'','wrong'),ids(product)),401);
+ await json(inventory.GET(request(view+'&before='),ids(product)),400);
+ await json(inventory.GET(request(view),ids('9223372036854775808')),400);
+ assert.deepEqual(await json(inventory.GET(request(url),ids(product)),200),{inventory:{balances:[],transfers:[]}});
+ const first=await read(view), second=await read(view+'&before='+encodeURIComponent(first.nextBefore));
+ assert.equal(first.records.length,20);
+ assert.equal(first.nextBefore,master+'-03');
+ assert.deepEqual(first.records[0],{itemId:master+'-22',movementId:master,shopKey:'UAT-TRANSFER-SHOP',
+   packingDate:'2027-02-12T18:05:00.123Z',from:'Home',to:'UAT Transfer Shop',quantity:'3',delivered:true});
+ assert.deepEqual(second.records.map(r=>[r.itemId,r.delivered,r.quantity]),[[master+'-02',false,'3'],[master+'-01',false,null]]);
+ assert.equal(second.records[1].packingDate,null);
+ assert.equal(second.nextBefore,null);
+ assert.equal(new Set([...first.records,...second.records].map(r=>r.itemId)).size,22);
+ assert.deepEqual(await read(view+'&before='+master+'-24'),{records:[],nextBefore:null});
+ assert.equal(await v(),revision,'Reading movement links does not change revision or stock');
+});
+
 test('delivery allows identification later but still requires quantity, and only posting moves stock',async()=>{
  await json(transfer.GET(request(path(three),'GET',undefined,'','wrong'),ids(movement,three)),401);
  const r=await review(three);

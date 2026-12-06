@@ -84,6 +84,10 @@ edge. `eslint/receiving-boundaries.mjs` protects each new file's exact imports a
 keeps clocks, random IDs, framework/configuration and provider effects out of the
 pure receiving application/domain. Source order/item writes remain with Orders.
 
+Product detail also consumes Inventory's browser-only `ui/ProductLinkedMovements`
+through the existing inventory endpoint. It reads current movement item links by
+product, independently of the posted transfer journal, and cannot change stock.
+
 Rules cover static/relative/alias imports, re-exports, erased types, import-type, dynamic import and require. An erased import can violate ownership; a legacy intermediary does not make private cross-feature access public.
 
 | Importer | Allowed | Forbidden |

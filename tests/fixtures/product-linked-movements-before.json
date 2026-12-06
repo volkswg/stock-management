@@ -1,0 +1,139 @@
+{
+  "edits": {
+    "docs/architecture/rules.md": {
+      "beforeSha256": "8dfdaab526091adce0dcab07719affbd02f14d52a145383351ce3eb89d6cfa31",
+      "afterSha256": "21381728c27046eecd4e26b4f5ec536f71d296d49a83f9cedb1741a81d7301ed",
+      "inverse": [
+        {
+          "start": 85,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "eslint/receiving-boundaries.mjs": {
+      "beforeSha256": "ca23848bfd8f7fe0fb0a8aea92b092940addd36de0da51a6312f66b032c81b87",
+      "afterSha256": "edc501a05a9d7260d36041bb5fbb44a678a7a2fac77e87f19c35e35d9d4349ac",
+      "inverse": [
+        {
+          "start": 11,
+          "count": 2,
+          "before": "  'src/modules/products/ui/ProductDetailPage.tsx': ['react', '@ant-design/icons', 'antd', '../contracts', '../browser', './productMaster.module.css', '@/modules/inventory/ui/ProductReceiptStock', '@/shared/lib/drive-photo-preview'],\n"
+        }
+      ]
+    },
+    "src/app/api/products/[id]/inventory/route.ts": {
+      "beforeSha256": "0c4a63c4e287bb097ee7d017e53c11cc15058f659c50b00d458f59fa328ad0fb",
+      "afterSha256": "2aa2d6a35b5da4d3738d19cd55a7f370ab16d40320825736fcd5b568ccdede77",
+      "inverse": [
+        {
+          "start": 1,
+          "count": 1,
+          "before": "import {readProductInventory, TransferError} from '@/modules/inventory/infrastructure/postgres/stock-transfers';\n"
+        },
+        {
+          "start": 6,
+          "count": 6,
+          "before": "    return Response.json({inventory:await readProductInventory(id,new URL(request.url).searchParams.get('before'))});\n"
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/postgres/stock-transfers.ts": {
+      "beforeSha256": "7713192f75ca2609505baba1c82842cea34d537db31f236f266d1735ea836eb8",
+      "afterSha256": "c9793fbf4f0164b0666a17581132120bb0059330174510982d2ac653ef54e7c2",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": "import type {MovementPacking, ProductInventory, TransferPosting, TransferReview} from '../../transfer-contracts';\n"
+        },
+        {
+          "start": 137,
+          "count": 30,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/transfer-browser.ts": {
+      "beforeSha256": "895787f4048302a7950ba100204b2f9b59085c94e685871fe4e233bba7f947a2",
+      "afterSha256": "8ae25278752beea70a2864368d85a6068d9ab22972111554abbee1ccf5340e07",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 1,
+          "before": "import type {ProductInventory, TransferCommand, TransferReview} from './transfer-contracts';\n"
+        },
+        {
+          "start": 29,
+          "count": 5,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/transfer-contracts.ts": {
+      "beforeSha256": "ff1cf2ec95acdad932ff18ff666101cf6f7cb09ea13fa19101e9b883486984e7",
+      "afterSha256": "0fcf5a28def2310cbaf6c1394aed0437c289b52f9a0cac69e5768f794482f463",
+      "inverse": [
+        {
+          "start": 17,
+          "count": 16,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/products/ui/ProductDetailPage.tsx": {
+      "beforeSha256": "6eee1c5be896ee8cbd0f223b0db1c649d6976871f7f77e2c24703d025b409122",
+      "afterSha256": "10f802c22c96b023ea0aaa38431ca72dbd8f618d449811b2b0a43df76de1cb74",
+      "inverse": [
+        {
+          "start": 9,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 35,
+          "count": 1,
+          "before": "   <div className={styles.header}><div><Typography.Text className={styles.eyebrow}>Stock</Typography.Text><Typography.Title level={1}>{product?.productName||'Product details'}</Typography.Title><Typography.Text type=\"secondary\">Product information and confirmed receiving history.</Typography.Text></div><Button icon={<ReloadOutlined/>} loading={waiting} onClick={()=>{setLoading(true);setRefresh(value=>value+1);}}>Refresh product</Button></div>\n"
+        },
+        {
+          "start": 51,
+          "count": 3,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/products/ui/productMaster.module.css": {
+      "beforeSha256": "7a73aa9b10d3f0e0444852b5b8554b3ffca7c6f8ba1f058f62b9ab67fb37c423",
+      "afterSha256": "25a77a90c519ed5e6c7c690aea505074a760320fa9f67c77282765161402b994",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/product-master-page.test.mjs": {
+      "beforeSha256": "380dc40d7dfb894e0d4ac8be748070cbd6c882d80d0b4582bbcfee9e2187f7f3",
+      "afterSha256": "a345bb5aef62173a31f41c366894632fbbdc8625e028444458b5f1ac5bd9bfa1",
+      "inverse": [
+        {
+          "start": 26,
+          "count": 5,
+          "before": ""
+        }
+      ]
+    },
+    "tools/stock-transfers/postgres.test.cjs": {
+      "beforeSha256": "9912381ee6e557256fed82676a61b2b85c18245c2711d0757534037d5bd71c06",
+      "afterSha256": "79b2b94cb5c5769c128ae88ebc339749b76ecbd26d2d6d72c74a19070b928fe3",
+      "inverse": [
+        {
+          "start": 107,
+          "count": 38,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,67 @@
+'use client';
+
+import {useEffect, useState} from 'react';
+import {Alert, Button, Empty, Spin, Tag, Typography} from 'antd';
+import type {ProductLinkedMovement} from '../transfer-contracts';
+import {readProductLinkedMovements} from '../transfer-browser';
+import styles from './linkedMovements.module.css';
+
+const bangkok = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok',
+});
+
+export function ProductLinkedMovements({productId}: {productId: string}) {
+  const [rows, setRows] = useState<ProductLinkedMovement[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [request, setRequest] = useState<{before?: string}>({});
+  const [busy, setBusy] = useState(true);
+  const [available, setAvailable] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void readProductLinkedMovements(productId, request.before, controller.signal).then(({linkedMovements}) => {
+      if (controller.signal.aborted) return;
+      setAvailable(linkedMovements !== null);
+      setRows(previous => request.before ? [...previous, ...(linkedMovements?.records ?? [])] : linkedMovements?.records ?? []);
+      setCursor(linkedMovements?.nextBefore ?? null);
+    }).catch(() => {
+      if (!controller.signal.aborted) setError(true);
+    }).finally(() => {
+      if (!controller.signal.aborted) setBusy(false);
+    });
+    return () => controller.abort();
+  }, [productId, request]);
+
+  function load(before?: string) {
+    setError(false);
+    setBusy(true);
+    setRequest({before});
+  }
+
+  return <div className={styles.content}>
+    <Typography.Text type="secondary">Items linked to this product, whether or not their stock transfer has been posted.</Typography.Text>
+    {error ? <Alert showIcon type="error" title="Could not load linked movement items."
+      action={<Button size="small" onClick={() => load(request.before)}>Retry</Button>}/> : null}
+    {!available ? <Alert showIcon type="info" title="Movement links are unavailable."/> : null}
+    {rows.length > 0 ? <ul className={styles.list} aria-label="Linked movement items">
+      {rows.map(row => <li className={styles.row} key={row.itemId}>
+        <div className={styles.route}>
+          <Typography.Text strong>{row.from || 'Unknown source'} → {row.to || 'Unknown destination'}</Typography.Text>
+          <Typography.Text type="secondary">{row.packingDate
+            ? <time dateTime={row.packingDate}>{bangkok.format(new Date(row.packingDate))} (Bangkok)</time>
+            : 'Packing date unavailable'}</Typography.Text>
+        </div>
+        <div className={styles.details}>
+          <Typography.Text>{row.quantity === null ? 'Quantity not set' : `Qty ${row.quantity}`}</Typography.Text>
+          <Tag color={row.delivered ? 'success' : 'default'}>{row.delivered ? 'Delivered' : 'Not delivered'}</Tag>
+        </div>
+        <Button className={styles.open} href={`/movements/${encodeURIComponent(row.movementId)}?${new URLSearchParams({shop: row.shopKey})}`}>
+          Open movement
+        </Button>
+      </li>)}
+    </ul> : !busy && !error && available ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No movement items linked to this product yet."/> : null}
+    {busy && rows.length === 0 ? <Spin aria-label="Loading linked movement items"/> : null}
+    {cursor && !error ? <Button className={styles.more} loading={busy} onClick={() => load(cursor)}>Load older movements</Button> : null}
+  </div>;
+}
