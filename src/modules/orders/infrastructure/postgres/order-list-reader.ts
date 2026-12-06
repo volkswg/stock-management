@@ -35,6 +35,16 @@ export class PostgresOrderListReader implements OrderListReader {
     // order payloads and children cross the database connection afterward.
     const text = (column: string) => trimmedSql(`o."${column}"`);
     const linked = `EXISTS (SELECT 1 FROM stock_operational.shipment_orders s WHERE s."deletedAt" IS NULL AND ${trimmedSql('s."orderId"')}=${text("id")} AND ${trimmedSql('s."shipmentId"')}<>'')`;
+    // Match the badges for active items. Correlate on the indexed order FK,
+    // and omit the item test entirely on the normal unfiltered path.
+    const delivered = 'i."deliveredQuantity"', quoted = 'i."quoteQuantity"';
+    const counted = `(${delivered} BETWEEN 1 AND ${Number.MAX_SAFE_INTEGER} AND ${delivered}=trunc(${delivered}))`;
+    const uncounted = `(${delivered} IS NULL OR NOT ${counted})`;
+    const short = `(${counted} AND ${delivered}<${quoted} AND ${quoted}=trunc(${quoted}) AND ${quoted}<'Infinity'::numeric)`;
+    const itemMatch = input.deliveryStatus === "short" ? short : input.deliveryStatus === "not-counted" ? uncounted
+      : input.deliveryStatus === "not-counted-or-short" ? `(${uncounted} OR ${short})` : null;
+    const deliveryFilter = itemMatch ? `AND EXISTS (SELECT 1 FROM stock_operational.order_items i
+      WHERE i."orderId"=o.id AND i."deletedAt" IS NULL AND ${itemMatch})` : "";
     const query = input.query.trim().toLowerCase();
     let matchingIds: string[] | null = null;
     if (query) {
@@ -56,6 +66,7 @@ export class PostgresOrderListReader implements OrderListReader {
           AND ($3::text[] IS NULL OR o.id=ANY($3::text[]))
           AND ($4::text='all' OR ($4='completed' AND ${text("status")}='complete') OR ($4='in-progress' AND ${text("status")}=ANY($7::text[])))
           AND ($5::text='all' OR ($5='linked' AND ${linked}) OR ($5='not-linked' AND NOT ${linked}))
+          ${deliveryFilter}
       ), totals AS (SELECT count(*) AS total FROM filtered), paging AS (
         SELECT total,least($1::bigint,greatest(1,(total+$2::bigint-1)/$2::bigint)) AS page FROM totals
       ) SELECT total::text,page::text,coalesce((SELECT jsonb_agg(p.id ORDER BY p."createdAt" DESC NULLS LAST,p.id COLLATE "C" ASC) FROM (

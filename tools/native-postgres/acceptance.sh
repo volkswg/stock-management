@@ -357,3 +357,7 @@ STOCK_CURRENT_LOCATION_TYPE=1 native_run np_stock_transfers tools/stock-transfer
 # Completed work dates use the current attendance API and an independent clone.
 pg createdb -U postgres -T np_receiving_restore np_work_logs
 STOCK_CURRENT_LOCATION_TYPE=1 native_run np_work_logs tools/work-logs/postgres.test.cjs
+
+# Verify the current Orders filters independently of the pinned scoped-read witness.
+pg createdb -U postgres -T np_receiving_restore np_order_delivery_filters
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_order_delivery_filters tools/order-list/postgres-delivery-filter.test.cjs
