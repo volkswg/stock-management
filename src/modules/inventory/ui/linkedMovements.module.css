@@ -4,6 +4,11 @@
 .list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto; align-items: center; gap: 12px;
   padding: 12px; border: 1px solid #e1e5e2; border-radius: 6px; }
+.identity { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 10px; }
+.photo, .noPhoto { background: #f3f5f4; border-radius: 6px; }
+.photo { object-fit: contain; }
+.noPhoto { display: grid; place-items: center; padding: 2px; width: 64px; height: 64px; box-sizing: border-box;
+  color: #46534b; font-size: 11px; line-height: 1.2; text-align: center; }
 .route { gap: 2px; overflow-wrap: anywhere; }
 .details { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .open { min-height: 36px; }

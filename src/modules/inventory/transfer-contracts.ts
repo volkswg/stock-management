@@ -24,6 +24,7 @@ export type ProductLinkedMovement = {
   to: string;
   quantity: string | null;
   delivered: boolean;
+  imageUrl: string | null;
 };
 
 export type ProductLinkedMovements = {

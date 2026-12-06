@@ -109,6 +109,9 @@ test('movement list identification counts match the detail, including after deli
 
 test('Product Master lists only current item links, keeps unposted items, and pages by creation time and item ID', async () => {
  const master='UAT-LINKED-MOVEMENTS', noDate=master+'-NO-DATE', removed=master+'-DELETED';
+ const photoUrl='https://drive.google.com/file/d/UAT_LINKED_MOVEMENT_PHOTO/view?resourcekey=0-Sample';
+ const media=(await owner.query(`INSERT INTO stock_operational.media(provider,"providerFileId","sourceUrl")
+   VALUES ('google_drive','UAT_LINKED_MOVEMENT_PHOTO',$1) RETURNING id`, [photoUrl])).rows[0].id;
  const product=(await owner.query(`INSERT INTO stock_operational.products("productCode","productName")
    VALUES ('UAT-TRANSFER-LINKED-READ', 'Synthetic linked product') RETURNING id::text`)).rows[0].id;
  await owner.query(`INSERT INTO stock_operational.movements(id,"packingDate","createdAt","updatedAt","deletedAt") VALUES
@@ -116,13 +119,14 @@ test('Product Master lists only current item links, keeps unposted items, and pa
    ($2,'legacy value without a date','2026-01-01','2026-01-01',NULL),
    ($3,NULL,'2026-01-03','2026-01-03',now())`, [master,noDate,removed]);
  await owner.query(`INSERT INTO stock_operational.movement_details
-   (id,"movementMasterId","shopId","shopName","fromLocationId","toLocationId","fromLocation","toLocation",quantity,status,"productId","deletedAt")
+   (id,"movementMasterId","shopId","shopName","fromLocationId","toLocationId","fromLocation","toLocation",quantity,status,"productId","deletedAt","productImageMediaId")
    SELECT $1||'-'||lpad(g::text,2,'0'),
      CASE g WHEN 1 THEN $2 WHEN 25 THEN $3 ELSE $1 END,
      'UAT-TRANSFER-SHOP','UAT Transfer Shop',$4::bigint,$5::bigint,'Home','',
      CASE WHEN g=2 THEN 1.125 WHEN g<>1 THEN 3 END,CASE WHEN g=22 THEN 'delivered' ELSE 'created' END,
-     CASE g WHEN 23 THEN NULL WHEN 24 THEN $7::bigint ELSE $6::bigint END,CASE WHEN g=26 THEN now() END
-   FROM generate_series(1,26) AS g`, [master,noDate,removed,home,shop,product,p]);
+     CASE g WHEN 23 THEN NULL WHEN 24 THEN $7::bigint ELSE $6::bigint END,CASE WHEN g=26 THEN now() END,
+     CASE WHEN g=22 THEN $8::uuid END
+   FROM generate_series(1,26) AS g`, [master,noDate,removed,home,shop,product,p,media]);
  await owner.query('UPDATE stock_operational.products SET "deletedAt"=now() WHERE id=$1',[product]);
 
  const v=()=>scalar('SELECT value::text AS v FROM stock_operational.revision WHERE singleton');
@@ -139,7 +143,10 @@ test('Product Master lists only current item links, keeps unposted items, and pa
  assert.equal(first.nextBefore,master+'-03');
  assert.equal(first.totalQuantity,'61.125','Includes quantities after the first page and excludes missing, deleted, and other products');
  assert.deepEqual(first.records[0],{itemId:master+'-22',movementId:master,shopKey:'UAT-TRANSFER-SHOP',
-   packingDate:'2027-02-12T18:05:00.123456Z',from:'Home',to:'UAT Transfer Shop',quantity:'3',delivered:true});
+   packingDate:'2027-02-12T18:05:00.123456Z',from:'Home',to:'UAT Transfer Shop',quantity:'3',delivered:true,imageUrl:photoUrl});
+ const detail=await json(movementRoute.GET(request('/api/movements/'+master),ids(master)),200);
+ assert.equal(detail.records.find(row=>row.movementId===master+'-22').productImageUrl,first.records[0].imageUrl);
+ assert.ok(second.records.every(row=>row.imageUrl===null));
  assert.deepEqual(second.records.map(r=>[r.itemId,r.delivered,r.quantity]),[[master+'-02',false,'1.125'],[master+'-01',false,null]]);
  assert.equal(second.records[1].packingDate,'legacy value without a date');
  assert.equal(second.nextBefore,null);

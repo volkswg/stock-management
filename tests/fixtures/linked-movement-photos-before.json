@@ -1,0 +1,156 @@
+{
+  "edits": {
+    "eslint/receiving-boundaries.mjs": {
+      "beforeSha256": "08779ab2dceb20ef098009609e1c0cce3dce92683a857f48bf67600739efa451",
+      "afterSha256": "8d29a363d36e954faeb7a587c677f5511fb6fd9b032818c034eb6ca314b04766",
+      "inverse": [
+        {
+          "start": 12,
+          "count": 1,
+          "before": "  'src/modules/inventory/ui/ProductLinkedMovements.tsx': ['react', 'antd', 'dayjs', 'dayjs/plugin/utc', '../transfer-browser', '../transfer-contracts', './linkedMovements.module.css'],\n"
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/postgres/stock-transfers.ts": {
+      "beforeSha256": "30fd05b36ec476dc774aae7c0dc4c48c2552dcc63702a68ceb4e5a7ac1f9eaeb",
+      "afterSha256": "456f544a68692b822984b9d626ec7264576c898b6a4a6388d61425f7c6a978a6",
+      "inverse": [
+        {
+          "start": 154,
+          "count": 13,
+          "before": ""
+        },
+        {
+          "start": 168,
+          "count": 3,
+          "before": "    SELECT m.id AS \"itemId\", d.id AS \"movementId\", d.\"packingDate\",\n      coalesce(nullif(m.\"shopId\", ''), nullif(m.\"shopName\", ''), 'Unknown') AS \"shopKey\",\n      coalesce(m.\"fromLocation\", '') AS \"from\",\n      coalesce(nullif(m.\"toLocation\", ''), m.\"shopName\", '') AS \"to\",\n      trim_scale(m.quantity)::text AS quantity, coalesce(m.status='delivered', false) AS delivered${totalColumn}\n    FROM stock_operational.movement_details m\n    JOIN stock_operational.movements d ON d.id=m.\"movementMasterId\" AND d.\"deletedAt\" IS NULL\n    WHERE m.\"productId\"=$1::bigint AND m.\"deletedAt\" IS NULL\n      AND ($2::text IS NULL OR (coalesce(d.\"createdAt\", m.\"createdAt\", '-infinity'::timestamptz), m.id) < (SELECT created, id FROM boundary))\n    ORDER BY coalesce(d.\"createdAt\", m.\"createdAt\", '-infinity'::timestamptz) DESC, m.id DESC\n    LIMIT $3\n"
+        },
+        {
+          "start": 173,
+          "count": 2,
+          "before": "  const records = rows.slice(0, pageSize).map(({itemId, movementId, shopKey, packingDate, from, to, quantity, delivered}) =>\n    ({itemId, movementId, shopKey, packingDate, from, to, quantity, delivered}));\n"
+        }
+      ]
+    },
+    "src/modules/inventory/transfer-contracts.ts": {
+      "beforeSha256": "acfcc819ede9e66d11029cb9d5faaa2661c0ad72b12ccd44ffe2104a2e3425ff",
+      "afterSha256": "32d3870ec27551d37f582680bdc987199ad9d77bac2027d2120081e9126048a8",
+      "inverse": [
+        {
+          "start": 26,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/ui/ProductLinkedMovements.tsx": {
+      "beforeSha256": "f27172a6dfa5f69ad9817c57cdab4ec92b5aeefefca5c13541c142c40addd71c",
+      "afterSha256": "a77a2cc8e070260eec4e1003e42784330a4a367221b615b7f9115e5167a077df",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": "import {Alert, Button, Empty, Spin, Tag, Typography} from 'antd';\n"
+        },
+        {
+          "start": 6,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 19,
+          "count": 9,
+          "before": ""
+        },
+        {
+          "start": 72,
+          "count": 6,
+          "before": "        <div className={styles.route}>\n          <Typography.Text strong>{row.from || 'Unknown source'} \u2192 {row.to || 'Unknown destination'}</Typography.Text>\n          <Typography.Text type=\"secondary\"><PackingDate value={row.packingDate}/></Typography.Text>\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/linkedMovements.module.css": {
+      "beforeSha256": "d317ad9cd0c6bc2c6afb710efed7a522c5d637bee0b5ab5af7364dd9e2596cfc",
+      "afterSha256": "8855c31db98d91a7579a0109a8e7bb4b12cebc14c97a13c3767b275413ae3af9",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 5,
+          "before": ""
+        }
+      ]
+    },
+    "tools/stock-transfers/postgres.test.cjs": {
+      "beforeSha256": "0dc17b7c5d4400939246c7e2fc69058ce68e4a27dbc49d2af9a3ce6f0eecd3b1",
+      "afterSha256": "9494b472a113e8e985ed1fa262e8538556d1820e76b712c5f7aeb665b0d58b08",
+      "inverse": [
+        {
+          "start": 111,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 121,
+          "count": 1,
+          "before": "   (id,\"movementMasterId\",\"shopId\",\"shopName\",\"fromLocationId\",\"toLocationId\",\"fromLocation\",\"toLocation\",quantity,status,\"productId\",\"deletedAt\")\n"
+        },
+        {
+          "start": 126,
+          "count": 3,
+          "before": "     CASE g WHEN 23 THEN NULL WHEN 24 THEN $7::bigint ELSE $6::bigint END,CASE WHEN g=26 THEN now() END\n   FROM generate_series(1,26) AS g`, [master,noDate,removed,home,shop,product,p]);\n"
+        },
+        {
+          "start": 145,
+          "count": 4,
+          "before": "   packingDate:'2027-02-12T18:05:00.123456Z',from:'Home',to:'UAT Transfer Shop',quantity:'3',delivered:true});\n"
+        }
+      ]
+    },
+    "tools/stock-transfers/product-linked-browser.cjs": {
+      "beforeSha256": "866b9f6e11673a085f98e71aa284a47cd3e3bae5af416ae540becfc26d3a6eec",
+      "afterSha256": "ba9b772edddb6eb181e2d26b48454cf1fb0fe2c6bdad86b46bf733cf1a1ade02",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 9,
+          "count": 3,
+          "before": "  packingDate: '2026-12-05T18:05:00.000Z', from: 'Home', to: 'Riverside', quantity: '5', delivered: false };\nconst older = { ...sample, itemId: 'SAMPLE-2', movementId: 'SAMPLE-OLDER', packingDate: 'legacy value without a date', quantity: '7.5', delivered: true };\nconst missing = { ...older, itemId: 'SAMPLE-3', packingDate: null, quantity: null };\n"
+        },
+        {
+          "start": 16,
+          "count": 1,
+          "before": "  const requests = [], unexpected = [], errors = [];\n"
+        },
+        {
+          "start": 20,
+          "count": 5,
+          "before": ""
+        },
+        {
+          "start": 62,
+          "count": 9,
+          "before": ""
+        },
+        {
+          "start": 84,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 97,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 100,
+          "count": 1,
+          "before": "    console.log(`PASS ${width}px Product Master linked quantity, pagination, link, retry and empty state`);\n"
+        }
+      ]
+    }
+  }
+}
