@@ -202,6 +202,38 @@
         }
       ]
     },
+    "tests/native-postgres/scoped-order-pagination.test.mjs": {
+      "beforeSha256": "bbe891a0c8ba1aebc68265a39f2547aff8ca99520e89ceda5f586c904ab0bed5",
+      "afterSha256": "dd8c5db65eb939832c9fe11125b3f4c04108b064f45ca594d326920b159347b3",
+      "inverse": [
+        {
+          "start": 53,
+          "count": 11,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/scoped-reads.test.cjs": {
+      "beforeSha256": "c25a1520dc28ca0c36e65e304bf69af03e2298d0c3a439a2629013bd818eb449",
+      "afterSha256": "5e49b6ddb222558ddcf06b032158b5ca47f21b11beaebcce08bea8a67bb001f2",
+      "inverse": [
+        {
+          "start": 59,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 64,
+          "count": 1,
+          "before": " for(const invalid of ['?page=0','?page=1e2','?page=9007199254740992','?pageSize=500','?page=1&status=wrong','?page=1&shipmentLink=wrong'])assert.equal((await get(invalid)).status,400);\n"
+        },
+        {
+          "start": 70,
+          "count": 1,
+          "before": " const query={page:3,pageSize:20,query:'\u0e44\u0e17\u0e22 %_',status:'completed',shipmentLink:'linked'};\n"
+        }
+      ]
+    },
     "tools/native-postgres/acceptance.sh": {
       "beforeSha256": "86029ca7f300238758a1aa981b6775dd09b31cdc07f9ec98a04ab350084362a1",
       "afterSha256": "fe9d007879ebf9bb38ce82bd6c294491d903c2521637c72159545854df37f4a5",
