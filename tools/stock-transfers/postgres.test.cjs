@@ -120,7 +120,7 @@ test('Product Master lists only current item links, keeps unposted items, and pa
    SELECT $1||'-'||lpad(g::text,2,'0'),
      CASE g WHEN 1 THEN $2 WHEN 25 THEN $3 ELSE $1 END,
      'UAT-TRANSFER-SHOP','UAT Transfer Shop',$4::bigint,$5::bigint,'Home','',
-     CASE WHEN g<>1 THEN 3 END,CASE WHEN g=22 THEN 'delivered' ELSE 'created' END,
+     CASE WHEN g=2 THEN 1.125 WHEN g<>1 THEN 3 END,CASE WHEN g=22 THEN 'delivered' ELSE 'created' END,
      CASE g WHEN 23 THEN NULL WHEN 24 THEN $7::bigint ELSE $6::bigint END,CASE WHEN g=26 THEN now() END
    FROM generate_series(1,26) AS g`, [master,noDate,removed,home,shop,product,p]);
  await owner.query('UPDATE stock_operational.products SET "deletedAt"=now() WHERE id=$1',[product]);
@@ -137,13 +137,18 @@ test('Product Master lists only current item links, keeps unposted items, and pa
  const first=await read(view), second=await read(view+'&before='+encodeURIComponent(first.nextBefore));
  assert.equal(first.records.length,20);
  assert.equal(first.nextBefore,master+'-03');
+ assert.equal(first.totalQuantity,'61.125','Includes quantities after the first page and excludes missing, deleted, and other products');
  assert.deepEqual(first.records[0],{itemId:master+'-22',movementId:master,shopKey:'UAT-TRANSFER-SHOP',
    packingDate:'2027-02-12T18:05:00.123456Z',from:'Home',to:'UAT Transfer Shop',quantity:'3',delivered:true});
- assert.deepEqual(second.records.map(r=>[r.itemId,r.delivered,r.quantity]),[[master+'-02',false,'3'],[master+'-01',false,null]]);
+ assert.deepEqual(second.records.map(r=>[r.itemId,r.delivered,r.quantity]),[[master+'-02',false,'1.125'],[master+'-01',false,null]]);
  assert.equal(second.records[1].packingDate,'legacy value without a date');
  assert.equal(second.nextBefore,null);
+ assert.equal(second.totalQuantity,null);
  assert.equal(new Set([...first.records,...second.records].map(r=>r.itemId)).size,22);
- assert.deepEqual(await read(view+'&before='+master+'-24'),{records:[],nextBefore:null});
+ assert.deepEqual(await read(view+'&before='+master+'-24'),{records:[],nextBefore:null,totalQuantity:null});
+ const emptyId='9223372036854775807';
+ assert.deepEqual((await json(inventory.GET(request('/api/products/'+emptyId+'/inventory?view=linked-movements'),ids(emptyId)),200)).linkedMovements,
+   {records:[],nextBefore:null,totalQuantity:'0'});
  assert.equal(await v(),revision,'Reading movement links does not change revision or stock');
 });
 

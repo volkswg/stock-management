@@ -141,9 +141,12 @@ export async function readProductLinkedMovements(productId: string, before: stri
   }
   if (!await transfersInstalled()) return null;
   const pageSize = 20;
+  // On the first page, total the same linked rows before the page limit.
+  // Older pages do not recompute the total or replace the displayed value.
+  const totalColumn = before === null ? `, trim_scale(coalesce(sum(m.quantity) OVER (), 0))::text AS "totalQuantity"` : '';
   // Packing dates are retained text. Order by the typed creation timestamp and
   // stable item ID, without casting a legacy date or crossing product scopes.
-  const {rows} = await currentTransaction().query<ProductLinkedMovement>(`
+  const {rows} = await currentTransaction().query<ProductLinkedMovement & {totalQuantity?: string}>(`
     WITH boundary AS (
       SELECT coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz) AS created, m.id
       FROM stock_operational.movement_details m
@@ -154,7 +157,7 @@ export async function readProductLinkedMovements(productId: string, before: stri
       coalesce(nullif(m."shopId", ''), nullif(m."shopName", ''), 'Unknown') AS "shopKey",
       coalesce(m."fromLocation", '') AS "from",
       coalesce(nullif(m."toLocation", ''), m."shopName", '') AS "to",
-      trim_scale(m.quantity)::text AS quantity, coalesce(m.status='delivered', false) AS delivered
+      trim_scale(m.quantity)::text AS quantity, coalesce(m.status='delivered', false) AS delivered${totalColumn}
     FROM stock_operational.movement_details m
     JOIN stock_operational.movements d ON d.id=m."movementMasterId" AND d."deletedAt" IS NULL
     WHERE m."productId"=$1::bigint AND m."deletedAt" IS NULL
@@ -162,8 +165,10 @@ export async function readProductLinkedMovements(productId: string, before: stri
     ORDER BY coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz) DESC, m.id DESC
     LIMIT $3
   `, [productId, before, pageSize + 1]);
-  const records = rows.slice(0, pageSize);
-  return {records, nextBefore: rows.length > pageSize ? records[pageSize - 1].itemId : null};
+  const totalQuantity = before === null ? rows[0]?.totalQuantity ?? '0' : null;
+  const records = rows.slice(0, pageSize).map(({itemId, movementId, shopKey, packingDate, from, to, quantity, delivered}) =>
+    ({itemId, movementId, shopKey, packingDate, from, to, quantity, delivered}));
+  return {records, nextBefore: rows.length > pageSize ? records[pageSize - 1].itemId : null, totalQuantity};
 }
 
 // Shared by the list badge and the detail's identification controls.

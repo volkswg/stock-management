@@ -20,6 +20,7 @@ function PackingDate({value}: {value: string | null}) {
 
 export function ProductLinkedMovements({productId}: {productId: string}) {
   const [rows, setRows] = useState<ProductLinkedMovement[]>([]);
+  const [totalQuantity, setTotalQuantity] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [request, setRequest] = useState<{before?: string}>({});
   const [busy, setBusy] = useState(true);
@@ -32,6 +33,7 @@ export function ProductLinkedMovements({productId}: {productId: string}) {
       if (controller.signal.aborted) return;
       setAvailable(linkedMovements !== null);
       setRows(previous => request.before ? [...previous, ...(linkedMovements?.records ?? [])] : linkedMovements?.records ?? []);
+      if (!request.before) setTotalQuantity(linkedMovements?.totalQuantity ?? null);
       setCursor(linkedMovements?.nextBefore ?? null);
     }).catch(() => {
       if (!controller.signal.aborted) setError(true);
@@ -49,6 +51,10 @@ export function ProductLinkedMovements({productId}: {productId: string}) {
 
   return <div className={styles.content}>
     <Typography.Text type="secondary">Items linked to this product, whether or not their stock transfer has been posted.</Typography.Text>
+    {available && totalQuantity !== null ? <div className={styles.total}>
+      <Typography.Text type="secondary">Total linked quantity</Typography.Text>
+      <Typography.Text strong>{totalQuantity}</Typography.Text>
+    </div> : null}
     {error ? <Alert showIcon type="error" title="Could not load linked movement items."
       action={<Button size="small" onClick={() => load(request.before)}>Retry</Button>}/> : null}
     {!available ? <Alert showIcon type="info" title="Movement links are unavailable."/> : null}
