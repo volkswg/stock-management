@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import scopedHistory from '../helpers/scoped-reads-history.cjs';
 function load(file,{imports={},globals={},source=scopedHistory.beforeScopedReads(file).toString()}={}){const exports={};new vm.Script(ts.transpileModule(source,{fileName:file.replace(/\.mjs$/,'.ts'),compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText).runInNewContext({exports,Error,Promise,AbortController,JSON,...globals,require(name){assert.ok(Object.hasOwn(imports,name),'Unexpected dependency '+name);return imports[name];}});return exports;}
-const{componentHarness,elements}=load('tests/helpers/component-harness.mjs',{source:readFileSync('tests/helpers/component-harness.mjs','utf8').replace(/^import .*;\n/gm,'').replace('const imports = {','const imports = {\"next/link\":{__esModule:true,default:\"Link\"},'),globals:{readFileSync,dirname,resolve,ts,canonicalPath:path=>path,loadSource:load}});
+const{componentHarness,elements}=load('tests/helpers/component-harness.mjs',{source:readFileSync('tests/helpers/component-harness.mjs','utf8').replace(/^import .*;\n/gm,'').replace('const imports = {','const imports = {\"next/link\":{__esModule:true,default:\"Link\"},'),globals:{readFileSync:path=>scopedHistory.beforeScopedReads(path).toString("utf8"),dirname,resolve,ts,canonicalPath:path=>path,loadSource:load}});
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
 test("order page size applies to desktop and mobile, resets the page and survives filtering", async () => {

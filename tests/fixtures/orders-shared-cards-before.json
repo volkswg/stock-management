@@ -1,0 +1,271 @@
+{
+  "edits": {
+    "src/modules/orders/ui/OrderListPage.tsx": {
+      "beforeSha256": "41221d9c497ec5614ed5adbd7a39eee0cfc1f4f2c3e7af6be5fb86a990266e17",
+      "afterSha256": "6cba96801ba636af60ea0034870060acb5643a363c97abc452a82460968ab320",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 0,
+          "before": "  EyeOutlined,\n"
+        },
+        {
+          "start": 23,
+          "count": 0,
+          "before": "  Table,\n"
+        },
+        {
+          "start": 24,
+          "count": 0,
+          "before": "  Tag,\n"
+        },
+        {
+          "start": 25,
+          "count": 0,
+          "before": "  type TableProps,\n"
+        },
+        {
+          "start": 27,
+          "count": 1,
+          "before": "import type { Key } from \"react\";\nimport type { OrderStatus, OrderListQuery, OrderListItem, OrderListPageResult } from \"@/modules/orders/contracts\";\n"
+        },
+        {
+          "start": 29,
+          "count": 0,
+          "before": "import { OrderImageGallery } from \"./OrderImageGallery\";\n"
+        },
+        {
+          "start": 30,
+          "count": 0,
+          "before": "import {\n  formatOrderDate,\n  formatOrderStatus,\n  formatOrderTotal,\n} from \"./orderListFormat\";\n"
+        },
+        {
+          "start": 66,
+          "count": 0,
+          "before": "const COLUMNS: TableProps<OrderListItem>[\"columns\"] = [\n  {\n    title: \"Status\",\n    dataIndex: \"status\",\n    key: \"status\",\n    width: 190,\n    render: (status: OrderStatus) => formatOrderStatus(status),\n  },\n  {\n    title: \"Created\",\n    dataIndex: \"createdAt\",\n    key: \"createdAt\",\n    width: 170,\n    render: (value: string) => formatOrderDate(value),\n  },\n  {\n    title: \"Shipment\",\n    dataIndex: \"shipmentId\",\n    key: \"shipmentId\",\n    width: 130,\n    render: (shipmentId: string | null) => (\n      <Tag color={shipmentId ? \"success\" : \"default\"}>\n        {shipmentId ? \"Linked\" : \"Not linked\"}\n      </Tag>\n    ),\n  },\n  {\n    title: \"Total\",\n    dataIndex: \"totalPrice\",\n    key: \"totalPrice\",\n    align: \"right\",\n    width: 140,\n    render: (value: number | null) => formatOrderTotal(value),\n  },\n  {\n    title: \"\",\n    key: \"action\",\n    align: \"center\",\n    width: 56,\n    render: (_, order) => (\n      <Button\n        aria-label=\"View order details\"\n        href={`/orders/${encodeURIComponent(order.id)}`}\n        icon={<EyeOutlined />}\n        type=\"text\"\n      />\n    ),\n  },\n];\n\n"
+        },
+        {
+          "start": 90,
+          "count": 0,
+          "before": "  const [expandedRowKeys, setExpandedRowKeys] = useState<Key[]>([]);\n"
+        },
+        {
+          "start": 93,
+          "count": 1,
+          "before": "  const mobileTop = useRef<HTMLDivElement>(null);\n"
+        },
+        {
+          "start": 129,
+          "count": 0,
+          "before": "        setExpandedRowKeys(response.orders.filter(order => order.productImages.length > 0).map(order => order.id));\n"
+        },
+        {
+          "start": 135,
+          "count": 0,
+          "before": "\n  const renderPagination = (label: string) => (\n    <nav aria-label={label} className={styles.pagination + \" \" + mobile.desktopOnly}>\n      <Text type=\"secondary\">\n        Showing {visibleOrders.length} of {total} orders\n      </Text>\n      <Pagination\n        current={currentPage}\n        pageSize={pageSize}\n        total={total}\n        disabled={loading || total === 0}\n        responsive\n        showSizeChanger={{ \"aria-label\": \"Orders per page\" }}\n        pageSizeOptions={PAGE_SIZE_OPTIONS}\n        onChange={(nextPage, nextPageSize = pageSize) => {\n          setPageSize(nextPageSize);\n          changePage(nextPageSize === pageSize ? nextPage : 1, nextPageSize);\n        }}\n      />\n    </nav>\n  );\n"
+        },
+        {
+          "start": 154,
+          "count": 1,
+          "before": "  const renderMobilePager = (bottom: boolean) => {\n"
+        },
+        {
+          "start": 158,
+          "count": 1,
+          "before": "      if (bottom) mobileTop.current?.scrollIntoView({block: \"start\"});\n"
+        },
+        {
+          "start": 166,
+          "count": 11,
+          "before": "        <div className={mobile.pagerButtons}>\n"
+        },
+        {
+          "start": 195,
+          "count": 0,
+          "before": "        },\n        components: {\n          Table: {\n            headerBg: \"#f7f8f7\",\n            headerColor: \"#66716b\",\n          },\n"
+        },
+        {
+          "start": 276,
+          "count": 1,
+          "before": "            {renderPagination(\"Orders pagination above list\")}\n            <div className={mobile.mobileOnly} ref={mobileTop}>\n"
+        },
+        {
+          "start": 278,
+          "count": 1,
+          "before": "                <label htmlFor=\"mobile-orders-page-size\">\n"
+        },
+        {
+          "start": 280,
+          "count": 1,
+          "before": "                  <select id=\"mobile-orders-page-size\" aria-label=\"Orders per page\" value={pageSize} disabled={!initialized}\n"
+        },
+        {
+          "start": 295,
+          "count": 1,
+          "before": "              {renderMobilePager(false)}\n"
+        },
+        {
+          "start": 298,
+          "count": 1,
+          "before": "            <div className={styles.desktopOrderTable}>\n              <Table<OrderListItem>\n                columns={COLUMNS}\n                dataSource={visibleOrders}\n                rowKey=\"id\"\n                loading={loading}\n                pagination={false}\n                scroll={{ x: 750 }}\n                expandable={{\n                  expandedRowKeys,\n                  expandedRowRender: (order) => (\n                    <OrderImageGallery\n                      ariaLabel=\"Product images\"\n                      images={order.productImages.map((image, index) => ({\n                        id: image.id,\n                        imageUrl: image.imageUrl,\n                        title: `Product ${index + 1}`,\n                        description: image.quoteQuantity\n                          ? `Qty: ${image.quoteQuantity}`\n                          : undefined,\n                      }))}\n                    />\n                  ),\n                  onExpandedRowsChange: (keys) => setExpandedRowKeys([...keys]),\n                  rowExpandable: (order) => order.productImages.length > 0,\n                }}\n                locale={{\n                  emptyText: <OrderEmptyState />,\n                }}\n              />\n            </div>\n\n            <div className={mobile.mobileCards}>\n"
+        },
+        {
+          "start": 310,
+          "count": 1,
+          "before": "                <OrderEmptyState />\n"
+        },
+        {
+          "start": 312,
+          "count": 1,
+          "before": "            </div>\n"
+        },
+        {
+          "start": 332,
+          "count": 1,
+          "before": "            {renderPagination(\"Orders pagination below list\")}\n            <div className={mobile.mobileOnly}>{renderMobilePager(true)}</div>\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderMobileCard.tsx": {
+      "beforeSha256": "a4ceb434eef5a0ad67e0ac17677ea58648de05c49495eff921c0f08f4218f55f",
+      "afterSha256": "e5a0b269eeec185f9970788e20df585b0a375e57dc747a02bd0c6a062643f993",
+      "inverse": [
+        {
+          "start": 14,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 48,
+          "count": 2,
+          "before": "  const date = Number.isFinite(created.valueOf()) ? mobileDate.format(created) : \"Date not set\";\n"
+        },
+        {
+          "start": 68,
+          "count": 2,
+          "before": "          <time className={styles.date}>{date}</time>\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/orders.module.css": {
+      "beforeSha256": "732a6ed36073c1d86953e4064bf8b948de12fd1d646583eebe0468958e2cacfc",
+      "afterSha256": "231233739ab7e5e570b7a3eaeda81028bd214bbe7b26586b22718b7a5d2bf14c",
+      "inverse": [
+        {
+          "start": 84,
+          "count": 0,
+          "before": "}\n\n.orderList :global(.ant-table-placeholder .ant-table-cell) {\n  height: 345px;\n"
+        },
+        {
+          "start": 251,
+          "count": 0,
+          "before": ".pagination {\n  min-height: 56px;\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 16px;\n  padding: 10px 18px;\n  border-top: 1px solid #e1e5e2;\n}\n\n.pagination :global(.ant-pagination) {\n  max-width: 100%;\n  flex-wrap: wrap;\n  row-gap: 8px;\n}\n\n/* Ant Design otherwise hides the size selector below its small breakpoint. */\n.pagination :global(.ant-pagination .ant-pagination-options) {\n  display: inline-flex;\n}\n\n"
+        },
+        {
+          "start": 278,
+          "count": 0,
+          "before": "  .desktopOrderTable {\n    display: none;\n  }\n\n"
+        },
+        {
+          "start": 288,
+          "count": 0,
+          "before": "  .pagination {\n    align-items: flex-start;\n    flex-direction: column;\n    gap: 8px;\n    padding: 12px 14px;\n  }\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/ordersMobile.module.css": {
+      "beforeSha256": "30bf48a9ecf29e48d3ad095d950337daab388e9ec201b90cb9b7d81b3745e107",
+      "afterSha256": "352a76678d216703ae7389bbebd7965f308d94e805f43f2063c21ce157363088",
+      "inverse": [
+        {
+          "start": 1,
+          "count": 1,
+          "before": ".mobileCards {\n"
+        },
+        {
+          "start": 3,
+          "count": 76,
+          "before": ""
+        },
+        {
+          "start": 117,
+          "count": 0,
+          "before": "    background: transparent;\n    border: none;\n"
+        },
+        {
+          "start": 151,
+          "count": 3,
+          "before": "  .mobileCards {\n    display: grid;\n    gap: 10px;\n    min-width: 0;\n"
+        },
+        {
+          "start": 199,
+          "count": 1,
+          "before": ".pagerButtons {\n  display: flex;\n  gap: 6px;\n}\n\n.pager .pagerButtons :global(.ant-btn) {\n"
+        }
+      ]
+    },
+    "tests/native-postgres/order-list-pagination.test.mjs": {
+      "beforeSha256": "7161566a35d9cf82fb8258cfe45c89eb7931b8b5440486a0d0442b4bf3c33771",
+      "afterSha256": "bfeecdde89e1cca7387f2e12a21ebe462c97d31305678d089ffa5fb29b9ac2ef",
+      "inverse": [
+        {
+          "start": 12,
+          "count": 1,
+          "before": "const {componentHarness,elements}=load('tests/helpers/component-harness.mjs',{source:readFileSync('tests/helpers/component-harness.mjs','utf8').replace(/^import .*;\\n/gm,''),globals:{readFileSync,dirname,resolve,ts,canonicalPath:path=>path,loadSource:load}});\n"
+        }
+      ]
+    },
+    "tests/native-postgres/order-page-size.test.mjs": {
+      "beforeSha256": "37ad4eb96c1880db96a2bdab4402535b55fd942ca8de36359684042130868018",
+      "afterSha256": "4cfc7ee3a31facc9b0b5d59352a063ec755018c19559185419ed561a34b497d2",
+      "inverse": [
+        {
+          "start": 9,
+          "count": 1,
+          "before": "const{componentHarness,elements}=load('tests/helpers/component-harness.mjs',{source:readFileSync('tests/helpers/component-harness.mjs','utf8').replace(/^import .*;\\n/gm,'').replace('const imports = {','const imports = {\\\"next/link\\\":{__esModule:true,default:\\\"Link\\\"},'),globals:{readFileSync,dirname,resolve,ts,canonicalPath:path=>path,loadSource:load}});\n"
+        }
+      ]
+    },
+    "tests/native-postgres/scoped-order-pagination.test.mjs": {
+      "beforeSha256": "7202c7b867601192fed5231a3a17e805697d0397f229fbc899a61595ed01a6a4",
+      "afterSha256": "bbe891a0c8ba1aebc68265a39f2547aff8ca99520e89ceda5f586c904ab0bed5",
+      "inverse": [
+        {
+          "start": 21,
+          "count": 3,
+          "before": " const tree=()=>h.render(),controls=()=>elements(tree(),'Pagination'),rows=()=>plain(elements(tree(),'Table')[0].props.dataSource);\n return{h,tree,controls,rows,calls,listeners,get href(){return url.href;},navigate(href){url=new URL(href);listeners.get('popstate')();},async settle(){for(let i=0;i<5;i++){tree();await new Promise(resolve=>setImmediate(resolve));}}};\n"
+        },
+        {
+          "start": 27,
+          "count": 5,
+          "before": " assert.equal(b.calls.length,1);assert.equal(b.calls[0].query.page,2);assert.equal(b.rows().length,20);assert.equal(b.rows()[0].id,'order-20');assert.equal(elements(b.tree(),'OrderMobileCard').length,20);\n"
+        },
+        {
+          "start": 33,
+          "count": 1,
+          "before": " b.controls()[0].props.onChange(1,50);await b.settle();assert.ok(b.controls().every(c=>c.props.pageSize===50&&c.props.current===1&&c.props.responsive));assert.equal(b.rows().length,50);\n"
+        },
+        {
+          "start": 61,
+          "count": 1,
+          "before": "test('mobile page size resets page and is shared with desktop controls; product expansion can be toggled individually or together',async()=>{\n"
+        },
+        {
+          "start": 69,
+          "count": 0,
+          "before": " const select=()=>elements(b.tree(),'select').find(e=>e.props.id==='mobile-orders-page-size');\n"
+        },
+        {
+          "start": 71,
+          "count": 1,
+          "before": " assert.equal(select().props.value,20);\n"
+        },
+        {
+          "start": 82,
+          "count": 1,
+          "before": " select().props.onChange({target:{value:'50'}});\n"
+        }
+      ]
+    }
+  }
+}
