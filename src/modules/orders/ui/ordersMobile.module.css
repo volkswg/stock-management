@@ -294,23 +294,25 @@
 }
 
 .status[data-tone="complete"],
-.deliveryBadge[data-counted="true"] {
+.deliveryBadge[data-state="matched"] {
   background: #e4f2e8;
   color: #195b38;
 }
 
 .status[data-tone="waiting"],
-.deliveryBadge[data-counted="false"] {
+.deliveryBadge[data-state="uncounted"] {
   background: #fcf1d9;
   color: #714900;
 }
 
-.status[data-tone="progress"] {
+.status[data-tone="progress"],
+.deliveryBadge[data-state="exceeds"] {
   background: #e6eef9;
   color: #254b7a;
 }
 
-.status[data-tone="canceled"] {
+.status[data-tone="canceled"],
+.deliveryBadge[data-state="partial"] {
   background: #f9e9e6;
   color: #872e27;
 }

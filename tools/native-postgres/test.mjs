@@ -18,7 +18,7 @@ try {
  run('node',['--test','tests/native-postgres/scoped-reads.test.cjs']);
  run('node',['--test','tests/native-postgres/scoped-order-pagination.test.mjs']);
  run('node',['--test','tests/native-postgres/order-page-size.test.mjs']);
- run('node',['--test','tests/native-postgres/order-list-pagination.test.mjs']);
+ run('node',['--test','tests/native-postgres/order-list-pagination.test.mjs','tests/native-postgres/order-quantity-comparison.test.mjs']);
  run('node',['--test','tools/cloud/workflow.test.mjs']);
  run('node',['--test','tests/native-postgres/order-seller.test.cjs','tests/native-postgres/order-seller-ui.test.mjs']);
  run('node',['--test','tests/native-postgres/movement-shop-ids.test.cjs']);
