@@ -1,0 +1,155 @@
+{
+  "edits": {
+    "src/modules/inventory/infrastructure/postgres/stock-transfers.ts": {
+      "beforeSha256": "4bcfdcb4d1d21530060573f91057e9b7499f47e5f3d75092cbd29436394d5956",
+      "afterSha256": "30fd05b36ec476dc774aae7c0dc4c48c2552dcc63702a68ceb4e5a7ac1f9eaeb",
+      "inverse": [
+        {
+          "start": 143,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 148,
+          "count": 1,
+          "before": "  const {rows} = await currentTransaction().query<ProductLinkedMovement>(`\n"
+        },
+        {
+          "start": 159,
+          "count": 1,
+          "before": "      trim_scale(m.quantity)::text AS quantity, coalesce(m.status='delivered', false) AS delivered\n"
+        },
+        {
+          "start": 167,
+          "count": 4,
+          "before": "  const records = rows.slice(0, pageSize);\n  return {records, nextBefore: rows.length > pageSize ? records[pageSize - 1].itemId : null};\n"
+        }
+      ]
+    },
+    "src/modules/inventory/transfer-contracts.ts": {
+      "beforeSha256": "0fcf5a28def2310cbaf6c1394aed0437c289b52f9a0cac69e5768f794482f463",
+      "afterSha256": "acfcc819ede9e66d11029cb9d5faaa2661c0ad72b12ccd44ffe2104a2e3425ff",
+      "inverse": [
+        {
+          "start": 31,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/ui/ProductLinkedMovements.tsx": {
+      "beforeSha256": "a917d241bd19b2589bd0fccfcdde3c52519cbc358ce862020d4db111d295b948",
+      "afterSha256": "f27172a6dfa5f69ad9817c57cdab4ec92b5aeefefca5c13541c142c40addd71c",
+      "inverse": [
+        {
+          "start": 22,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 35,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 53,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/ui/linkedMovements.module.css": {
+      "beforeSha256": "e1a88ecdd99ba0a742e05a35565c07d26ec4f4b6932988533fee2bba053401da",
+      "afterSha256": "d317ad9cd0c6bc2c6afb710efed7a522c5d637bee0b5ab5af7364dd9e2596cfc",
+      "inverse": [
+        {
+          "start": 1,
+          "count": 2,
+          "before": ""
+        }
+      ]
+    },
+    "tools/stock-transfers/postgres.test.cjs": {
+      "beforeSha256": "49d8317dee2e336cddb4013440507eda1b035884b306cedf77cf03cfdc40d312",
+      "afterSha256": "0dc17b7c5d4400939246c7e2fc69058ce68e4a27dbc49d2af9a3ce6f0eecd3b1",
+      "inverse": [
+        {
+          "start": 122,
+          "count": 1,
+          "before": "     CASE WHEN g<>1 THEN 3 END,CASE WHEN g=22 THEN 'delivered' ELSE 'created' END,\n"
+        },
+        {
+          "start": 139,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 142,
+          "count": 1,
+          "before": " assert.deepEqual(second.records.map(r=>[r.itemId,r.delivered,r.quantity]),[[master+'-02',false,'3'],[master+'-01',false,null]]);\n"
+        },
+        {
+          "start": 145,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 147,
+          "count": 4,
+          "before": " assert.deepEqual(await read(view+'&before='+master+'-24'),{records:[],nextBefore:null});\n"
+        }
+      ]
+    },
+    "tools/stock-transfers/product-linked-browser.cjs": {
+      "beforeSha256": "f1d2d1718ac4557cc4021172509fb65d06b784b6085c440428c7debe264653b8",
+      "afterSha256": "866b9f6e11673a085f98e71aa284a47cd3e3bae5af416ae540becfc26d3a6eec",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 2,
+          "before": "const older = { ...sample, itemId: 'SAMPLE-2', movementId: 'SAMPLE-OLDER', packingDate: 'legacy value without a date', quantity: null, delivered: true };\n"
+        },
+        {
+          "start": 27,
+          "count": 3,
+          "before": "      if (before === null) return route.fulfill({ json: { linkedMovements: empty ? { records: [], nextBefore: null } : { records: [sample], nextBefore: sample.itemId } } });\n"
+        },
+        {
+          "start": 32,
+          "count": 1,
+          "before": "      return route.fulfill({ json: { linkedMovements: { records: [older], nextBefore: null } } });\n"
+        },
+        {
+          "start": 48,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 61,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 63,
+          "count": 1,
+          "before": "    await list.getByText('Packing date unavailable', { exact: true }).waitFor();\n"
+        },
+        {
+          "start": 65,
+          "count": 3,
+          "before": "    await list.getByText('Delivered', { exact: true }).waitFor();\n    assert.equal(await items.count(), 2);\n"
+        },
+        {
+          "start": 73,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 78,
+          "count": 1,
+          "before": "    console.log(`PASS ${width}px Product Master linked movement list, pagination, link, retry and empty state`);\n"
+        }
+      ]
+    }
+  }
+}

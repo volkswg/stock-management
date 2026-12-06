@@ -29,6 +29,7 @@ export type ProductLinkedMovement = {
 export type ProductLinkedMovements = {
   records: ProductLinkedMovement[];
   nextBefore: string | null;
+  totalQuantity: string | null;
 };
 
 export type MovementPackingProduct = {
