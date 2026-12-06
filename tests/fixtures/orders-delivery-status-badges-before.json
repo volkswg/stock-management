@@ -88,6 +88,17 @@
         }
       ]
     },
+    "tools/native-postgres/test.mjs": {
+      "beforeSha256": "83b8f10f3b758725c54d9e3ff5f3443ae1ff9fb96f8a5e7c95a7889f6eb01759",
+      "afterSha256": "82a3ccef31068645b5aac2cce1a6299c97cba6fd7c12b0a378dfd34d9944ad50",
+      "inverse": [
+        {
+          "start": 20,
+          "count": 1,
+          "before": " run('node',['--test','tests/native-postgres/order-list-pagination.test.mjs']);\n"
+        }
+      ]
+    },
     "tools/order-list/responsive-browser.cjs": {
       "beforeSha256": "6a8411bec5197960f5f8df47c0643719226d5e731d7f89063f2937f5eef81411",
       "afterSha256": "309f56f0c86901846aaec31ad4acb05406779efade7b859367eb06ed0dbb9646",
