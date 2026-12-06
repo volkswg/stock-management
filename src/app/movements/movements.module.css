@@ -60,8 +60,9 @@
 .calendarCard :global(.ant-picker-content) { width: 100%; table-layout: fixed; }
 .calendarCard :global(.ant-picker-calendar-date) { margin: 0 !important; padding: 0 !important; border: 0 !important; }
 .calendarCard :global(.ant-picker-cell) { padding: 0 !important; }
-.calendarCard :global(.ant-picker-calendar-date-content) { height: 108px !important; }
-.calendarCell { width: 100%; height: 108px; display: grid; grid-template-rows: auto minmax(0, 1fr); align-content: start; gap: 8px; overflow: hidden; padding: 9px; border: 1px solid #e1e5e2; background: white; color: #1f2923; font: inherit; text-align: left; }
+.calendarCard { --movement-calendar-cell-height: 124px; }
+.calendarCard :global(.ant-picker-calendar-date-content) { height: var(--movement-calendar-cell-height) !important; }
+.calendarCell { width: 100%; height: var(--movement-calendar-cell-height); display: grid; grid-template-rows: auto minmax(0, 1fr); align-content: start; gap: 8px; overflow: hidden; padding: 9px; border: 1px solid #e1e5e2; background: white; color: #1f2923; font: inherit; text-align: left; }
 .calendarCell:disabled { color: #69766e; }
 .activeCell { cursor: pointer; background: #f0f8f3; }
 .activeCell:hover { border-color: #157347; background: #e6f3eb; }
@@ -70,6 +71,8 @@
 .cellHeader :global(.ant-badge) { flex: none; }
 .cellSummary, .cellShops { min-width: 0; display: grid; align-content: start; gap: 3px; overflow: hidden; color: #68736d; font-size: 12px; }
 .cellTotal { display: none; }
+.identificationBadge { align-self: center; justify-self: start; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 2px 6px; border-radius: 6px; color: #714900; background: #fcf1d9; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.identificationBadge[data-complete="true"] { color: #195b38; background: #e4f2e8; }
 .shopQuantity { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px 6px; border-radius: 4px; background: #edf6f1; color: #157347; }
 .shopQuantity > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shopQuantity strong { flex: none; color: inherit; font-size: inherit; }
@@ -98,10 +101,12 @@
   .shopTotals { padding: 10px 14px; }
   .movementCards { grid-template-columns: minmax(0, 1fr); }
   .movementCard { padding: 16px; }
+  .calendarCard { --movement-calendar-cell-height: 80px; }
   .calendarCard :global(.ant-picker-calendar) { padding: 4px; }
-  .calendarCard :global(.ant-picker-calendar-date-content) { height: 80px !important; }
   .calendarCard :global(.ant-picker-content th) { padding: 8px 0; font-size: 11px; }
-  .calendarCell { height: 80px; gap: 5px; padding: 5px 3px; }
+  .calendarCell { gap: 5px; padding: 5px 3px; }
+  .calendarCell .identificationBadge { padding-inline: 3px; }
+  .calendarCell .identificationWord { display: none; }
   .cellHeader { font-size: 11px; gap: 0; }
   .cellHeader :global(.ant-badge-count) { min-width: 14px; height: 14px; padding: 0 3px; font-size: 9px; line-height: 14px; }
   .cellShops { display: none; }

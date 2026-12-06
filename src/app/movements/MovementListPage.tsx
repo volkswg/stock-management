@@ -28,7 +28,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import type { ProductMovementMasterRecord } from "@/modules/inventory/contracts";
+import type { MovementIdentificationCount, ProductMovementMasterRecord } from "@/modules/inventory/contracts";
 import { getMovements } from "./api";
 import { byNewestMovement, movementDetailHref, movementFilterQuery, movementMonthQuery, readMovementFilters, rememberMovementOrder } from "./navigation";
 import {
@@ -48,6 +48,7 @@ type DailySummary = {
   movementMasters: ProductMovementMasterRecord[];
   quantity: number;
   shopQuantities: Record<string, number>;
+  identification: MovementIdentificationCount;
 };
 
 export function MovementListPage() {
@@ -80,7 +81,7 @@ export function MovementListPage() {
       return;
     }
     const controller = new AbortController();
-    getMovements(filters, controller.signal)
+    getMovements(filters, controller.signal, { includeIdentification: true })
       .then((records) => {
         if (!controller.signal.aborted) {
           rememberMovementOrder(requestKey, records);
@@ -315,7 +316,8 @@ function ShopTotals({ totals, pending = false }: { totals: Record<string, number
 
 function MovementCard({ movement, scope }: { movement: ProductMovementMasterRecord; scope: string }) {
   return (
-    <Link className={styles.movementCard} href={movementDetailHref(movement.id, scope)} aria-label={`View movement ${movement.id}`}>
+    <Link className={styles.movementCard} href={movementDetailHref(movement.id, scope)}
+      aria-label={`View movement ${movement.id}${identificationLabel(movement.identification)}`}>
       <div className={styles.movementCardTop}>
         {statusTag(movement.status)}
         <time dateTime={movement.packingDate}>{formatBangkokDateTime(movement.packingDate) || "Packing date unavailable"}</time>
@@ -324,12 +326,25 @@ function MovementCard({ movement, scope }: { movement: ProductMovementMasterReco
       <div className={styles.movementNumbers}>
         <span><strong>{movement.itemCount.toLocaleString()}</strong> items</span>
         <span><strong>{toNumber(movement.totalQuantity).toLocaleString()}</strong> units</span>
+        <IdentificationBadge count={movement.identification} />
       </div>
       <div className={styles.movementShops}><span>{movement.sourceLocations?.join(" + ") || "Source"} →</span><ShopTotals totals={movement.shopQuantities} /></div>
       {movement.deliverDateTime ? <div className={styles.deliveredAt}>Delivered {formatBangkokDateTime(movement.deliverDateTime)}</div> : null}
       <span className={styles.openDetail}>View movement <RightOutlined aria-hidden="true" /></span>
     </Link>
   );
+}
+
+function identificationLabel(count?: MovementIdentificationCount): string {
+  return count?.total ? `, ${count.identified} of ${count.total} items identified` : "";
+}
+
+function IdentificationBadge({ count }: { count?: MovementIdentificationCount }) {
+  return count?.total ? (
+    <span className={styles.identificationBadge} data-complete={count.identified === count.total}>
+      {count.identified}/{count.total}<span className={styles.identificationWord}> identified</span>
+    </span>
+  ) : null;
 }
 
 function CalendarCell({ date, period, summary, onSelect }: {
@@ -341,7 +356,7 @@ function CalendarCell({ date, period, summary, onSelect }: {
   return (
     <button
       className={`${styles.calendarCell} ${date.month() !== period.month() ? styles.mutedCell : ""} ${summary ? styles.activeCell : ""}`}
-      aria-label={`${date.format("D MMMM YYYY")}${summary ? `, ${summary.movementMasters.length} movements, ${summary.quantity} units` : ", no movements"}`}
+      aria-label={`${date.format("D MMMM YYYY")}${summary ? `, ${summary.movementMasters.length} movements, ${summary.quantity} units${identificationLabel(summary.identification)}` : ", no movements"}`}
       disabled={!summary}
       type="button"
       onClick={() => summary && onSelect(summary)}
@@ -365,6 +380,7 @@ function CalendarCell({ date, period, summary, onSelect }: {
           <span className={styles.cellTotal} title={`${summary.quantity.toLocaleString()} units`}>
             <strong>{new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(summary.quantity)}</strong><span>units</span>
           </span>
+          <IdentificationBadge count={summary.identification} />
           <span className={styles.cellShops}>{Object.entries(summary.shopQuantities)
             .sort(([left], [right]) => left.localeCompare(right))
             .map(([shop, quantity]) => (
@@ -416,6 +432,10 @@ function summarizeDays(records: ProductMovementMasterRecord[]): DailySummary[] {
     movementMasters: [...movementMasters].sort(byNewestMovement),
     quantity: movementMasters.reduce((sum, item) => sum + toNumber(item.totalQuantity), 0),
     shopQuantities: summarizeShops(movementMasters),
+    identification: movementMasters.reduce((sum, { identification }) => ({
+      identified: sum.identified + (identification?.identified ?? 0),
+      total: sum.total + (identification?.total ?? 0),
+    }), { identified: 0, total: 0 }),
   }));
 }
 

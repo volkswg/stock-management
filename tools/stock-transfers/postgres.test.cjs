@@ -6,6 +6,7 @@ const endpoint=new URL(process.env.STOCK_DATABASE_URL);
 assert.equal(endpoint.hostname,'127.0.0.1');endpoint.username='postgres';endpoint.password='';
 const owner=new Client({connectionString:endpoint.href});
 const transfer=require('../../src/app/api/movements/[id]/items/[itemId]/stock-transfer/route.ts');
+const movementList=require('../../src/app/api/movements/route.ts');
 const movementRoute=require('../../src/app/api/movements/[id]/route.ts');
 const edit=require('../../src/app/api/movements/[id]/items/[itemId]/route.ts');
 const receiving=require('../../src/app/api/orders/[id]/receiving/route.ts');
@@ -57,6 +58,55 @@ test.before(async()=>{
  home=await scalar(`SELECT "defaultSourceLocationId"::text AS v FROM stock_operational.movement_location_settings WHERE singleton`);
 });
 test.after(async()=>{await closePool();await owner.end();});
+
+test('movement list identification counts match the detail, including after delivery and linking later',async()=>{
+ const master='UAT-IDENTIFICATION-COUNT', other='UAT-IDENTIFICATION-UNMAPPED', next='UAT-IDENTIFICATION-ANOTHER-DATE';
+ const code='UAT-IDENTIFICATION-ARCHIVE';
+ const archived=(await owner.query('INSERT INTO stock_operational.products("productCode","productName") VALUES($1,$2) RETURNING id::text',[code,'Synthetic archived reference'])).rows[0].id;
+ await owner.query('UPDATE stock_operational.products SET "deletedAt"=now() WHERE id=$1',[archived]);
+ await owner.query(`
+ INSERT INTO stock_operational.movements(id,"packingDate",status) VALUES
+ ($1,'2027-02-10T18:05:00Z','delivered'),
+ ($2,'2027-02-11T05:00:00Z','created'),
+ ($3,'2027-02-11T18:05:00Z','created')
+ `,[master,other,next]);
+ await owner.query(`
+ INSERT INTO stock_operational.movement_details
+ (id,"movementMasterId","shopId","shopName","fromLocationId","toLocationId","fromLocation","toLocation",quantity,status,"productId","deletedAt")
+ SELECT $1||'-'||g,$1,'UAT-TRANSFER-SHOP','UAT Transfer Shop',
+   CASE WHEN g<>8 THEN $2::bigint END,CASE WHEN g<>8 THEN $3::bigint END,
+   'Home','UAT Transfer Shop',2,'delivered',CASE WHEN g=6 THEN $5::bigint ELSE $4::bigint END,
+   CASE WHEN g=7 THEN now() END
+ FROM generate_series(1,8) AS g
+ `,[master,home,shop,p,archived]);
+ await owner.query(`
+ INSERT INTO stock_operational.movement_details(id,"movementMasterId",quantity,status)
+ VALUES($1||'-UNMAPPED',$1,1,'created')
+ `,[other]);
+ const list='/api/movements?date=2027-02-11';
+ const read=async path=>(await json(movementList.GET(request(path)),200)).records;
+ const beforeStock=await stock();
+ const base=await read(list), decorated=await read(list+'&includeIdentification=1');
+ const confirmed=decorated.find(row=>row.id===master);
+ assert.equal(confirmed.status,'delivered');
+ assert.equal(confirmed.itemCount,7,'Legacy items remain in ordinary totals');
+ assert.deepEqual(confirmed.identification,{identified:5,total:6});
+ assert.ok(decorated.some(row=>row.id===other&&!Object.hasOwn(row,'identification')));
+ assert.ok(!decorated.some(row=>row.id===next));
+ assert.deepEqual(decorated.map(record=>{const row={...record};delete row.identification;return row;}),base);
+ assert.ok(base.every(row=>!Object.hasOwn(row,'identification')));
+
+ const detail=(await json(movementRoute.GET(request('/api/movements/'+master),ids(master)),200)).packing;
+ assert.equal(Object.keys(detail).length,6);
+ assert.equal(Object.values(detail).filter(value=>value?.active).length,5);
+ assert.equal(detail[master+'-6'].active,false);
+ const item=master+'-6';
+ const relinked=(await json(call(item,cmd(await review(item,master),'link',{productId:p}),undefined,master),200)).review;
+ assert.equal(relinked.delivered,true);
+ assert.deepEqual((await read(list+'&includeIdentification=1')).find(row=>row.id===master).identification,{identified:6,total:6});
+ assert.deepEqual(await stock(),beforeStock,'Changing identification does not post stock');
+});
+
 test('delivery allows identification later but still requires quantity, and only posting moves stock',async()=>{
  await json(transfer.GET(request(path(three),'GET',undefined,'','wrong'),ids(movement,three)),401);
  const r=await review(three);

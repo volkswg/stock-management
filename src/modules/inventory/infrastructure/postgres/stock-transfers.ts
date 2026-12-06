@@ -1,5 +1,6 @@
 import 'server-only';
 import {currentTransaction, requireMutation} from '@/infrastructure/persistence/postgres/database';
+import type {MovementIdentificationCount} from '../../contracts';
 import type {MovementPacking, ProductInventory, TransferPosting, TransferReview} from '../../transfer-contracts';
 import {positions, transfersInstalled} from './stock-position';
 
@@ -135,16 +136,33 @@ export async function readProductInventory(productId:string,before:string|null):
 }
 
 
+// Shared by the list badge and the detail's identification controls.
+const packingSource = `FROM stock_operational.movement_details m
+    JOIN stock_operational.movement_location_settings s ON s.singleton AND s."defaultSourceLocationId"=m."fromLocationId"
+    LEFT JOIN stock_operational.products p ON p.id=m."productId"`;
+const packingItem = `m."deletedAt" IS NULL AND m."toLocationId" IS NOT NULL`;
+const activePackingProduct = `p.id IS NOT NULL AND p."deletedAt" IS NULL`;
+
+export async function movementIdentificationCounts(masters: readonly string[]): Promise<Map<string, MovementIdentificationCount>> {
+  if (!masters.length || !await transfersInstalled()) return new Map();
+  const { rows } = await currentTransaction().query<MovementIdentificationCount & { id: string }>(`
+    SELECT m."movementMasterId" AS id, count(*)::integer AS total,
+      (count(*) FILTER (WHERE ${activePackingProduct}))::integer AS identified
+    ${packingSource}
+    WHERE m."movementMasterId"=ANY($1::text[]) AND ${packingItem}
+    GROUP BY m."movementMasterId"
+  `, [masters]);
+  return new Map(rows.map(({ id, identified, total }) => [id, { identified, total }]));
+}
+
 export async function movementPackingProducts(master:string):Promise<MovementPacking> {
   if(!await transfersInstalled())return {};
   const {rows}=await currentTransaction().query<{itemId:string;id:string|null;label:string;imageUrl:string;active:boolean}>(`
     SELECT m.id AS "itemId",p.id::text,concat_ws(' · ',nullif(p."productCode",''),p."productName",nullif(p.variant,'')) AS label,
-      coalesce(photo."sourceUrl",'') AS "imageUrl",p.id IS NOT NULL AND p."deletedAt" IS NULL AS active
-    FROM stock_operational.movement_details m
-    JOIN stock_operational.movement_location_settings s ON s.singleton AND s."defaultSourceLocationId"=m."fromLocationId"
-    LEFT JOIN stock_operational.products p ON p.id=m."productId"
+      coalesce(photo."sourceUrl",'') AS "imageUrl",${activePackingProduct} AS active
+    ${packingSource}
     LEFT JOIN stock_operational.media photo ON photo.id=p."referenceImageMediaId"
-    WHERE upper(m."movementMasterId")=$1 AND m."deletedAt" IS NULL AND m."toLocationId" IS NOT NULL
+    WHERE upper(m."movementMasterId")=$1 AND ${packingItem}
   `,[master.toUpperCase()]);
   return Object.fromEntries(rows.map(({itemId,id,label,imageUrl,active})=>[itemId,id?{id,label,imageUrl,active}:null]));
 }
