@@ -1,14 +1,30 @@
 'use client';
 
 import {useEffect,useRef,useState} from 'react';
+import {PictureOutlined} from '@ant-design/icons';
 import {Alert,Button,Image,Input,Modal,Popconfirm,Select,Space,Tag,Typography} from 'antd';
 import {searchCatalogue} from '@/modules/products/browser';
 import type {Product} from '@/modules/products/contracts';
 import type {TransferCommand, TransferReview} from '../transfer-contracts';
+import {drivePhotoPreview} from '@/shared/lib/drive-photo-preview';
 import {ProductReferencePhoto} from './ProductReferencePhoto';
 import {pendingTransfer,readTransfer,retryTransfer,saveTransfer,transferPath} from '../transfer-browser';
+import styles from './movementProductPicker.module.css';
 
 const message=(error:unknown)=>error instanceof Error?error.message:'Could not load stock transfer.';
+type ProductOption={value:string;label:string;photo:string};
+
+function ProductOptionPhoto({source}:{source:string}) {
+  const [failed,setFailed]=useState(false);
+  return <span className={styles.thumbnail} aria-hidden="true">
+    {source&&!failed?
+      // Use a small Drive thumbnail, not the original or the Drive viewer.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={source} alt="" width={40} height={40} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>:
+      <PictureOutlined/>}
+  </span>;
+}
+
 export function MovementStockTransfer({master,item,disabled,onChanged,purpose,requestPhoto,linkedLabel}:{
   master:string;item:string;disabled:boolean;onChanged:(productChanged:boolean)=>void;
   purpose:'identify'|'stock';requestPhoto?:string;linkedLabel?:string;
@@ -73,9 +89,14 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
           <Typography.Text type="secondary">Use the staff request photo to identify the matching Product Master record. Saving a match does not move stock.</Typography.Text>
           {!posted?<>
             {searchError?<Alert type="error" showIcon title={searchError}/>:null}
-            <label>Product Master<Select aria-label="Product Master" showSearch={{filterOption:false,onSearch:setQuery}} value={choice}
+            <label>Product Master<Select<string,ProductOption> aria-label="Product Master" showSearch={{filterOption:false,onSearch:setQuery}} value={choice}
               disabled={busy||disabled} style={{width:'100%'}} placeholder="Search name, code or variant"
-              options={options.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' · ')}))}
+              virtual={false} listHeight={240}
+              options={options.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' · '),photo:drivePhotoPreview(product.imageUrl,96).preview}))}
+              optionRender={({data})=><span className={styles.option}>
+                <ProductOptionPhoto key={data.photo} source={data.photo}/>
+                <span className={styles.label}>{data.label}</span>
+              </span>}
               onChange={setChoice}/></label>
           </>:<Alert type="info" showIcon title="Reverse the posted transfer before changing the product."/>}
           <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}}>

@@ -15,9 +15,11 @@ const record = {
   stockCounted:false, isNewArrival:false,
 };
 const products = [
-  {id:'1',productCode:'SAMPLE-CHAIR',productName:'Sample Chair',variant:'',imageUrl:'',deletedAt:null},
+  {id:'1',productCode:'SAMPLE-CHAIR',productName:'Sample Chair',variant:'Blue',imageUrl:'https://drive.google.com/file/d/PRODUCT_PICKER_CHAIR/view?resourcekey=0-CHAIR',deletedAt:null},
   {id:'2',productCode:'SAMPLE-DESK',productName:'Sample Desk',variant:'',imageUrl:'',deletedAt:null},
+  {id:'3',productCode:'SAMPLE-LAMP',productName:'Sample Lamp',variant:'',imageUrl:'https://drive.google.com/file/d/PRODUCT_PICKER_BROKEN/view',deletedAt:null},
 ];
+const thumb=(size)=>'https://drive.google.com/thumbnail?id=PRODUCT_PICKER_CHAIR&sz=w'+size+'&resourcekey=0-CHAIR';
 
 async function verify(browser, width) {
   const context = await browser.newContext({
@@ -32,7 +34,13 @@ async function verify(browser, width) {
   });
   await context.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url()),method=request.method();
-    if(url.origin!==origin){unexpected.push(url.origin);return route.abort();}
+    if(method==='GET'&&[thumb(96),thumb(600)].includes(url.href)){
+      return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#157347"/></svg>'});
+    }
+    if(method==='GET'&&url.href==='https://drive.google.com/thumbnail?id=PRODUCT_PICKER_BROKEN&sz=w96'){
+      return route.fulfill({status:403,contentType:'text/html',body:'Synthetic image permission failure'});
+    }
+    if(url.origin!==origin){unexpected.push(url.origin+url.pathname);return route.abort();}
     if(method==='GET'&&url.pathname===details){
       return route.fulfill({json:{records:[currentRecord()],packing:{[item]:product
         ?{id:product.id,label:product.productName,active:true,imageUrl:''}:null}}});
@@ -98,8 +106,35 @@ async function verify(browser, width) {
       await page.getByRole('button',{name:label,exact:true}).click();
       const dialog=page.getByRole('dialog',{name:'Identify restock product'});
       const chooser=dialog.getByRole('combobox',{name:'Product Master'});
-      await chooser.fill(candidate.productCode);
-      await page.locator('.ant-select-item-option').filter({hasText:candidate.productName}).click();
+      if(candidate.id==='1'){
+        await chooser.click();
+        const results=page.getByRole('listbox');
+        const chair=results.getByRole('option',{name:'SAMPLE-CHAIR · Sample Chair · Blue',exact:true});
+        const desk=results.getByRole('option',{name:'SAMPLE-DESK · Sample Desk',exact:true});
+        const lamp=results.getByRole('option',{name:'SAMPLE-LAMP · Sample Lamp',exact:true});
+        await chair.waitFor();
+        const image=chair.locator('img');
+        assert.equal(await image.getAttribute('src'),thumb(96));
+        assert.equal(await image.getAttribute('loading'),'lazy');
+        await image.evaluate(img=>img.decode());
+        assert.ok(await chair.evaluate(option=>option.offsetHeight>=44),'Options are at least 44px tall before popup animation');
+        await desk.locator('[aria-label="picture"]').waitFor({state:'attached'});
+        await lamp.locator('[aria-label="picture"]').waitFor({state:'attached'});
+        assert.equal(await desk.locator('img').count(),0);
+        assert.equal(await lamp.locator('img').count(),0);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+        assert.deepEqual(writes,['deliver'],'Previewing options does not change the linked product');
+        await image.click();
+      }else{
+        await chooser.fill(candidate.productCode);
+        await page.locator('.ant-select-item-option').filter({hasText:candidate.productName}).click();
+      }
+      if(candidate.id==='1'){
+        const photo=dialog.getByRole('img',{name:'Product Master reference photo',exact:true});
+        assert.equal(await photo.getAttribute('src'),thumb(600));
+        await photo.evaluate(img=>img.decode());
+        assert.equal(await dialog.getByRole('img',{name:'Staff request photo',exact:true}).getAttribute('src'),record.productImageUrl);
+      }
       await dialog.getByRole('button',{name:'Confirm product',exact:true}).click();
       await dialog.waitFor({state:'hidden'});
       await page.getByRole('link',{name:candidate.productName,exact:true}).waitFor();
@@ -131,7 +166,7 @@ async function verify(browser, width) {
   });
   try {
     for(const width of [390,1280]) await verify(browser,width);
-    console.log('PASS: Quantity gate, deliver-before-identify, pending identification, separate stock posting and packing on mobile and desktop.');
+    console.log('PASS: Product Master dropdown thumbnails and fallback, selected reference photo, and unchanged packing and linking on mobile and desktop.');
   } finally {
     await browser.close();
   }
