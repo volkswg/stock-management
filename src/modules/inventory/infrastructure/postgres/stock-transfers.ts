@@ -152,22 +152,27 @@ export async function readProductLinkedMovements(productId: string, before: stri
       FROM stock_operational.movement_details m
       JOIN stock_operational.movements d ON d.id=m."movementMasterId"
       WHERE m.id=$2::text AND m."productId"=$1::bigint
+    ), page AS (
+      SELECT m.id AS "itemId", d.id AS "movementId", d."packingDate",
+        coalesce(nullif(m."shopId", ''), nullif(m."shopName", ''), 'Unknown') AS "shopKey",
+        coalesce(m."fromLocation", '') AS "from",
+        coalesce(nullif(m."toLocation", ''), m."shopName", '') AS "to",
+        trim_scale(m.quantity)::text AS quantity, coalesce(m.status='delivered', false) AS delivered${totalColumn},
+        m."productImageMediaId" AS media, coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz) AS created
+      FROM stock_operational.movement_details m
+      JOIN stock_operational.movements d ON d.id=m."movementMasterId" AND d."deletedAt" IS NULL
+      WHERE m."productId"=$1::bigint AND m."deletedAt" IS NULL
+        AND ($2::text IS NULL OR (coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz), m.id) < (SELECT created, id FROM boundary))
+      ORDER BY created DESC, m.id DESC
+      LIMIT $3
     )
-    SELECT m.id AS "itemId", d.id AS "movementId", d."packingDate",
-      coalesce(nullif(m."shopId", ''), nullif(m."shopName", ''), 'Unknown') AS "shopKey",
-      coalesce(m."fromLocation", '') AS "from",
-      coalesce(nullif(m."toLocation", ''), m."shopName", '') AS "to",
-      trim_scale(m.quantity)::text AS quantity, coalesce(m.status='delivered', false) AS delivered${totalColumn}
-    FROM stock_operational.movement_details m
-    JOIN stock_operational.movements d ON d.id=m."movementMasterId" AND d."deletedAt" IS NULL
-    WHERE m."productId"=$1::bigint AND m."deletedAt" IS NULL
-      AND ($2::text IS NULL OR (coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz), m.id) < (SELECT created, id FROM boundary))
-    ORDER BY coalesce(d."createdAt", m."createdAt", '-infinity'::timestamptz) DESC, m.id DESC
-    LIMIT $3
+    SELECT page.*, photo."sourceUrl" AS "imageUrl" FROM page
+    LEFT JOIN stock_operational.media photo ON photo.id=page.media AND photo."deletedAt" IS NULL
+    ORDER BY page.created DESC, page."itemId" DESC
   `, [productId, before, pageSize + 1]);
   const totalQuantity = before === null ? rows[0]?.totalQuantity ?? '0' : null;
-  const records = rows.slice(0, pageSize).map(({itemId, movementId, shopKey, packingDate, from, to, quantity, delivered}) =>
-    ({itemId, movementId, shopKey, packingDate, from, to, quantity, delivered}));
+  const records = rows.slice(0, pageSize).map(({itemId, movementId, shopKey, packingDate, from, to, quantity, delivered, imageUrl}) =>
+    ({itemId, movementId, shopKey, packingDate, from, to, quantity, delivered, imageUrl}));
   return {records, nextBefore: rows.length > pageSize ? records[pageSize - 1].itemId : null, totalQuantity};
 }
 

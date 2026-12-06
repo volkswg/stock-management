@@ -3,18 +3,26 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const origin = `http://127.0.0.1:${process.env.STOCK_TEST_PORT || 3203}`;
 const id = '9007199254740993', path = `/products/${id}`;
+const photoToken = 'SAMPLE_MOVEMENT_PHOTO', brokenToken = 'SAMPLE_MOVEMENT_BROKEN';
+const photoUrl = token => `https://drive.google.com/file/d/${token}/view?resourcekey=0-Sample`;
+const thumbnail = (token, width) => `https://drive.google.com/thumbnail?id=${token}&sz=w${width}&resourcekey=0-Sample`;
 const sample = { itemId: 'SAMPLE-1', movementId: 'SAMPLE-MOVE', shopKey: 'SHOP A&B',
-  packingDate: '2026-12-05T18:05:00.000Z', from: 'Home', to: 'Riverside', quantity: '5', delivered: false };
-const older = { ...sample, itemId: 'SAMPLE-2', movementId: 'SAMPLE-OLDER', packingDate: 'legacy value without a date', quantity: '7.5', delivered: true };
-const missing = { ...older, itemId: 'SAMPLE-3', packingDate: null, quantity: null };
+  packingDate: '2026-12-05T18:05:00.000Z', from: 'Home', to: 'Riverside', quantity: '5', delivered: false, imageUrl: photoUrl(photoToken) };
+const older = { ...sample, itemId: 'SAMPLE-2', movementId: 'SAMPLE-OLDER', packingDate: 'legacy value without a date', quantity: '7.5', delivered: true, imageUrl: photoUrl(brokenToken) };
+const missing = { ...older, itemId: 'SAMPLE-3', packingDate: null, quantity: null, imageUrl: null };
 
 async function verify(browser, width) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 640,
     timezoneId: 'UTC', hasTouch: width < 640, serviceWorkers: 'block' });
-  const requests = [], unexpected = [], errors = [];
+  const requests = [], images = [], unexpected = [], errors = [];
   let olderAttempts = 0, empty = false;
   await context.route('**/*', route => {
     const request = route.request(), url = new URL(request.url());
+    if (request.method() === 'GET' && [thumbnail(photoToken, 160), thumbnail(photoToken, 900), thumbnail(brokenToken, 160)].includes(url.href)) {
+      images.push(url.href);
+      if (url.searchParams.get('id') === brokenToken) return route.fulfill({status: 403, body: 'Synthetic photo access denied'});
+      return route.fulfill({contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#157347"/></svg>'});
+    }
     if (url.origin !== origin || request.method() !== 'GET') {
       unexpected.push(`${request.method()} ${url.pathname}`); return route.abort();
     }
@@ -52,6 +60,15 @@ async function verify(browser, width) {
     assert.match(await first.innerText(), /6 Dec 2026, 01:05 \(Bangkok\)/);
     assert.match(await first.innerText(), /Qty 5/);
     await first.getByText('Not delivered', { exact: true }).waitFor();
+    const image = first.getByRole('img', { name: 'Movement item photo', exact: true });
+    assert.equal(await image.getAttribute('src'), thumbnail(photoToken, 160));
+    await image.evaluate(img => img.decode());
+    await image.click();
+    const zoom = page.locator(`img[src="${thumbnail(photoToken, 900)}"]`);
+    await zoom.waitFor();
+    await zoom.evaluate(img => img.decode());
+    await page.keyboard.press('Escape');
+    await zoom.waitFor({state: 'hidden'});
     const link = first.getByRole('link', { name: 'Open movement' });
     assert.equal(await link.getAttribute('href'), '/movements/SAMPLE-MOVE?shop=SHOP+A%26B');
     if (width < 640) assert.ok((await link.boundingBox()).height >= 44);
@@ -65,6 +82,10 @@ async function verify(browser, width) {
     await list.getByText('Quantity not set', { exact: true }).waitFor();
     await list.getByText('Delivered', { exact: true }).first().waitFor();
     assert.equal(await items.count(), 3);
+    await items.nth(1).scrollIntoViewIfNeeded();
+    await items.nth(1).getByText('Photo unavailable', {exact: true}).waitFor();
+    await items.nth(2).getByText('No photo', {exact: true}).waitFor();
+    await items.nth(1).getByRole('link', {name: 'Open movement'}).waitFor();
     await total.getByText('12.5', { exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Load older movements' }).count(), 0);
 
@@ -74,9 +95,10 @@ async function verify(browser, width) {
     await total.getByText('0', { exact: true }).waitFor();
     assert.equal(await items.count(), 0);
     assert.deepEqual(requests, [null, sample.itemId, sample.itemId, null]);
+    assert.deepEqual([...new Set(images)].sort(), [thumbnail(photoToken, 160), thumbnail(photoToken, 900), thumbnail(brokenToken, 160)].sort());
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
-    console.log(`PASS ${width}px Product Master linked quantity, pagination, link, retry and empty state`);
+    console.log(`PASS ${width}px Product Master movement thumbnails, zoom, fallback, quantity, and pagination`);
   } finally { await context.close(); }
 }
 

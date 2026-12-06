@@ -1,9 +1,10 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import {Alert, Button, Empty, Spin, Tag, Typography} from 'antd';
+import {Alert, Button, Empty, Image, Spin, Tag, Typography} from 'antd';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import {drivePhotoPreview} from '@/shared/lib/drive-photo-preview';
 import type {ProductLinkedMovement} from '../transfer-contracts';
 import {readProductLinkedMovements} from '../transfer-browser';
 import styles from './linkedMovements.module.css';
@@ -16,6 +17,15 @@ const bangkok = new Intl.DateTimeFormat('en-GB', {
 function PackingDate({value}: {value: string | null}) {
   const date = dayjs.utc(value);
   return date.isValid() ? <time dateTime={date.toISOString()}>{bangkok.format(date.toDate())} (Bangkok)</time> : 'Packing date unavailable';
+}
+
+function MovementPhoto({source}: {source: string | null}) {
+  const [failed, setFailed] = useState(false);
+  const url = source ?? '';
+  const thumbnail = drivePhotoPreview(url, 160).preview;
+  if (!thumbnail || failed) return <span className={styles.noPhoto}>{source ? 'Photo unavailable' : 'No photo'}</span>;
+  return <Image alt="Movement item photo" className={styles.photo} width={64} height={64} loading="lazy"
+    src={thumbnail} onError={() => setFailed(true)} preview={{src: drivePhotoPreview(url, 900).preview}}/>;
 }
 
 export function ProductLinkedMovements({productId}: {productId: string}) {
@@ -60,9 +70,12 @@ export function ProductLinkedMovements({productId}: {productId: string}) {
     {!available ? <Alert showIcon type="info" title="Movement links are unavailable."/> : null}
     {rows.length > 0 ? <ul className={styles.list} aria-label="Linked movement items">
       {rows.map(row => <li className={styles.row} key={row.itemId}>
-        <div className={styles.route}>
-          <Typography.Text strong>{row.from || 'Unknown source'} → {row.to || 'Unknown destination'}</Typography.Text>
-          <Typography.Text type="secondary"><PackingDate value={row.packingDate}/></Typography.Text>
+        <div className={styles.identity}>
+          <MovementPhoto key={row.imageUrl ?? ''} source={row.imageUrl}/>
+          <div className={styles.route}>
+            <Typography.Text strong>{row.from || 'Unknown source'} → {row.to || 'Unknown destination'}</Typography.Text>
+            <Typography.Text type="secondary"><PackingDate value={row.packingDate}/></Typography.Text>
+          </div>
         </div>
         <div className={styles.details}>
           <Typography.Text>{row.quantity === null ? 'Quantity not set' : `Qty ${row.quantity}`}</Typography.Text>
