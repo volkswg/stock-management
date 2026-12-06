@@ -79,12 +79,18 @@ async function uatProduct(productId:string){
 export async function mutateTransfer(master:string,item:string,input:Record<string,unknown>) {
   await installed();
   const {mode,revision,expectedPostingId,note}=input;
-  if(!['link','post','reverse'].includes(String(mode))||typeof revision!=='string'||!/^\d{1,19}$/.test(revision)
+  if(typeof mode!=='string'||!['link','unlink','post','reverse'].includes(mode)||typeof revision!=='string'||!/^\d{1,19}$/.test(revision)
     || (expectedPostingId!==null&&!stockId(expectedPostingId)))throw new TransferError('Refresh and review the movement before continuing.');
   const m=await load(master,item,true), last=await latest(m.itemId);
   if(m.revision!==revision||(last?.id??null)!==expectedPostingId)throw new TransferError('This movement or its stock transfer changed. Refresh and review it.',409);
   const client=requireMutation();
-  if(mode==='link'){
+  if(mode==='unlink'){
+    if(!stockId(input.expectedProductId))throw new TransferError('Confirm which product to unlink.');
+    if(m.productId!==input.expectedProductId)throw new TransferError('This item is no longer linked to this product. Refresh the list.',409);
+    if(active(last))throw new TransferError('Reverse the posted transfer before unlinking this item.',409);
+    await uatProduct(input.expectedProductId);
+    await client.query('UPDATE stock_operational.movement_details SET "productId"=NULL,"updatedAt"=now() WHERE id=$1',[m.itemId]);
+  }else if(mode==='link'){
     if(active(last))throw new TransferError('Reverse the posted transfer before changing the linked product.',409);
     if(!stockId(input.productId))throw new TransferError('Choose a Product Master record.');
     await uatProduct(input.productId);

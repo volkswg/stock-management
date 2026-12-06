@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'unlink-product-movement-before.json');
   data = restore(name, data, 'linked-movement-photos-before.json');
   data = restore(name, data, 'linked-movement-quantity-before.json');
   data = restore(name, data, 'product-linked-movements-before.json');
