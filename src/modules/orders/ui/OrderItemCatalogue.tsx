@@ -150,7 +150,7 @@ export function OrderItemCatalogue({orderId,itemId,onSaved,reloadVersion=0}:Prop
       <Button disabled={blocked} onClick={()=>{setFields({...empty,productCode:item.productCode});setView('create');setError('');setConfirm(false);setDuplicateReview(false);}}>Create new product</Button>
       {item.product?<Popconfirm title="Unlink this product?" description="The catalogue product and original order data will be kept." disabled={blocked} onConfirm={()=>act(()=>saveItemCatalogue(orderId,itemId,{mode:'link',productId:null,expectedRevision:item.revision}))}><Button disabled={blocked}>Unlink product</Button></Popconfirm>:null}
      </>:<>
-      {aiNameSuggestion ? <AiProductNameField name={fields.productName} variant={fields.variant} imageUrl={item.imageUrl} disabled={blocked}
+      {aiNameSuggestion ? <AiProductNameField name={fields.productName} variant={fields.variant} orderId={orderId} itemId={itemId} imageUrl={item.imageUrl} disabled={blocked}
         onChange={value=>change('productName',value)}/> :
         <label>Product name<Input aria-label="Product name" value={fields.productName} maxLength={200} disabled={blocked} onChange={e=>change('productName',e.target.value)}/></label>}
       <label>Product code<Input aria-label="Product code" value={fields.productCode} maxLength={100} disabled={blocked} onChange={e=>change('productCode',e.target.value)}/></label>

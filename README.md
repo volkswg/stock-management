@@ -17,7 +17,7 @@ for the last verified deployment and merged-versus-deployed status. The
 
 - [Architecture guide](docs/architecture/README.md) for current ownership and documentation navigation; [engineering rules](AGENTS.md) for safe development.
 - [Roadmap](docs/refactoring/roadmap.md) for **current and next work**; [progress ledger](docs/refactoring/progress.md) for completed PRs and archived evidence; [verification](docs/refactoring/verification.md) for safe commands and limits.
-- Operational guides: [expenses](docs/expenses.md), [movement migration](docs/movement-migration.md), [LINE rich-menu links](docs/rich-menu-links.md) and [stock adjustments](docs/shop-stock-adjustments.md).
+- Operational guides: [expenses](docs/expenses.md), [movement migration](docs/movement-migration.md), [LINE rich-menu links](docs/rich-menu-links.md), [stock adjustments](docs/shop-stock-adjustments.md) and [AI product naming](docs/ai-product-naming.md).
 
 ## Local development
 

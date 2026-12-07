@@ -7,6 +7,8 @@ import styles from "./orderItemCatalogue.module.css";
 type Props = {
   name: string;
   variant: string;
+  orderId: string;
+  itemId: string;
   imageUrl: string;
   disabled: boolean;
   onChange: (name: string) => void;
@@ -20,7 +22,7 @@ type State = { input: string } & (
 
 const unavailable = "AI suggestion unavailable. You can still enter a name manually.";
 
-export function AiProductNameField({ name, variant, imageUrl, disabled, onChange }: Props) {
+export function AiProductNameField({ name, variant, orderId, itemId, imageUrl, disabled, onChange }: Props) {
   const nameId = useId();
   const detailsId = useId();
   const [details, setDetails] = useState("");
@@ -32,7 +34,7 @@ export function AiProductNameField({ name, variant, imageUrl, disabled, onChange
   const currentName = name.trim();
   const productDetails = details.trim();
   const photo = imageUrl.trim();
-  const input = JSON.stringify({ details: productDetails, currentName, variant: variant.trim(), imageUrl: photo });
+  const input = JSON.stringify({ orderId, itemId, details: productDetails, currentName, variant: variant.trim(), imageUrl: photo });
   const current = state?.input === input ? state : undefined;
   const canSuggest = Boolean(photo) || productDetails.length >= 8 || currentName.length >= 8;
 
@@ -52,6 +54,14 @@ export function AiProductNameField({ name, variant, imageUrl, disabled, onChange
       const result = await response.json();
       if (result?.code === "product_photo_unavailable") {
         if (!controller.signal.aborted) setState({ input, kind: "error", message: "AI couldn’t read this order item’s photo. You can still enter a name manually." });
+        return;
+      }
+      if (response.status === 429 && result?.code === "product_name_busy") {
+        if (!controller.signal.aborted) setState({ input, kind: "error", message: "AI suggestions are busy or have reached their limit. Try again later or enter a name manually." });
+        return;
+      }
+      if (response.status === 409 && result?.code === "product_photo_changed") {
+        if (!controller.signal.aborted) setState({ input, kind: "error", message: "Reopen the dialog to use the updated order photo." });
         return;
       }
       if (!response.ok || typeof result?.suggestion !== "string" ||

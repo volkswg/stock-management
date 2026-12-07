@@ -3,38 +3,54 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 
-export function previewProductNameConnection() {
+type Connection = { endpoint: URL; origin: string; token: string; environment: "preview" | "production" };
+
+export function productNameConnection(): Connection | undefined {
+  const environment = process.env.VERCEL_ENV;
+  if (environment !== "preview" && environment !== "production") return;
+  const preview = environment === "preview";
   const deployment = process.env.VERCEL_URL;
-  const address = process.env.STOCK_PREVIEW_PRODUCT_NAME_URL;
-  const token = process.env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN;
-  if (process.env.VERCEL_ENV !== "preview" || !deployment?.endsWith(".vercel.app") ||
-      !address || !token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
+  if (preview ? !deployment?.endsWith(".vercel.app") : process.env.STOCK_PRODUCT_NAME_ENABLED !== "true") return;
+  const address = preview ? process.env.STOCK_PREVIEW_PRODUCT_NAME_URL : process.env.STOCK_PRODUCT_NAME_URL;
+  const token = preview ? process.env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN : process.env.STOCK_PRODUCT_NAME_TOKEN;
+  const origin = preview ? `https://${deployment}` : process.env.STOCK_PRODUCT_NAME_ORIGIN;
+  if (!address || !origin || !token || !/^[a-f0-9]{64}$/.test(token)) return;
 
   let endpoint: URL;
   try {
     endpoint = new URL(address);
+    const publicUrl = new URL(origin);
+    if (publicUrl.protocol !== "https:" || publicUrl.origin !== origin || publicUrl.port) return;
   } catch {
-    return undefined;
+    return;
   }
-  if (endpoint.protocol !== "https:" || !/^[a-z0-9-]+\.trycloudflare\.com$/.test(endpoint.hostname) ||
-      endpoint.pathname !== "/product-drafts/live" || endpoint.port || endpoint.username || endpoint.password ||
-      endpoint.search || endpoint.hash) return undefined;
+  if (endpoint.protocol !== "https:" || endpoint.origin === origin || endpoint.pathname !== "/product-drafts/live" ||
+      endpoint.port || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) return;
+  const quickTunnel = /^[a-z0-9-]+\.trycloudflare\.com$/.test(endpoint.hostname);
+  if (preview && !quickTunnel) return;
+  if (!preview) {
+    if (quickTunnel && process.env.STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL !== "true") return;
+    if (!quickTunnel && (!/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/.test(endpoint.hostname) ||
+      /(?:^|\.)(?:trycloudflare\.com|localhost|local|internal|test|example|invalid)$/.test(endpoint.hostname))) return;
+    if (token === process.env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN) return;
+  }
 
-  return { endpoint, token, origin: `https://${deployment}` };
+  return { endpoint, token, origin, environment };
 }
 
-type PreviewConnection = NonNullable<ReturnType<typeof previewProductNameConnection>>;
-
-export function orderPhotoForOpenClaw(source: string, connection: PreviewConnection): string | undefined {
+export function orderPhotoForOpenClaw(source: string, connection: Connection): string | undefined {
   // The PoC bridge can serve a single synthetic photo for browser verification.
-  if (source === new URL("/fixtures/order-item-photo.png", connection.endpoint).href) return source;
+  if (connection.environment === "preview" &&
+    source === new URL("/fixtures/order-item-photo.png", connection.endpoint).href) return source;
 
   const { preview, driveViewer } = drivePhotoPreview(source, 800);
   return driveViewer ? preview : undefined;
 }
 
+export class ProductNameCapacityExceeded extends Error {}
+
 export async function requestOpenClawProductName(
-  connection: PreviewConnection,
+  connection: Connection,
   details: string,
   imageUrl: string | undefined,
   signal: AbortSignal,
@@ -45,7 +61,7 @@ export async function requestOpenClawProductName(
     headers: {
       Authorization: `Bearer ${connection.token}`,
       "Content-Type": "application/json",
-      "X-Stock-Poc-Challenge": challenge,
+      [connection.environment === "preview" ? "X-Stock-Poc-Challenge" : "X-Stock-Name-Challenge"]: challenge,
     },
     body: JSON.stringify({ details, imageUrl }),
     cache: "no-store",
@@ -53,12 +69,15 @@ export async function requestOpenClawProductName(
     signal: AbortSignal.any([signal, AbortSignal.timeout(35_000)]),
   });
 
+  if (response.status === 429) throw new ProductNameCapacityExceeded();
   if (!response.ok) throw new Error("Product name service unavailable");
   const result = await response.json();
   const suggestion = typeof result?.suggestion === "string" ? result.suggestion.trim() : "";
-  if (result?.source !== "mac-openclaw" || result?.challenge !== challenge ||
+  const expectedSource = connection.environment === "preview" ? "mac-openclaw" : "stock-name-bridge";
+  if (result?.source !== expectedSource || result?.challenge !== challenge ||
       (imageUrl && result?.usedPhoto !== true) ||
-      !suggestion || suggestion.length > 200 || /[\r\n\t]/.test(suggestion)) {
+      !suggestion || suggestion.length > 200 || /[\u0000-\u001f\u007f]/.test(suggestion) ||
+      (connection.environment === "production" && !/[ก-ฮ]/u.test(suggestion))) {
     throw new Error("Invalid product name suggestion");
   }
   return suggestion;
