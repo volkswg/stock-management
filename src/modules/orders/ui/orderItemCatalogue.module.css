@@ -52,8 +52,9 @@
   min-height: 44px;
 }
 
-.aiNameControls > :global(.ant-btn) {
+.aiNameControls > :global(.ant-btn.ant-btn-variant-solid) {
   flex: none;
   min-width: 44px;
   min-height: 44px;
+  box-shadow: none;
 }

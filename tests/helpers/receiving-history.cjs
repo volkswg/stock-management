@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'flat-ai-name-button-before.json');
   data = restore(name, data, 'ai-name-sparkles-before.json');
   data = restore(name, data, 'compact-identification-ai-name-before.json');
   data = restore(name, data, 'movement-product-picker-toolbar-before.json');

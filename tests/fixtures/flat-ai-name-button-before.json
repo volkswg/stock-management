@@ -1,0 +1,20 @@
+{
+  "edits": {
+    "src/modules/orders/ui/orderItemCatalogue.module.css": {
+      "afterSha256": "bdd98b0a31d2a235c9521ad0af21a2d43e073f23adced6305693b8dd094be9f6",
+      "beforeSha256": "60aa29672ae98982d4b308815babe71f949d677e28f9064e6f825f62fea3f3ad",
+      "inverse": [
+        {
+          "start": 54,
+          "count": 1,
+          "before": ".aiNameControls > :global(.ant-btn) {\n"
+        },
+        {
+          "start": 58,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

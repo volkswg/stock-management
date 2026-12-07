@@ -44,10 +44,15 @@ async function verify(browser,width){
   assert.ok(Math.abs(inputBox.x+inputBox.width-buttonBox.x)<=2,'Input and AI button are joined without a gap');
   assert.ok(Math.abs(inputBox.y-buttonBox.y)<=1&&Math.abs(inputBox.height-buttonBox.height)<=1,'Input and AI button have the same height');
   assert.ok(buttonBox.width>=44&&buttonBox.height>=44&&buttonBox.x+buttonBox.width<=Math.min(width,dialogBox.x+dialogBox.width),`AI button fits with a full touch target at ${width}px: ${JSON.stringify({inputBox,buttonBox,dialogBox})}`);
+  await dialog.getByRole('textbox',{name:'Product details for AI',exact:true}).click();
+  assert.equal(await suggest.evaluate(button=>getComputedStyle(button).boxShadow),'none','The attached button must not cast a line below the input');
   assert.equal(await create.isDisabled(),true);
   await name.focus();
   await page.keyboard.press('Tab');
-  assert.equal(await suggest.evaluate(button=>document.activeElement===button),true);
+  assert.equal(await suggest.evaluate(button=>{
+   const style=getComputedStyle(button);
+   return document.activeElement===button&&button.matches(':focus-visible')&&style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>0;
+  }),true,'Keyboard focus stays clearly visible');
   await page.keyboard.press('Enter');
   await page.waitForFunction(value=>document.querySelector('[role="dialog"] input[placeholder="Enter a product name"]')?.value===value,suggestion);
   assert.equal(await create.isEnabled(),true);
@@ -58,7 +63,7 @@ async function verify(browser,width){
   assert.equal(await name.inputValue(),manual);
   assert.deepEqual(requests.map(r=>[r.orderId,r.itemId,r.currentName]),[[orderId,itemId,''],[orderId,itemId,manual]]);
   assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
-  console.log(`PASS ${width}px: joined two-sparkle control, keyboard activation, autofill, manual entry and no auto-save`);
+  console.log(`PASS ${width}px: joined two-sparkle control, no button shadow, keyboard focus, autofill and no auto-save`);
  }finally{await context.close();}
 }
 
