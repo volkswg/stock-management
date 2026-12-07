@@ -13,6 +13,7 @@
 .movementNavigator :global(.ant-btn) { min-height: 44px; min-width: 76px; font-weight: 600; }
 .movementNavigator .navigationHint { grid-column: 1 / -1; text-align: left; }
 .alert { margin-bottom: 18px; }
+.addItemAction { min-height: 44px; margin-bottom: 16px; }
 .shopSummary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 20px 0 12px; background: #fff; border: 1px solid #e1e5e2; border-radius: 14px; padding: 16px 0; }
 .shopSummary > div { display: grid; gap: 5px; padding: 0 18px; border-right: 1px solid #e9eeeb; }
 .shopSummary > div:last-child { border: 0; }

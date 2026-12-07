@@ -1,0 +1,68 @@
+{
+  "edits": {
+    "src/app/movements/[id]/MovementDetailPage.tsx": {
+      "beforeSha256": "a80514cc8d8ccd4f5c7486e42b09ccb10398cdb329a827eaf7f1d0e23bc509f9",
+      "afterSha256": "f28567d14b2556a3389ee97c1068933826c439d5ae90aa9cf0497417f946f568",
+      "inverse": [
+        {
+          "start": 9,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 35,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 80,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 197,
+          "count": 1,
+          "before": "  const destinationLocked = destinationBusy || destinationSelecting || destinationOpen || pendingDestination !== null;\n"
+        },
+        {
+          "start": 441,
+          "count": 14,
+          "before": ""
+        }
+      ]
+    },
+    "src/app/movements/[id]/movementDetail.module.css": {
+      "beforeSha256": "0d2c815a7594fdd7526a36162eccaeef7883bf49e8d37bc020116e0309d49109",
+      "afterSha256": "409c3ce82efb0f0d54353f4052149eb85eae5bba7f25bc5aa53f191c0250c2bb",
+      "inverse": [
+        {
+          "start": 15,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "tools/migration/verify-build.sh": {
+      "beforeSha256": "100e6e42e3b5863109c2b55de5a5c90f671370c3ec03975814ebd3688851f9aa",
+      "afterSha256": "6f5c40bfce7dd8024537cf9cc48899e173b6745ba427e91fef364715da867a12",
+      "inverse": [
+        {
+          "start": 25,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/acceptance.sh": {
+      "beforeSha256": "fe9d007879ebf9bb38ce82bd6c294491d903c2521637c72159545854df37f4a5",
+      "afterSha256": "7755dd0fad3cc2b390aba259bb93b97370f54d21ed6667546699ccb152a4a3d4",
+      "inverse": [
+        {
+          "start": 363,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

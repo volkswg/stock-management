@@ -23,6 +23,7 @@ routes=json.loads(manifest.read_bytes())
 additions=['/api/products/route','/api/products/[id]/route','/api/orders/[id]/items/[itemId]/product/route','/products/page','/products/[id]/page','/api/orders/[id]/receiving/route','/api/stock/locations/route','/api/products/[id]/stock/route','/api/movements/[id]/items/[itemId]/stock-transfer/route','/api/products/[id]/inventory/route']
 additions.append('/api/movements/[id]/destination/route')
 additions.append('/api/products/name-suggestion/route')
+additions.append('/api/movements/[id]/items/route')
 for route in additions:
  assert routes.pop(route,None)=='app'+route+'.js',route
 # All pre-existing route entries must still match the immutable baseline.
