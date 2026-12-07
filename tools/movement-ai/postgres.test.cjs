@@ -19,13 +19,18 @@ const req=(slot, opts={})=>new Request(origin+'/api/movements/'+master+'/items/'
 });
 const {POST,GET}=require('../../src/app/api/movements/[id]/items/[itemId]/product-suggestion/route.ts');
 const candidate='UAT-TRANSFER-AI-CHAIR-BLUE';
-let calls=[], quota=false, mutate=false;
+let calls=[], quota=false, mutate=false, replyFailure;
 global.fetch = async (url, request) => {
  assert.equal(url.href,'https://synthetic.trycloudflare.com/movement-suggestions');
  assert.equal(request.headers.Authorization,'Bearer '+'a'.repeat(64));
  const payload=JSON.parse(request.body);
  calls.push(payload);
  if(quota)return new Response(null,{status:429});
+ if(replyFailure) {
+  const {status, ...details}=replyFailure;
+  return Response.json({phase:payload.phase,source:'stock-movement-bridge',challenge:request.headers['X-Stock-Movement-AI-Challenge'],
+   rawProviderMessage:'Private input https://example.invalid must never be returned',...details},{status});
+ }
  if(mutate)await owner.query('UPDATE stock_operational.movement_details SET "productImageMediaId"=NULL WHERE id=$1',[ids('D')]);
  const value=payload.phase==='rank' ? [payload.candidates.find(c=>c.label.includes(candidate)).id,'99999999'] :
    { code:payload.photo.endsWith('/red-label.png')?'UAT-TRANSFER-AI-CHAIR-RED':'',terms:['chair'] };
@@ -102,4 +107,33 @@ test('production catalogue ranks matched active rows only, with no UAT leakage o
  assert.ok(ranked.every(row=>!row.productCode.startsWith('UAT-')&&row.productCode!=='OLD-222'));
  assert.deepEqual(await read({code:'NO-SUCH-SKU',terms:['no such term']},'production'),[]);
  assert.ok((await read({code:'CHAIR-111',terms:[]},'preview')).every(row=>row.productCode.startsWith('UAT-TRANSFER-AI-')));
+});
+
+test('returns explicit photo or engine errors and never exposes upstream text or retries the bridge',async()=>{
+ const before=calls.length;
+ try {
+  replyFailure={status:504,error:'photo_download_timeout',photoKind:'movement'};
+  const download=await POST(req('C'),ctx('C'));
+  assert.equal(download.status,504);
+  assert.deepEqual(await download.json(),{
+   error:'Google Drive timed out while downloading the movement photo, even after a retry. The AI engine was not called for this step.',
+   code:'photo_download_timeout',errorSource:'photo_download',phase:'clues',
+  });
+  replyFailure={status:502,error:'engine_rejected',engineHttpStatus:400};
+  const engine=await POST(req('C'),ctx('C'));
+  assert.equal(engine.status,502);
+  assert.deepEqual(await engine.json(),{
+   error:'The AI engine rejected the request while reading the movement photo (HTTP 400).',
+   code:'engine_rejected',errorSource:'ai_engine',phase:'clues',engineHttpStatus:400,
+  });
+  replyFailure={status:429,error:'engine_rate_limit',engineHttpStatus:429};
+  const rate=await POST(req('C'),ctx('C'));
+  assert.equal(rate.status,429);
+  assert.equal((await rate.json()).errorSource,'ai_engine');
+  replyFailure={status:504,error:'engine_timeout',challenge:'wrong'};
+  const bad=await POST(req('C'),ctx('C'));
+  assert.equal(bad.status,502);
+  assert.equal((await bad.json()).errorSource,'ai_bridge');
+  assert.equal(calls.length-before,4,'Each failure performs only the original request');
+ } finally { replyFailure=undefined; }
 });

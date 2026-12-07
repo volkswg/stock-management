@@ -1,7 +1,7 @@
 import { authorizeStaging } from "@/composition/postgres/route";
 import { PersistenceFailure } from "@/infrastructure/persistence/postgres/database";
 import { movementAIIdsAllowed } from "@/modules/inventory/movement-ai-contracts";
-import { MovementAICapacityExceeded, movementAIConnection, MovementAIUnavailable, runMovementAI } from "@/modules/inventory/movement-ai-server";
+import { MovementAICapacityExceeded, movementAIConnection, MovementAIServiceError, MovementAIUnavailable, runMovementAI } from "@/modules/inventory/movement-ai-server";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -32,6 +32,10 @@ export async function POST(request: Request, { params }: Context) {
     return Response.json(await runMovementAI(connection, id, itemId), { headers });
   } catch (error) {
     if (error instanceof MovementAIUnavailable) return failure(error.message, error.status);
+    if (error instanceof MovementAIServiceError) return Response.json({
+      error: error.message, code: error.code, errorSource: error.errorSource,
+      phase: error.phase, ...(error.engineHttpStatus !== undefined ? { engineHttpStatus: error.engineHttpStatus } : {}),
+    }, { status: error.status, headers });
     if (error instanceof MovementAICapacityExceeded) return failure("The AI limit was reached or the bridge is busy. Search manually.", 429);
     if (error instanceof PersistenceFailure) return failure("AI suggestions are unavailable. Search manually.", error.status);
     return failure("AI couldn’t compare this photo right now. Search manually.", 502);

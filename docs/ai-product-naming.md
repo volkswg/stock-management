@@ -115,3 +115,20 @@ The existing Confirm product action still owns the write. Preserve settings
 and keep LINE running. Before activation, verify preview/production route
 separation, rejected requests, the source binding and the exact app rollback.
 Do not verify by sending live photos to the model.
+
+
+### Movement AI download and engine failures
+
+The movement sidecar now downloads the approved Drive thumbnails before it
+starts an OpenClaw request. It retries a transient image download once, follows
+only the existing two Google image hosts, and checks image type and size.
+A failed download does not reserve a model call. The sidecar does not retry
+model calls, including ambiguous timeouts. Inventra distinguishes Drive photo
+failures from engine rejections/timeouts, the bridge being unreachable, and
+quota limits. Error responses expose only a safe reason, step and engine HTTP
+status when known, never raw provider text or photo links.
+
+The Mac release must install both `tools/movement-ai-bridge.mjs` and
+`tools/movement-ai-photos.mjs`. Restart only the movement-sidecar instance with
+its existing port, credential files and quota database. No tunnel, LINE or
+database change is needed. Use a fake image fetch and fake gateway for checks.

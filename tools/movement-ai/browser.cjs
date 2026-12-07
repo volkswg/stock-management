@@ -27,6 +27,10 @@ async function verify(browser, width) {
       calls++;
       assert.equal(req.postData(), null);
       if (calls === 3) return route.fulfill({ status: 429, json: { error: 'The AI limit was reached or the bridge is busy. Search manually.' } });
+      if (calls === 4) return route.fulfill({ status: 504, json: {
+        error: 'The AI engine timed out while comparing the product photos.',
+        code: 'engine_timeout', errorSource: 'ai_engine', phase: 'rank',
+      } });
       return route.fulfill({ json: {
         suggestions: calls === 1 ? [synthetic] : [],
         usage: { calls: calls, inputTokens: 410, outputTokens: 52 },
@@ -75,8 +79,10 @@ async function verify(browser, width) {
     await dialog.getByText('No clear match. Search Product Master manually.').waitFor();
     await suggest.click();
     await dialog.getByText('The AI limit was reached or the bridge is busy. Search manually.').waitFor();
+    await suggest.click();
+    await dialog.getByText('The AI engine timed out while comparing the product photos.').waitFor();
     assert.equal(await dialog.getByRole('combobox',{name:'Product Master'}).isEnabled(),true);
-    assert.equal(calls,3);
+    assert.equal(calls,4);
     assert.deepEqual(errors,[]);
     assert.deepEqual(blocked,[],'No record changes or provider calls');
     console.log(`PASS ${width}px: compare, no auto-link, no-match and quota fallback`);
