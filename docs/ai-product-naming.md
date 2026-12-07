@@ -68,7 +68,7 @@ immediate isolation and redeploy with `STOCK_PRODUCT_NAME_ENABLED=false`.
 
 ## Movement identification preview
 
-Movement Detail offers **Suggest product with AI** for synthetic movement and
+Movement Detail offers **Suggest with AI** for synthetic movement and
 catalogue fixtures in the protected movement-AI UAT preview. It reads a saved
 movement photo, looks for a visible product code, then compares up to five
 candidate photos only when needed. Results are suggestions. The usual

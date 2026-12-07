@@ -63,8 +63,16 @@ async function verify(browser, width) {
     else field=page.locator('div.ant-card').filter({hasText:'Case A · Readable SKU'}).getByRole('button',{name:'Identify product',exact:true});
     await field.click();
     const dialog = page.getByRole('dialog',{name:'Identify restock product'});
-    const suggest=dialog.getByRole('button',{name:'Suggest product with AI'});
-    await suggest.waitFor();
+    const picker=dialog.getByRole('combobox',{name:'Product Master'});
+    const suggest=dialog.getByRole('button',{name:/Suggest with AI/});
+    const comparison=dialog.getByRole('group',{name:'Photo comparison'});
+    await suggest.click({trial:true}); // Wait for the opening animation without making an AI request.
+    const [pickerBox,suggestBox,comparisonBox,dialogBox]=await Promise.all([
+      picker.boundingBox(),suggest.boundingBox(),comparison.boundingBox(),dialog.boundingBox(),
+    ]);
+    assert.ok(Math.abs(pickerBox.y+pickerBox.height/2-suggestBox.y-suggestBox.height/2)<=4,'Search and AI share one row');
+    assert.ok(pickerBox.x+pickerBox.width<=suggestBox.x&&suggestBox.x+suggestBox.width<=Math.min(width,dialogBox.x+dialogBox.width),'Both controls fit without overlap');
+    assert.ok(suggestBox.y+suggestBox.height<comparisonBox.y,'The picker row comes before the photo comparison');
     await suggest.click();
     const result=dialog.getByRole('button',{name:/Folding chair.*Red/});
     await result.waitFor();
@@ -81,16 +89,24 @@ async function verify(browser, width) {
     await dialog.getByText('The AI limit was reached or the bridge is busy. Search manually.').waitFor();
     await suggest.click();
     await dialog.getByText('The AI engine timed out while comparing the product photos.').waitFor();
-    assert.equal(await dialog.getByRole('combobox',{name:'Product Master'}).isEnabled(),true);
+    assert.equal(await picker.isEnabled(),true);
+    await picker.fill('Folding');
+    const option=page.getByRole('option',{name:/Folding chair.*Red/});
+    await option.click({trial:true});
+    const menu=page.locator('.ant-select-dropdown:visible');
+    const menuBox=await menu.boundingBox();
+    assert.ok(menuBox.width>=Math.min(280,width-64)&&menuBox.x>=0&&menuBox.x+menuBox.width<=width,`Results fit at ${width}px: ${JSON.stringify(menuBox)}`);
+    await option.click();
+    assert.equal(await confirm.isEnabled(),true);
     assert.equal(calls,4);
     assert.deepEqual(errors,[]);
     assert.deepEqual(blocked,[],'No record changes or provider calls');
-    console.log(`PASS ${width}px: compare, no auto-link, no-match and quota fallback`);
+    console.log(`PASS ${width}px: inline picker, comparison, manual search and AI error handling`);
   } finally { await context.close(); }
 }
 
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.STOCK_CHROMIUM_EXECUTABLE,headless:true});
- try { await verify(browser,390); await verify(browser,1280); }
+ try { await verify(browser,320); await verify(browser,390); await verify(browser,1280); }
  finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

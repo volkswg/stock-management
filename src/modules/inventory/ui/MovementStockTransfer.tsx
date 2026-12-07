@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState} from 'react';
 import {PictureOutlined} from '@ant-design/icons';
 import {Alert,Button,Image,Input,Modal,Popconfirm,Select,Space,Tag,Typography} from 'antd';
 import {searchCatalogue} from '@/modules/products/browser';
@@ -39,6 +39,7 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
   const [aiResult,setAIResult]=useState<MovementAIResult>();
   const aiFlight=useRef<AbortController|null>(null);
   const flight=useRef(false);
+  const pickerId=useId();
   const path=transferPath(master,item);
   useEffect(()=>{
     if(!identifying||!open||pending)return;
@@ -124,10 +125,27 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
         {pending?<Alert type="warning" showIcon title="A previous save needs confirmation. Retry its unchanged request."/>:null}
         {pending?<Button type="primary" loading={busy} disabled={disabled} onClick={()=>void command('retry')}>Retry saved transfer</Button>:null}
         {!pending&&review&&identifying?<>
+          {!posted?<div className={styles.picker}>
+            <label htmlFor={pickerId}>Product Master</label>
+            <div className={styles.pickerControls}>
+              <Select<string,ProductOption> id={pickerId} className={styles.pickerSelect} aria-label="Product Master"
+                showSearch={{filterOption:false,onSearch:setQuery}} value={choice}
+                disabled={busy||disabled} placeholder="Search products"
+                virtual={false} listHeight={240} popupMatchSelectWidth={false}
+                classNames={{popup:{root:styles.pickerPopup}}}
+                options={pickerOptions.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' · '),photo:drivePhotoPreview(product.imageUrl,96).preview}))}
+                optionRender={({data})=><span className={styles.option}>
+                  <ProductOptionPhoto key={data.photo} source={data.photo}/>
+                  <span className={styles.label}>{data.label}</span>
+                </span>}
+                onChange={setChoice}/>
+              {aiEnabled&&requestPhoto?<Button className={styles.pickerSuggest} onClick={()=>void suggest()}
+                loading={aiBusy} disabled={busy||disabled}>Suggest with AI</Button>:null}
+            </div>
+          </div>:null}
           <Typography.Text type="secondary">Use the staff request photo to identify the matching Product Master record. Saving a match does not move stock.</Typography.Text>
           {!posted?<>
-            {aiEnabled&&requestPhoto?<div className={styles.aiSuggestions}>
-              <Button onClick={()=>void suggest()} loading={aiBusy} disabled={busy||disabled}>Suggest product with AI</Button>
+            {aiEnabled&&requestPhoto&&(aiError||aiResult)?<div className={styles.aiSuggestions}>
               {aiError?<Alert showIcon type="warning" title={aiError}/>:null}
               {aiResult?<>
                 {aiResult.suggestions.length ? <div className={styles.aiCandidates} aria-label="Possible Product Master matches">
@@ -147,15 +165,6 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
               </>:null}
             </div>:null}
             {searchError?<Alert type="error" showIcon title={searchError}/>:null}
-            <label>Product Master<Select<string,ProductOption> aria-label="Product Master" showSearch={{filterOption:false,onSearch:setQuery}} value={choice}
-              disabled={busy||disabled} style={{width:'100%'}} placeholder="Search name, code or variant"
-              virtual={false} listHeight={240}
-              options={pickerOptions.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' · '),photo:drivePhotoPreview(product.imageUrl,96).preview}))}
-              optionRender={({data})=><span className={styles.option}>
-                <ProductOptionPhoto key={data.photo} source={data.photo}/>
-                <span className={styles.label}>{data.label}</span>
-              </span>}
-              onChange={setChoice}/></label>
           </>:<Alert type="info" showIcon title="Reverse the posted transfer before changing the product."/>}
           <div className={styles.comparison} data-expanded={expandedCompare} role="group" aria-label="Photo comparison">
             <div><Typography.Text strong>Staff request photo</Typography.Text>

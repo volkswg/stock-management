@@ -1,3 +1,31 @@
+.picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.pickerControls {
+  display: flex;
+  gap: 8px;
+}
+
+.pickerControls .pickerSelect {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.pickerControls .pickerSuggest {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 12px;
+}
+
+.pickerPopup {
+  min-width: min(280px, calc(100vw - 64px));
+  max-width: min(520px, calc(100vw - 64px));
+}
+
 .option {
   display: flex;
   align-items: center;
@@ -56,6 +84,5 @@
 }
 
 .aiSuggestions, .aiCandidates { display: grid; gap: 8px; margin-bottom: 8px; }
-.aiSuggestions > :global(.ant-btn) { justify-self: start; min-height: 44px; }
 .aiCandidates > :global(.ant-btn) { height: auto; min-height: 44px; justify-content: flex-start; white-space: normal; text-align: left; }
 .aiUsage { font-size: 12px; }
