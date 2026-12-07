@@ -145,8 +145,6 @@ async function readRevision(): Promise<string> {
   if (result.rowCount !== 1) throw new PersistenceFailure();
   return `"stock-v2-${result.rows[0].revision}"`;
 }
-export function activeDatabase() { return currentTransaction(); }
-
 // Call only after the original raw-body HMAC check and JSON validation.
 // Validate the raw batch, since the legacy parser filters malformed entries.
 export function assertProductionLineCutoff(rawBody: Buffer): void {

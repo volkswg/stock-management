@@ -1,0 +1,134 @@
+{
+  "edits": {
+    "src/app/sales/dashboard/salesDashboard.module.css": {
+      "afterSha256": "784e080cdcb28d3a745bc68bbeff6ddde50400847f78ffe919af67a5ea556e5c",
+      "beforeSha256": "f238576d498a16c0c6b5a077a638870c3e741612f8003d51a7cb4d866e1bc086",
+      "inverse": [
+        {
+          "start": 178,
+          "count": 0,
+          "before": ".pointValue,\n"
+        },
+        {
+          "start": 183,
+          "count": 0,
+          "before": "}\n\n.pointValue {\n  fill: #334039;\n  font-size: 10px;\n  font-weight: 700;\n"
+        }
+      ]
+    },
+    "src/app/timesheets/tracker/timesheetTracker.module.css": {
+      "afterSha256": "41d0efe3299e3b0765abe54419eef56d65aacff4c638e22bd8dfea8f57b497a5",
+      "beforeSha256": "bb66a5e9c415f8bbc4f8bab8e9f001c2032ba8abf49fde57713d980f852d733f",
+      "inverse": [
+        {
+          "start": 103,
+          "count": 0,
+          "before": ".completedIcon {\n  color: #157347;\n  font-size: 18px;\n}\n\n.leaveIcon {\n  color: #ad6800;\n  font-size: 18px;\n}\n\n"
+        }
+      ]
+    },
+    "src/composition/postgres/route.ts": {
+      "afterSha256": "634f062d4ccb701180984ab7678bb8532b63f6bf996d33123899f52b8ab9474d",
+      "beforeSha256": "6b8d34d7634bf8b38b3308b7109dda961af899e82a9b872ca4d1966beb099fff",
+      "inverse": [
+        {
+          "start": 147,
+          "count": 0,
+          "before": "export function activeDatabase() { return currentTransaction(); }\n\n"
+        }
+      ]
+    },
+    "src/modules/hr/infrastructure/postgres/employee-directory-reader.ts": {
+      "afterSha256": "b4b4a5bd9cde6f0c32d5127b2dd527f068fcac8c63dbb04e3316de780cfe3bca",
+      "beforeSha256": "9c70f0fd3c276bcef25de4ae9240a124ad723682235c88b4b3f15072d7bf59b8",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 1,
+          "before": "  constructor(private readonly storage: Pick<Storage, \"employees\">, private readonly unavailableError: () => Error) {}\n"
+        }
+      ]
+    },
+    "src/modules/hr/server.ts": {
+      "afterSha256": "582cbd7f4ba46f88c07dc7c18839257c950af74cb7967f4501f012c779edf64b",
+      "beforeSha256": "108c8499629c0daec71901fe8e610bbf55bd4c7931e72b403b23c8635c98d753",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": "export function readEmployeeDirectory({ storage, unavailableError }: {\n"
+        },
+        {
+          "start": 7,
+          "count": 0,
+          "before": "  unavailableError: () => Error;\n"
+        },
+        {
+          "start": 8,
+          "count": 1,
+          "before": "  return new PostgresEmployeeDirectoryReader(storage, unavailableError).listEmployees();\n"
+        }
+      ]
+    },
+    "src/modules/inventory/server.ts": {
+      "afterSha256": "ca11a9bec38efe5d4ddf5c5273c27cae243d94b83abf8098e5321d473c0d9907",
+      "beforeSha256": "aa22d95402eb92d37c5a735564c1e1913eaa33c122c94104fd3a7c7a03cf213c",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 0,
+          "before": "import { StockAdjustmentError } from \"./domain/adjustment-rules\";\n"
+        },
+        {
+          "start": 13,
+          "count": 1,
+          "before": "    return executeListAdjustmentEmployees({ listEmployees: () => readEmployeeDirectory({ storage: service, unavailableError: () => new StockAdjustmentError(\"Employee storage headers do not match.\", 503) }) });\n"
+        }
+      ]
+    },
+    "src/modules/orders/rules.ts": {
+      "afterSha256": "abf42de68c9c4654ce19fccd8088d7ec8113a5b42c742ede1d252575ff65cb4e",
+      "beforeSha256": "1ca6a8ad5a7a18a8e2370cd8f5a9c694209a9f0c19197afa69668167c1377698",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 0,
+          "before": "export function isOrderImageUploadState(state: OrderStatus | undefined): boolean {\n    return (state === OrderStatus.WaitingForBillImage ||\n        state === OrderStatus.WaitingForProductImage);\n}\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/orderListFormat.ts": {
+      "afterSha256": "4d90d3f08d196ca02909a19f27b65f90a2ba8339e51305e63a768e4df1258956",
+      "beforeSha256": "a805594028d00c7d813b3d24dd5874330a55f06d6deeccd2c36293b50812b967",
+      "inverse": [
+        {
+          "start": 17,
+          "count": 0,
+          "before": "export function formatOrderDate(value: string): string {\n  if (!value) return \"—\";\n\n  const date = new Date(value);\n  if (Number.isNaN(date.getTime())) return value;\n\n  return new Intl.DateTimeFormat(\"en-GB\", {\n    dateStyle: \"medium\",\n    timeStyle: \"short\",\n  }).format(date);\n}\n\n"
+        }
+      ]
+    },
+    "tests/shipments-read-seam.test.mjs": {
+      "afterSha256": "f0aa2b68739e3509213ad0a6ca844fd49e62c355ea438347287a0db0956b9308",
+      "beforeSha256": "fa682c6472858bc5a1ad1abd769b81c0323a9843b3af6f0a460d82a30f1c79e8",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 1,
+          "before": "import { shipmentServices, fakeShipmentSheets, shipmentRow, shipmentRoutes, shipmentParams } from \"./helpers/shipments.mjs\";\n"
+        }
+      ]
+    },
+    "tools/product-uat/postgres.test.cjs": {
+      "afterSha256": "d43edc2ba724b69999e7e3611a5cabc89b3199e2c7f530ebe71b3b02133d5616",
+      "beforeSha256": "3552cc27243513f830efdd8be200a0d829bdb9e6fcabaaa51e7b11704580ee40",
+      "inverse": [
+        {
+          "start": 16,
+          "count": 1,
+          "before": "const {createOrderItemCatalogue,OrderCatalogueError}=require('../../src/modules/orders/product-catalogue-server.ts');\n"
+        }
+      ]
+    }
+  }
+}
