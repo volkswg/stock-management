@@ -46,10 +46,11 @@ function ProductPhotoPreview({ photo, onClose, afterClose }: {
   const [failed, setFailed] = useState(false);
   const { preview, driveViewer } = drivePhotoPreview(photo.source, 1600);
   return <Modal centered destroyOnHidden open={photo.open} title={`${photo.title} photo preview`}
-    width="min(980px, calc(100vw - 24px))" footer={null} onCancel={onClose} afterClose={afterClose}>
+    width="min(1180px, calc(100vw - 16px))" className={styles.photoPreviewDialog}
+    classNames={{container:styles.photoPreviewContainer}} footer={null} onCancel={onClose} afterClose={afterClose}>
     <div className={gallery.nativeImagePreviewLayout}>
       {preview && !failed ? <div className={gallery.nativeImagePreview}>
-        <img src={preview} alt={`${photo.title} product photo`} className={gallery.nativeImage}
+        <img src={preview} alt={`${photo.title} product photo`} className={`${gallery.nativeImage} ${styles.previewImage}`}
           onError={() => setFailed(true)} />
       </div> : <p role="status">Photo preview unavailable.</p>}
       {driveViewer && <Button type="link" className={styles.openPreviewInDrive} href={driveViewer}
