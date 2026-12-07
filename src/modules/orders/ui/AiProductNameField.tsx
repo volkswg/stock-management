@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Alert, Button, Input, Typography } from "antd";
+import { StarOutlined } from "@ant-design/icons";
+import { Alert, Button, Input, Space, Typography } from "antd";
 import styles from "./orderItemCatalogue.module.css";
 
 type Props = {
@@ -20,6 +21,7 @@ type State = { input: string } & (
 );
 
 const unavailable = "AI suggestion unavailable. You can still enter a name manually.";
+const suggestLabel = "Suggest name with AI";
 
 export function AiProductNameField({ name, variant, orderId, itemId, imageUrl, disabled, onChange }: Props) {
   const nameId = useId();
@@ -87,14 +89,13 @@ export function AiProductNameField({ name, variant, orderId, itemId, imageUrl, d
   return (
     <div className={styles.aiName}>
       <label htmlFor={nameId}>Product name</label>
-      <div className={styles.aiNameControls}>
-        <Input id={nameId} value={name} maxLength={200} disabled={disabled}
+      <Space.Compact block className={styles.aiNameControls}>
+        <Input id={nameId} value={name} placeholder="Enter a product name" maxLength={200} disabled={disabled}
           onChange={event => { cancelSuggestion(); onChange(event.target.value); }} />
-        <Button htmlType="button" disabled={disabled || !canSuggest || current?.kind === "loading"}
-          loading={current?.kind === "loading"} onClick={() => void getSuggestion()}>
-          Suggest name with AI
-        </Button>
-      </div>
+        <Button type="primary" htmlType="button" icon={<StarOutlined aria-hidden={true} />}
+          aria-label={suggestLabel} title={suggestLabel} disabled={disabled || !canSuggest || current?.kind === "loading"}
+          loading={current?.kind === "loading"} onClick={() => void getSuggestion()} />
+      </Space.Compact>
       {photo && <Typography.Text type="secondary">AI uses this order item’s photo.</Typography.Text>}
       <label htmlFor={detailsId}>Product details for AI</label>
       <Input id={detailsId} value={details} maxLength={200} disabled={disabled}

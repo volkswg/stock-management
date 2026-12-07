@@ -1,7 +1,8 @@
 # AI product naming in production
 
 The Create product dialog can suggest a Thai name from the saved order item
-photo. When enabled, the feature follows the app’s existing access policy.
+photo. Select the star beside Product name to request a suggestion. When
+enabled, the feature follows the app’s existing access policy.
 The route reads the order item in a read-only transaction and uses the saved
 Drive image. The action returns an editable draft. The usual Create and link
 action saves the product.
@@ -72,7 +73,7 @@ Movement Detail offers **Suggest with AI** for synthetic movement and
 catalogue fixtures in the protected movement-AI UAT preview. It reads a saved
 movement photo, looks for a visible product code, then compares up to five
 candidate photos only when needed. Results are suggestions. The usual
-**Confirm product** action is the only save, and the preview does not allow
+**Link product** action is the only save, and the preview does not allow
 stock posting, LINE events, or uploads. The UAT preview uses only those synthetic records.
 
 Run the independent Mac sidecar with `node tools/movement-ai-bridge.mjs`. Use
@@ -92,7 +93,7 @@ token counts. An exact SKU uses one call, and a reused in-memory result uses non
 
 The synthetic UAT set contains a readable red chair SKU, a blue folding chair
 without text, an unlisted object and an unclear photo. The last two should
-normally say **No clear match**. These illustrations establish the workflow,
+normally say **No match. Search manually.** These illustrations establish the workflow,
 not real-world accuracy. Real test photos must be user-approved and added to
 the scoped UAT fixtures. No live provider calls are required for offline checks.
 
@@ -111,7 +112,7 @@ its own persistent quota database. Keep the daily cap at 30 **model calls**
 unless reviewed separately. Production reads real saved Drive thumbnails and
 active catalog candidates only. It returns no suggestion if the text/SKU
 lookup finds no candidate rather than comparing arbitrary catalog photos.
-The existing Confirm product action still owns the write. Preserve settings
+The Link product action still owns the write. Preserve settings
 and keep LINE running. Before activation, verify preview/production route
 separation, rejected requests, the source binding and the exact app rollback.
 Do not verify by sending live photos to the model.

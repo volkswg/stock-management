@@ -79,7 +79,10 @@ test('the draft product name is only saved by the existing Create and link actio
 function aiField(initialName=''){
  const requests=[];const values=[];let props;
  const h=componentHarness('src/modules/orders/ui/AiProductNameField.tsx',{
-  load:(file,options)=>{let id=0;return load(file,{...options,imports:{...options.imports,react:{...options.imports.react,useId:()=>':ai-'+(id++)+':'} }});},
+  load:(file,options)=>{let id=0;return load(file,{...options,imports:{...options.imports,
+   react:{...options.imports.react,useId:()=>':ai-'+(id++)+':'},
+   antd:new Proxy(options.imports.antd,{get:(target,key)=>key==='Space'?{Compact:'Space.Compact'}:target[key]}),
+  }});},
   globals:{fetch:(path,options)=>new Promise(resolve=>{requests.push({path,options,resolve});})},
  });
  props={name:initialName,variant:'',orderId:'o',itemId:'7',imageUrl:original.imageUrl,disabled:false,
@@ -87,7 +90,7 @@ function aiField(initialName=''){
  h.mount(h.module.AiProductNameField,props);
  const draw=()=>h.render(h.module.AiProductNameField,props);
  const input=()=>elements(draw(),'Input')[0];
- const button=()=>elements(draw(),'Button').find(e=>e.props.children==='Suggest name with AI');
+ const button=()=>elements(draw(),'Button').find(e=>e.props['aria-label']==='Suggest name with AI');
  return {h,draw,input,button,requests,values,set(next){props={...props,...next};draw();}};
 }
 test('a successful AI result fills the editable name immediately without a second action',async()=>{
@@ -99,9 +102,19 @@ test('a successful AI result fills the editable name immediately without a secon
  assert.equal(b.input().props.value,'ชามข้าวสีเขียว');assert.equal(b.input().props.disabled,false);
  assert.deepEqual(b.values,['ชามข้าวสีเขียว']);
  assert.equal(b.button().props.loading,false);
- assert.deepEqual(plain(elements(b.draw(),'Button').map(e=>e.props.children)),['Suggest name with AI']);
+ assert.deepEqual(plain(elements(b.draw(),'Button').map(e=>e.props['aria-label'])),['Suggest name with AI']);
  b.input().props.onChange({target:{value:'ชามสีเขียวทรงกลม'}});
  assert.equal(b.input().props.value,'ชามสีเขียวทรงกลม');assert.equal(b.requests.length,1);
+ b.h.unmount();
+});
+test('the name input shares one compact control with an accessible star button',()=>{
+ const b=aiField();
+ const [compact]=elements(b.draw(),'Space.Compact');assert.ok(compact);
+ assert.deepEqual(plain(compact.props.children.map(child=>typeof child.type==='string'?child.type:child.type.name)),['Input','Button']);
+ const button=b.button().props;
+ assert.equal(button.icon.type,'StarOutlined');assert.equal(button.icon.props['aria-hidden'],true);
+ assert.equal(button.htmlType,'button');assert.equal(button.children,undefined);
+ assert.equal(button.title,'Suggest name with AI');assert.equal(b.requests.length,0);
  b.h.unmount();
 });
 test('late suggestions cannot overwrite typing or fill a changed or closed form',async()=>{
