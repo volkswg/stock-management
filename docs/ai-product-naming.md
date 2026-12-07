@@ -58,8 +58,9 @@ and charges each accepted model attempt against its persistent quota.
 
 Use a synthetic order in isolated staging to verify a real Drive photo,
 optional details, a Thai result, manual entry after failure, and quota
-exhaustion. Check that a changed photo returns a refresh message and that
-accepting the draft leaves saving to Create and link. Follow the
+exhaustion. Check that a changed photo returns a refresh message and that the
+suggestion fills the editable Product name field without saving it. Create and
+link still saves the product. Follow the
 [application release procedure](database-migration.md#cloud-application-only-release)
 for the exact reviewed source, then do a separately authorized release check
 on the intended host. To disable the feature, stop the dedicated bridge for

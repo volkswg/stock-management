@@ -58,7 +58,7 @@ test('an unlinked item opens the same dropdown; product creation stays an explic
  const b=setup({...original,product:null});await b.ready();await b.click('Link product');assert.equal(elements(b.tree,'Modal')[0].props.title,'Select linked product');assert.equal(select(b).props.value,undefined);assert.ok(footer(b,'Save link').props.disabled);assert.equal(elements(b.tree,'Input').length,0);
  await b.click('Create new product');assert.equal(elements(b.tree,'Select').length,0);assert.equal(elements(b.tree,'Modal')[0].props.title,'Create product');assert.deepEqual(plain(elements(b.tree,'Input').map(i=>i.props.value)),['','ORIGINAL','']);footer(b,'Choose existing product').props.onClick();await b.ready();assert.ok(select(b));
 });
-test('the Preview name suggestion updates the draft name and requires the existing Create and link action to save',async()=>{
+test('the draft product name is only saved by the existing Create and link action',async()=>{
  const b=setup({...original,product:null},{},true);
  await b.ready();await b.click('Link product');
  assert.equal(elements(b.tree,'AiProductNameField').length,0);
@@ -75,6 +75,56 @@ test('the Preview name suggestion updates the draft name and requires the existi
   mode:'create',product:{productName:'Green Stoneware Rice Bowl',productCode:'ORIGINAL',variant:''},
   useItemImage:true,confirmSimilar:false,expectedRevision:'8',
  });
+});
+function aiField(initialName=''){
+ const requests=[];const values=[];let props;
+ const h=componentHarness('src/modules/orders/ui/AiProductNameField.tsx',{
+  load:(file,options)=>{let id=0;return load(file,{...options,imports:{...options.imports,react:{...options.imports.react,useId:()=>':ai-'+(id++)+':'} }});},
+  globals:{fetch:(path,options)=>new Promise(resolve=>{requests.push({path,options,resolve});})},
+ });
+ props={name:initialName,variant:'',orderId:'o',itemId:'7',imageUrl:original.imageUrl,disabled:false,
+  onChange(value){values.push(value);props={...props,name:value};}};
+ h.mount(h.module.AiProductNameField,props);
+ const draw=()=>h.render(h.module.AiProductNameField,props);
+ const input=()=>elements(draw(),'Input')[0];
+ const button=()=>elements(draw(),'Button').find(e=>e.props.children==='Suggest name with AI');
+ return {h,draw,input,button,requests,values,set(next){props={...props,...next};draw();}};
+}
+test('a successful AI result fills the editable name immediately without a second action',async()=>{
+ const b=aiField();b.button().props.onClick();
+ assert.equal(b.button().props.loading,true);
+ const [r]=b.requests;assert.equal(r.path,'/api/products/name-suggestion');assert.equal(r.options.method,'POST');
+ assert.equal(JSON.parse(r.options.body).itemId,'7');
+ r.resolve(Response.json({suggestion:'  ชามข้าวสีเขียว  '}));await flush();
+ assert.equal(b.input().props.value,'ชามข้าวสีเขียว');assert.equal(b.input().props.disabled,false);
+ assert.deepEqual(b.values,['ชามข้าวสีเขียว']);
+ assert.equal(b.button().props.loading,false);
+ assert.deepEqual(plain(elements(b.draw(),'Button').map(e=>e.props.children)),['Suggest name with AI']);
+ b.input().props.onChange({target:{value:'ชามสีเขียวทรงกลม'}});
+ assert.equal(b.input().props.value,'ชามสีเขียวทรงกลม');assert.equal(b.requests.length,1);
+ b.h.unmount();
+});
+test('late suggestions cannot overwrite typing or fill a changed or closed form',async()=>{
+ const b=aiField('Original draft');b.button().props.onClick();
+ b.input().props.onChange({target:{value:'My manual name'}});
+ assert.equal(b.requests[0].options.signal.aborted,true);
+ b.requests[0].resolve(Response.json({suggestion:'Old result'}));await flush();
+ assert.equal(b.input().props.value,'My manual name');
+ b.button().props.onClick();b.set({variant:'Large'});
+ assert.equal(b.requests[1].options.signal.aborted,true);
+ b.requests[1].resolve(Response.json({suggestion:'Wrong variant'}));await flush();
+ assert.equal(b.input().props.value,'My manual name');assert.equal(b.button().props.loading,false);
+ b.button().props.onClick();b.h.unmount();
+ assert.equal(b.requests[2].options.signal.aborted,true);
+ b.requests[2].resolve(Response.json({suggestion:'Closed form'}));await flush();
+ assert.deepEqual(b.values,['My manual name']);
+});
+test('a rejected or invalid suggestion preserves the manual name and re-enables the button',async()=>{
+ const b=aiField('Keep this name');b.button().props.onClick();
+ b.requests[0].resolve(Response.json({suggestion:'   '}));await flush();
+ assert.equal(b.input().props.value,'Keep this name');assert.deepEqual(b.values,[]);
+ assert.match(elements(b.draw(),'Alert')[0].props.title,/enter a name manually/);
+ assert.equal(b.button().props.disabled,false);b.h.unmount();
 });
 test('a background label refresh does not advance the open selector item revision',async()=>{
  const b=setup();await open(b);select(b).props.onChange('2');b.setCurrent({...original,revision:'99',product:other});b.h.render(b.h.module.OrderItemCatalogue,{...b.props,reloadVersion:1});await b.ready();assert.equal(select(b).props.value,'2');footer(b,'Save link').props.onClick();await b.ready();assert.equal(b.calls.find(c=>c.type==='link').input.expectedRevision,'8');

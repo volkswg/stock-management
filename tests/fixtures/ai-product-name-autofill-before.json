@@ -1,0 +1,97 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "beforeSha256": "606a0292ea637a5847a8df937df9839bb7c731015d6732a610940223a532eaed",
+      "afterSha256": "8c5978a6a2e49cb7938fcfc1bdddeef08bec9d64d326e45bfc3b813a62ee966d",
+      "inverse": [
+        {
+          "start": 60,
+          "count": 3,
+          "before": "exhaustion. Check that a changed photo returns a refresh message and that\naccepting the draft leaves saving to Create and link. Follow the\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/AiProductNameField.tsx": {
+      "beforeSha256": "9256a0129f59851c4b10bea948630695723c80ecabea457e89e1b8d6f8486ffe",
+      "afterSha256": "aec94d66076f4207f8b001b2363a08d61825c8fa7d4a0c23b628703105472df6",
+      "inverse": [
+        {
+          "start": 19,
+          "count": 0,
+          "before": "  | { kind: \"suggestion\"; name: string }\n"
+        },
+        {
+          "start": 30,
+          "count": 0,
+          "before": "  useEffect(() => () => activeRequest.current?.abort(), []);\n\n"
+        },
+        {
+          "start": 36,
+          "count": 9,
+          "before": ""
+        },
+        {
+          "start": 60,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 62,
+          "count": 1,
+          "before": "        if (!controller.signal.aborted) setState({ input, kind: \"error\", message: \"AI couldn\u2019t read this order item\u2019s photo. You can still enter a name manually.\" });\n"
+        },
+        {
+          "start": 66,
+          "count": 1,
+          "before": "        if (!controller.signal.aborted) setState({ input, kind: \"error\", message: \"AI suggestions are busy or have reached their limit. Try again later or enter a name manually.\" });\n"
+        },
+        {
+          "start": 70,
+          "count": 1,
+          "before": "        if (!controller.signal.aborted) setState({ input, kind: \"error\", message: \"Reopen the dialog to use the updated order photo.\" });\n"
+        },
+        {
+          "start": 75,
+          "count": 1,
+          "before": "      if (!controller.signal.aborted) setState({ input, kind: \"suggestion\", name: result.suggestion });\n"
+        },
+        {
+          "start": 79,
+          "count": 4,
+          "before": "      if (activeRequest.current === controller) activeRequest.current = null;\n"
+        },
+        {
+          "start": 90,
+          "count": 2,
+          "before": "        <Input id={nameId} value={name} maxLength={200} disabled={disabled} onChange={event => onChange(event.target.value)} />\n"
+        },
+        {
+          "start": 101,
+          "count": 1,
+          "before": "        onChange={event => setDetails(event.target.value)} />\n"
+        },
+        {
+          "start": 105,
+          "count": 0,
+          "before": "        {current?.kind === \"suggestion\" && (\n          <div className={styles.aiNameControls}>\n            <Typography.Text>{current.name}</Typography.Text>\n            <Button htmlType=\"button\" disabled={disabled} onClick={() => { onChange(current.name); setState(undefined); }}>\n              Use this name\n            </Button>\n          </div>\n        )}\n"
+        }
+      ]
+    },
+    "tests/native-postgres/product-catalogue-ui.test.mjs": {
+      "beforeSha256": "d3dbbd0bc1685ba71b4667da4923e69bf241a1ff4383abaf3392828625aff43a",
+      "afterSha256": "1f0eb91a94eea3db6f48af737d69af671c8f4ea1868669b9bb03c8c52f50ed4e",
+      "inverse": [
+        {
+          "start": 60,
+          "count": 1,
+          "before": "test('the Preview name suggestion updates the draft name and requires the existing Create and link action to save',async()=>{\n"
+        },
+        {
+          "start": 77,
+          "count": 50,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

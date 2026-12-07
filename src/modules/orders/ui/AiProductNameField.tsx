@@ -17,7 +17,6 @@ type Props = {
 type State = { input: string } & (
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "suggestion"; name: string }
 );
 
 const unavailable = "AI suggestion unavailable. You can still enter a name manually.";
@@ -29,14 +28,21 @@ export function AiProductNameField({ name, variant, orderId, itemId, imageUrl, d
   const [state, setState] = useState<State>();
   const activeRequest = useRef<AbortController | null>(null);
 
-  useEffect(() => () => activeRequest.current?.abort(), []);
-
   const currentName = name.trim();
   const productDetails = details.trim();
   const photo = imageUrl.trim();
   const input = JSON.stringify({ orderId, itemId, details: productDetails, currentName, variant: variant.trim(), imageUrl: photo });
   const current = state?.input === input ? state : undefined;
   const canSuggest = Boolean(photo) || productDetails.length >= 8 || currentName.length >= 8;
+
+  // A late response must not fill a different item or a changed form.
+  useEffect(() => () => activeRequest.current?.abort(), [input, disabled]);
+
+  function cancelSuggestion() {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    setState(undefined);
+  }
 
   async function getSuggestion() {
     activeRequest.current?.abort();
@@ -52,25 +58,29 @@ export function AiProductNameField({ name, variant, orderId, itemId, imageUrl, d
         signal: controller.signal,
       });
       const result = await response.json();
+      if (controller.signal.aborted) return;
       if (result?.code === "product_photo_unavailable") {
-        if (!controller.signal.aborted) setState({ input, kind: "error", message: "AI couldn’t read this order item’s photo. You can still enter a name manually." });
+        setState({ input, kind: "error", message: "AI couldn’t read this order item’s photo. You can still enter a name manually." });
         return;
       }
       if (response.status === 429 && result?.code === "product_name_busy") {
-        if (!controller.signal.aborted) setState({ input, kind: "error", message: "AI suggestions are busy or have reached their limit. Try again later or enter a name manually." });
+        setState({ input, kind: "error", message: "AI suggestions are busy or have reached their limit. Try again later or enter a name manually." });
         return;
       }
       if (response.status === 409 && result?.code === "product_photo_changed") {
-        if (!controller.signal.aborted) setState({ input, kind: "error", message: "Reopen the dialog to use the updated order photo." });
+        setState({ input, kind: "error", message: "Reopen the dialog to use the updated order photo." });
         return;
       }
       if (!response.ok || typeof result?.suggestion !== "string" ||
           !result.suggestion.trim() || result.suggestion.length > 200) throw new Error("Invalid suggestion");
-      if (!controller.signal.aborted) setState({ input, kind: "suggestion", name: result.suggestion });
+      onChange(result.suggestion.trim());
     } catch {
       if (!controller.signal.aborted) setState({ input, kind: "error", message: unavailable });
     } finally {
-      if (activeRequest.current === controller) activeRequest.current = null;
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        setState(previous => previous?.kind === "loading" ? undefined : previous);
+      }
     }
   }
 
@@ -78,7 +88,8 @@ export function AiProductNameField({ name, variant, orderId, itemId, imageUrl, d
     <div className={styles.aiName}>
       <label htmlFor={nameId}>Product name</label>
       <div className={styles.aiNameControls}>
-        <Input id={nameId} value={name} maxLength={200} disabled={disabled} onChange={event => onChange(event.target.value)} />
+        <Input id={nameId} value={name} maxLength={200} disabled={disabled}
+          onChange={event => { cancelSuggestion(); onChange(event.target.value); }} />
         <Button htmlType="button" disabled={disabled || !canSuggest || current?.kind === "loading"}
           loading={current?.kind === "loading"} onClick={() => void getSuggestion()}>
           Suggest name with AI
@@ -88,18 +99,10 @@ export function AiProductNameField({ name, variant, orderId, itemId, imageUrl, d
       <label htmlFor={detailsId}>Product details for AI</label>
       <Input id={detailsId} value={details} maxLength={200} disabled={disabled}
         placeholder={photo ? "Optional details, such as size or material" : "e.g. Muted green glazed stoneware rice bowl, 14 cm"}
-        onChange={event => setDetails(event.target.value)} />
+        onChange={event => { cancelSuggestion(); setDetails(event.target.value); }} />
       <div aria-live="polite">
         {current?.kind === "loading" && <Typography.Text type="secondary">Generating a suggestion…</Typography.Text>}
         {current?.kind === "error" && <Alert type="warning" showIcon title={current.message} />}
-        {current?.kind === "suggestion" && (
-          <div className={styles.aiNameControls}>
-            <Typography.Text>{current.name}</Typography.Text>
-            <Button htmlType="button" disabled={disabled} onClick={() => { onChange(current.name); setState(undefined); }}>
-              Use this name
-            </Button>
-          </div>
-        )}
       </div>
     </div>
   );
