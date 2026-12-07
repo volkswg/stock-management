@@ -40,3 +40,23 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.aiName {
+  display: grid;
+  gap: 6px;
+}
+
+.aiNameControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  .aiNameControls {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}

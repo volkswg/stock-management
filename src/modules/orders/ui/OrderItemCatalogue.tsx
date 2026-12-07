@@ -10,6 +10,7 @@ import {
  CatalogueRequestError,itemCataloguePath,pendingCatalogueRequest,
  readItemCatalogue,retryItemCatalogue,saveItemCatalogue,searchCatalogue,
 } from './catalogue-api';
+import {AiProductNameField} from './AiProductNameField';
 import styles from './orderItemCatalogue.module.css';
 
 const empty:ProductInput={productCode:'',productName:'',variant:''};
@@ -28,6 +29,7 @@ export function OrderItemCatalogue({orderId,itemId,onSaved,reloadVersion=0}:Prop
  const [pending,setPending]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [stale,setStale]=useState(false),[needsRefresh,setNeedsRefresh]=useState(false),[duplicateReview,setDuplicateReview]=useState(false);
  const [searching,setSearching]=useState(false);
+ const [aiNameSuggestion,setAiNameSuggestion]=useState(false);
  const saving=useRef(false),serial=useRef(0),searchSerial=useRef(0),scope=itemCataloguePath(orderId,itemId);
 
  useEffect(()=>{
@@ -42,6 +44,16 @@ export function OrderItemCatalogue({orderId,itemId,onSaved,reloadVersion=0}:Prop
   }
   void load();return()=>controller.abort();
  },[orderId,itemId,scope,reloadVersion]);
+
+ useEffect(()=>{
+  if(!open||view!=='create')return;
+  const controller=new AbortController();
+  void fetch('/api/products/name-suggestion',{cache:'no-store',signal:controller.signal})
+   .then(async response=>response.ok&&(await response.json()).enabled===true)
+   .then(enabled=>{if(!controller.signal.aborted)setAiNameSuggestion(enabled);})
+   .catch(()=>{if(!controller.signal.aborted)setAiNameSuggestion(false);});
+  return()=>controller.abort();
+ },[open,view]);
 
  const loadDialog=async(requested?:View)=>{
   const currentSerial=++serial.current;++searchSerial.current;setSearching(false);setBusy(true);setError('');
@@ -138,7 +150,9 @@ export function OrderItemCatalogue({orderId,itemId,onSaved,reloadVersion=0}:Prop
       <Button disabled={blocked} onClick={()=>{setFields({...empty,productCode:item.productCode});setView('create');setError('');setConfirm(false);setDuplicateReview(false);}}>Create new product</Button>
       {item.product?<Popconfirm title="Unlink this product?" description="The catalogue product and original order data will be kept." disabled={blocked} onConfirm={()=>act(()=>saveItemCatalogue(orderId,itemId,{mode:'link',productId:null,expectedRevision:item.revision}))}><Button disabled={blocked}>Unlink product</Button></Popconfirm>:null}
      </>:<>
-      <label>Product name<Input aria-label="Product name" value={fields.productName} maxLength={200} disabled={blocked} onChange={e=>change('productName',e.target.value)}/></label>
+      {aiNameSuggestion ? <AiProductNameField name={fields.productName} variant={fields.variant} orderId={orderId} itemId={itemId} imageUrl={item.imageUrl} disabled={blocked}
+        onChange={value=>change('productName',value)}/> :
+        <label>Product name<Input aria-label="Product name" value={fields.productName} maxLength={200} disabled={blocked} onChange={e=>change('productName',e.target.value)}/></label>}
       <label>Product code<Input aria-label="Product code" value={fields.productCode} maxLength={100} disabled={blocked} onChange={e=>change('productCode',e.target.value)}/></label>
       <label>Variant<Input aria-label="Product variant" value={fields.variant} maxLength={100} disabled={blocked} onChange={e=>change('variant',e.target.value)}/></label>
       <Checkbox checked={useImage} disabled={blocked||!item.imageUrl} onChange={e=>setUseImage(e.target.checked)}>Use this item’s existing photo</Checkbox>

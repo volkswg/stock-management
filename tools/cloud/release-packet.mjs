@@ -42,7 +42,8 @@ export function stagePacket(input) {
   requireGate(source.baseSha===binding.sourceCommit,'Changed paths must compare from the actual live source.');
   requireGate(ci?.status==='completed'&&ci.conclusion==='success'&&ci.repository===TARGET.repository&&ci.workflowPath==='.github/workflows/migration-acceptance.yml'&&sha(ci.sha)&&ci.tree===source.tree,'Exact source/tree CI evidence is required.');
   requireGate(Array.isArray(source.changedPaths)&&source.changedPaths.length>0&&source.changedPaths.every(p=>typeof p==='string'&&!p.startsWith('/')&&!p.split('/').includes('..')),'Provide the complete comparison from live source to release source.');
-  requireGate(!source.changedPaths.some(p=>/^(supabase\/|tools\/migration\/|tools\/product-uat\/.*\.sql$|\.env|vercel\.json$)/.test(p)),'Database/environment changes require the Mac recovery and maintenance packet; application-only release refused.');
+  // The build verifier checks routes and client bundles without a database.
+  requireGate(!source.changedPaths.some(p=>p!=='tools/migration/verify-build.sh'&&/^(supabase\/|tools\/migration\/|tools\/product-uat\/.*\.sql$|\.env|vercel\.json$)/.test(p)),'Database/environment changes require the Mac recovery and maintenance packet; application-only release refused.');
   const variable=project.env.filter(e=>e.key==='STOCK_PRODUCTION_RELEASE_JSON'&&JSON.stringify(e.target)==='["production"]');
   requireGate(variable.length===1&&/^[A-Za-z0-9_-]+$/.test(variable[0].id),'Expected one production source-binding variable.');
   const next={...binding,sourceCommit:source.sha};

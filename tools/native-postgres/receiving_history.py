@@ -14,6 +14,7 @@ def edits():
 
 def before_receiving(name, data):
     from unused_compatibility_history import edits as historical_edits, restore
+    data = restore(name, data, historical_edits("ai-product-naming-before.json").get(name))
     data = restore(name, data, historical_edits("orders-list-photo-preview-before.json").get(name))
     data = restore(name, data, historical_edits("movement-larger-photo-comparison-before.json").get(name))
     data = restore(name, data, historical_edits("movement-product-picker-thumbnails-before.json").get(name))

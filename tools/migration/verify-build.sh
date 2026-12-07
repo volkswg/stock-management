@@ -22,6 +22,7 @@ manifest=Path('.next/server/app-paths-manifest.json')
 routes=json.loads(manifest.read_bytes())
 additions=['/api/products/route','/api/products/[id]/route','/api/orders/[id]/items/[itemId]/product/route','/products/page','/products/[id]/page','/api/orders/[id]/receiving/route','/api/stock/locations/route','/api/products/[id]/stock/route','/api/movements/[id]/items/[itemId]/stock-transfer/route','/api/products/[id]/inventory/route']
 additions.append('/api/movements/[id]/destination/route')
+additions.append('/api/products/name-suggestion/route')
 for route in additions:
  assert routes.pop(route,None)=='app'+route+'.js',route
 # All pre-existing route entries must still match the immutable baseline.
@@ -29,7 +30,7 @@ assert hashlib.sha256(json.dumps(routes,indent=2).encode()).hexdigest()=='32f92c
 chunks=list(Path('.next/static').rglob('*.js'))
 for path in chunks:
  text=path.read_text()
- for private in ['STOCK_DATABASE_URL','STOCK_STAGING_AUTH_TOKEN','STOCK_TARGET_ISOLATION_ID','stock_operational','postgres://','postgresql://']:
+ for private in ['STOCK_DATABASE_URL','STOCK_STAGING_AUTH_TOKEN','STOCK_TARGET_ISOLATION_ID','STOCK_PRODUCT_NAME_TOKEN','STOCK_PREVIEW_PRODUCT_NAME_TOKEN','stock_operational','postgres://','postgresql://']:
   assert private not in text,(path,private)
 print(json.dumps({'sourceMatches':True,'existingRoutesUnchanged':True,'approvedNewRoutes':len(additions),'clientChunksChecked':len(chunks),'privateDatabaseStrings':0}))
 PY
