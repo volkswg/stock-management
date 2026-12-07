@@ -1,0 +1,211 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "afterSha256": "fcf2cb060795963bffae35354e06dfd56a47216c46e8f1f1ed87e094031adf7b",
+      "beforeSha256": "d80599c60684608e2ef82e824b88432c80bb3d8377cdc632b4b5d24026569d62",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 2,
+          "before": "photo. When enabled, the feature follows the app’s existing access policy.\n"
+        },
+        {
+          "start": 75,
+          "count": 1,
+          "before": "**Confirm product** action is the only save, and the preview does not allow\n"
+        },
+        {
+          "start": 95,
+          "count": 1,
+          "before": "normally say **No clear match**. These illustrations establish the workflow,\n"
+        },
+        {
+          "start": 114,
+          "count": 1,
+          "before": "The existing Confirm product action still owns the write. Preserve settings\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/MovementStockTransfer.tsx": {
+      "afterSha256": "32ea0452a3f3ab86e8a3f4ccb4414d3fc363a5ab49b24265a45796a5399ab7fc",
+      "beforeSha256": "0887eb9b0190c5c52f74e0fa0d2afac62c577d1ec6d060312625730d38213f91",
+      "inverse": [
+        {
+          "start": 120,
+          "count": 1,
+          "before": "    <Modal title={identifying?'Identify restock product':'Stock transfer'} open={open} width={expandedCompare?880:undefined}\n"
+        },
+        {
+          "start": 124,
+          "count": 2,
+          "before": "        {pending?<Alert type=\"warning\" showIcon title=\"A previous save needs confirmation. Retry its unchanged request.\"/>:null}\n        {pending?<Button type=\"primary\" loading={busy} disabled={disabled} onClick={()=>void command('retry')}>Retry saved transfer</Button>:null}\n"
+        },
+        {
+          "start": 145,
+          "count": 0,
+          "before": "          <Typography.Text type=\"secondary\">Use the staff request photo to identify the matching Product Master record. Saving a match does not move stock.</Typography.Text>\n"
+        },
+        {
+          "start": 149,
+          "count": 1,
+          "before": "                {aiResult.suggestions.length ? <div className={styles.aiCandidates} aria-label=\"Possible Product Master matches\">\n"
+        },
+        {
+          "start": 158,
+          "count": 1,
+          "before": "                </div>:<Alert showIcon type=\"info\" title=\"No clear match. Search Product Master manually.\"/>}\n"
+        },
+        {
+          "start": 160,
+          "count": 2,
+          "before": "                  {aiResult.reused?'Reused this suggestion. No new model call.':\n                    `${aiResult.usage.calls} AI ${aiResult.usage.calls===1?'call':'calls'}${aiResult.usage.inputTokens===null?' · token usage unavailable':` · ${aiResult.usage.inputTokens} input / ${aiResult.usage.outputTokens} output tokens`}`}\n"
+        },
+        {
+          "start": 166,
+          "count": 1,
+          "before": "          </>:<Alert type=\"info\" showIcon title=\"Reverse the posted transfer before changing the product.\"/>}\n"
+        },
+        {
+          "start": 168,
+          "count": 1,
+          "before": "            <div><Typography.Text strong>Staff request photo</Typography.Text>\n"
+        },
+        {
+          "start": 171,
+          "count": 1,
+          "before": "            <div><Typography.Text strong>Product Master reference</Typography.Text>\n"
+        },
+        {
+          "start": 173,
+          "count": 1,
+          "before": "                <div><Typography.Text type=\"secondary\">{selected?'This product has no reference photo.':review.productLabel??'Choose a product to compare.'}</Typography.Text></div>}</div>\n"
+        },
+        {
+          "start": 175,
+          "count": 1,
+          "before": "          {!posted?<Button type=\"primary\" loading={busy} disabled={!choice||choice===review.productId||disabled} onClick={()=>void command('link')}>Confirm product</Button>:null}\n"
+        },
+        {
+          "start": 201,
+          "count": 1,
+          "before": "        <Button disabled={busy} onClick={()=>void load()}>Refresh details</Button>\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/AiProductNameField.tsx": {
+      "afterSha256": "f4646bd2819692778f3b2c7958e1b45f2b238bed219d869b1c144c6bd0139692",
+      "beforeSha256": "aec94d66076f4207f8b001b2363a08d61825c8fa7d4a0c23b628703105472df6",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 2,
+          "before": "import { Alert, Button, Input, Typography } from \"antd\";\n"
+        },
+        {
+          "start": 23,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 91,
+          "count": 2,
+          "before": "      <div className={styles.aiNameControls}>\n        <Input id={nameId} value={name} maxLength={200} disabled={disabled}\n"
+        },
+        {
+          "start": 94,
+          "count": 4,
+          "before": "        <Button htmlType=\"button\" disabled={disabled || !canSuggest || current?.kind === \"loading\"}\n          loading={current?.kind === \"loading\"} onClick={() => void getSuggestion()}>\n          Suggest name with AI\n        </Button>\n      </div>\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/orderItemCatalogue.module.css": {
+      "afterSha256": "60aa29672ae98982d4b308815babe71f949d677e28f9064e6f825f62fea3f3ad",
+      "beforeSha256": "1e6905a8b95e7402947582ba518b47548af1bae059c2406f61bf65234eec84f0",
+      "inverse": [
+        {
+          "start": 45,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 49,
+          "count": 3,
+          "before": ".aiNameControls {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 8px;\n  overflow-wrap: anywhere;\n"
+        },
+        {
+          "start": 54,
+          "count": 4,
+          "before": "@media (max-width: 420px) {\n  .aiNameControls {\n    grid-template-columns: minmax(0, 1fr);\n    justify-items: start;\n  }\n"
+        }
+      ]
+    },
+    "tests/native-postgres/product-catalogue-ui.test.mjs": {
+      "afterSha256": "48db8af441c146fb9f320002893345d60c6f9224701c6f800e865457bd72599c",
+      "beforeSha256": "1f0eb91a94eea3db6f48af737d69af671c8f4ea1868669b9bb03c8c52f50ed4e",
+      "inverse": [
+        {
+          "start": 81,
+          "count": 4,
+          "before": "  load:(file,options)=>{let id=0;return load(file,{...options,imports:{...options.imports,react:{...options.imports.react,useId:()=>':ai-'+(id++)+':'} }});},\n"
+        },
+        {
+          "start": 92,
+          "count": 1,
+          "before": " const button=()=>elements(draw(),'Button').find(e=>e.props.children==='Suggest name with AI');\n"
+        },
+        {
+          "start": 104,
+          "count": 1,
+          "before": " assert.deepEqual(plain(elements(b.draw(),'Button').map(e=>e.props.children)),['Suggest name with AI']);\n"
+        },
+        {
+          "start": 107,
+          "count": 10,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai/browser.cjs": {
+      "afterSha256": "61cabf27f64601af074bf9b34db2d35617b81c4d8f95e6e8eebb4dc70af8c223",
+      "beforeSha256": "ec46bdf37910156be4c30ffb7a3927bf240f1d77edee5274c0700264fd89680b",
+      "inverse": [
+        {
+          "start": 64,
+          "count": 1,
+          "before": "    const dialog = page.getByRole('dialog',{name:'Identify restock product'});\n"
+        },
+        {
+          "start": 75,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 81,
+          "count": 2,
+          "before": "    await dialog.getByText('1 AI call · 410 input / 52 output tokens',{exact:true}).waitFor();\n    const confirm=dialog.getByRole('button',{name:'Confirm product'});\n"
+        },
+        {
+          "start": 89,
+          "count": 1,
+          "before": "    await dialog.getByText('No clear match. Search Product Master manually.').waitFor();\n"
+        }
+      ]
+    },
+    "tools/stock-transfers/packed-browser.cjs": {
+      "afterSha256": "c317bcfe2e24dc71aece0aa295f71c6d368b64b8eef75ea0208d5f5c42bf83ae",
+      "beforeSha256": "9e476827ea3f7bfad40f5a70e58c7eb4c7677b0975ace5af5dbd5a525f5e0d2b",
+      "inverse": [
+        {
+          "start": 106,
+          "count": 1,
+          "before": "      const dialog=page.getByRole('dialog',{name:'Identify restock product'});\n"
+        },
+        {
+          "start": 152,
+          "count": 1,
+          "before": "      await dialog.getByRole('button',{name:'Confirm product',exact:true}).click();\n"
+        }
+      ]
+    }
+  }
+}

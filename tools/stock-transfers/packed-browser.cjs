@@ -104,7 +104,7 @@ async function verify(browser, width) {
 
     async function link(label, candidate) {
       await page.getByRole('button',{name:label,exact:true}).click();
-      const dialog=page.getByRole('dialog',{name:'Identify restock product'});
+      const dialog=page.getByRole('dialog',{name:'Identify product',exact:true});
       const chooser=dialog.getByRole('combobox',{name:'Product Master'});
       const comparison=dialog.getByRole('group',{name:'Photo comparison'});
       const staffPhoto=comparison.getByRole('img',{name:'Staff request photo',exact:true});
@@ -150,7 +150,7 @@ async function verify(browser, width) {
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
         assert.equal(await dialog.getByRole('link',{name:'Open in Drive'}).getAttribute('href'),products[0].imageUrl);
       }
-      await dialog.getByRole('button',{name:'Confirm product',exact:true}).click();
+      await dialog.getByRole('button',{name:'Link product',exact:true}).click();
       await dialog.waitFor({state:'hidden'});
       await page.getByRole('link',{name:candidate.productName,exact:true}).waitFor();
     }

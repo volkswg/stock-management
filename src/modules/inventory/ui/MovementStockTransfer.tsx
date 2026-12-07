@@ -118,12 +118,12 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
   const buttonLabel=identifying?(linkedLabel?'Change product':'Identify product'):'Stock transfer';
   return <>
     <Button disabled={disabled} type={identifying&&!linkedLabel?'primary':'default'} onClick={()=>{setOpen(true);void load();}}>{buttonLabel}</Button>
-    <Modal title={identifying?'Identify restock product':'Stock transfer'} open={open} width={expandedCompare?880:undefined}
+    <Modal title={identifying?'Identify product':'Stock transfer'} open={open} width={expandedCompare?880:undefined}
       onCancel={()=>{if(!busy)setOpen(false);}} closable={!busy} footer={null}>
       <Space orientation="vertical" style={{width:'100%'}}>
         {error?<Alert type="error" showIcon title={error}/>:null}
-        {pending?<Alert type="warning" showIcon title="A previous save needs confirmation. Retry its unchanged request."/>:null}
-        {pending?<Button type="primary" loading={busy} disabled={disabled} onClick={()=>void command('retry')}>Retry saved transfer</Button>:null}
+        {pending?<Alert type="warning" showIcon title={identifying?'Previous save pending.':'A previous save needs confirmation. Retry its unchanged request.'}/>:null}
+        {pending?<Button type="primary" loading={busy} disabled={disabled} onClick={()=>void command('retry')}>{identifying?'Retry save':'Retry saved transfer'}</Button>:null}
         {!pending&&review&&identifying?<>
           {!posted?<div className={styles.picker}>
             <label htmlFor={pickerId}>Product Master</label>
@@ -143,12 +143,11 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
                 loading={aiBusy} disabled={busy||disabled}>Suggest with AI</Button>:null}
             </div>
           </div>:null}
-          <Typography.Text type="secondary">Use the staff request photo to identify the matching Product Master record. Saving a match does not move stock.</Typography.Text>
           {!posted?<>
             {aiEnabled&&requestPhoto&&(aiError||aiResult)?<div className={styles.aiSuggestions}>
               {aiError?<Alert showIcon type="warning" title={aiError}/>:null}
               {aiResult?<>
-                {aiResult.suggestions.length ? <div className={styles.aiCandidates} aria-label="Possible Product Master matches">
+                {aiResult.suggestions.length ? <div className={styles.aiCandidates} aria-label="Suggested products">
                   {aiResult.suggestions.map(candidate=>{
                     const label=[candidate.productCode,candidate.productName,candidate.variant].filter(Boolean).join(' · ');
                     return <Button key={candidate.id} aria-pressed={choice===candidate.id} disabled={busy||disabled}
@@ -157,24 +156,24 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
                       <span>{label}</span>
                     </Button>;
                   })}
-                </div>:<Alert showIcon type="info" title="No clear match. Search Product Master manually."/>}
+                </div>:<Alert showIcon type="info" title="No match. Search manually."/>}
                 <Typography.Text type="secondary" className={styles.aiUsage} aria-live="polite">
-                  {aiResult.reused?'Reused this suggestion. No new model call.':
-                    `${aiResult.usage.calls} AI ${aiResult.usage.calls===1?'call':'calls'}${aiResult.usage.inputTokens===null?' · token usage unavailable':` · ${aiResult.usage.inputTokens} input / ${aiResult.usage.outputTokens} output tokens`}`}
+                  {aiResult.reused?'Reused · no AI call':
+                    `${aiResult.usage.calls} AI ${aiResult.usage.calls===1?'call':'calls'}${aiResult.usage.inputTokens===null?'':` · ${aiResult.usage.inputTokens} in / ${aiResult.usage.outputTokens} out tokens`}`}
                 </Typography.Text>
               </>:null}
             </div>:null}
             {searchError?<Alert type="error" showIcon title={searchError}/>:null}
-          </>:<Alert type="info" showIcon title="Reverse the posted transfer before changing the product."/>}
+          </>:<Alert type="info" showIcon title="Reverse the transfer to change the product."/>}
           <div className={styles.comparison} data-expanded={expandedCompare} role="group" aria-label="Photo comparison">
-            <div><Typography.Text strong>Staff request photo</Typography.Text>
+            <div><Typography.Text strong>Request photo</Typography.Text>
               {requestPhoto?<Image width="100%" height={comparisonPhotoHeight} style={{objectFit:'contain'}} src={requestPhoto} alt="Staff request photo"/>:
                 <div><Typography.Text type="secondary">No request photo</Typography.Text></div>}</div>
-            <div><Typography.Text strong>Product Master reference</Typography.Text>
+            <div><Typography.Text strong>Product photo</Typography.Text>
               {selected?.imageUrl?<ProductReferencePhoto key={selected.id+':'+selected.imageUrl} source={selected.imageUrl} height={comparisonPhotoHeight}/>:
-                <div><Typography.Text type="secondary">{selected?'This product has no reference photo.':review.productLabel??'Choose a product to compare.'}</Typography.Text></div>}</div>
+                <div><Typography.Text type="secondary">{selected?'No product photo':review.productLabel??'Select a product'}</Typography.Text></div>}</div>
           </div>
-          {!posted?<Button type="primary" loading={busy} disabled={!choice||choice===review.productId||disabled} onClick={()=>void command('link')}>Confirm product</Button>:null}
+          {!posted?<Button type="primary" loading={busy} disabled={!choice||choice===review.productId||disabled} onClick={()=>void command('link')}>Link product</Button>:null}
         </>:null}
         {!pending&&review&&!identifying?<>
           <Typography.Text strong>{review.from??'Unmapped source'} → {review.to??'Unmapped destination'}</Typography.Text>
@@ -200,7 +199,7 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
             </Popconfirm>
           </>}
         </>:null}
-        <Button disabled={busy} onClick={()=>void load()}>Refresh details</Button>
+        <Button disabled={busy} onClick={()=>void load()}>{identifying?'Refresh':'Refresh details'}</Button>
       </Space>
     </Modal>
   </>;
