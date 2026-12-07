@@ -10,13 +10,8 @@ action saves the product.
 ## Prepare the connector
 
 1. Run the production OpenClaw profile and Node 24 bridge on an always-on
-   Mac or server. For the initial rollout without a domain, run a separate
-   Quick Tunnel with `cloudflared tunnel --url http://127.0.0.1:8790`.
-   If it restarts with a new hostname, update the Production connector URL
-   in Vercel and redeploy. For a stable hostname, configure a named Cloudflare
-   Tunnel and route only `/product-drafts/live` to the loopback bridge.
-   Supervise all three processes.
-   [Quick Tunnel behavior](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+   Mac or server. Use the [shared production tunnel](#shared-production-tunnel)
+   when both product naming and movement identification are enabled.
 2. Bind the OpenClaw gateway to loopback and enable its authenticated
    Chat Completions endpoint. Configure a dedicated agent with tools and
    external channels disabled, a vision-capable model, and URL images limited
@@ -54,7 +49,7 @@ and charges each accepted model attempt against its persistent quota.
 | `STOCK_PRODUCT_NAME_ENABLED` | Set `true` only during the feature rollout |
 | `STOCK_PRODUCT_NAME_ORIGIN` | Exact HTTPS origin of the canonical app, without a trailing slash |
 | `STOCK_PRODUCT_NAME_URL` | HTTPS bridge URL ending in `/product-drafts/live` |
-| `STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL` | Set `true` temporarily to accept the separate production bridge’s Quick Tunnel |
+| `STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL` | Set `true` temporarily to accept the production Quick Tunnel |
 | `STOCK_PRODUCT_NAME_TOKEN` | The bridge token, stored as a Production Secret |
 
 Use a synthetic order in isolated staging to verify a real Drive photo,
@@ -66,6 +61,43 @@ link still saves the product. Follow the
 for the exact reviewed source, then do a separately authorized release check
 on the intended host. To disable the feature, stop the dedicated bridge for
 immediate isolation and redeploy with `STOCK_PRODUCT_NAME_ENABLED=false`.
+
+## Shared production tunnel
+
+Run the two production bridges on the Mac with the port settings below. Each
+bridge uses its own connector token and quota database. The OpenClaw gateway
+and dashboard stay on loopback.
+
+| Bridge | Mac port setting | Vercel Production URL |
+| --- | --- | --- |
+| Product naming | `STOCK_AI_BRIDGE_PORT=8791` | `STOCK_PRODUCT_NAME_URL=https://<tunnel-host>/product-drafts/live` |
+| Movement identification | `STOCK_MOVEMENT_AI_PORT=8793` | `STOCK_MOVEMENT_AI_URL=https://<tunnel-host>/movement-suggestions` |
+
+Start the router, then start one Cloudflare Quick Tunnel pointing to it.
+
+```sh
+node tools/shared-ai-tunnel-router.mjs
+```
+
+```sh
+cloudflared tunnel --url http://127.0.0.1:8794
+```
+
+Run each command in its own terminal or under the Mac's process supervisor.
+The router forwards only the two exact POST paths. Each bridge checks its own
+token. Set both Vercel Production URLs to the issued hostname and keep the two
+production tokens in their existing secret settings. Make both URL updates
+before redeploying so the app switches them together.
+
+If the Quick Tunnel gets a new hostname, update both URLs and redeploy.
+Both features depend on the Mac and the shared tunnel being online. A named
+Cloudflare Tunnel can point to the same router for a stable hostname.
+[Cloudflare Quick Tunnel behavior](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+
+Run the local routing checks with
+`node --test tools/shared-ai-tunnel-router.test.mjs`. During a cutover, use
+synthetic photos to verify both feature responses and check that each path
+rejects the other feature's token before retiring the previous tunnels.
 
 ## Movement identification preview
 
@@ -104,8 +136,8 @@ Enable only the reviewed production build on the canonical Inventra origin.
 The connector uses `STOCK_MOVEMENT_AI_ENABLED=true`, `STOCK_MOVEMENT_AI_ORIGIN`,
 `STOCK_MOVEMENT_AI_URL` (HTTPS `/movement-suggestions`) and a dedicated
 `STOCK_MOVEMENT_AI_TOKEN` stored as a Production Secret. Set
-`STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL=true` only while using the isolated
-temporary hostname. Never share the preview or product-naming connector token.
+`STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL=true` only while using a temporary
+hostname. Use a distinct connector token for each environment and feature.
 
 Run a separate Mac sidecar with `STOCK_MOVEMENT_AI_ENVIRONMENT=production` and
 its own persistent quota database. Keep the daily cap at 30 **model calls**
