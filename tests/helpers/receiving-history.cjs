@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'ai-product-name-autofill-before.json');
   data = restore(name, data, 'ai-product-naming-before.json');
   data = restore(name, data, 'orders-list-photo-preview-before.json');
   data = restore(name, data, 'movement-larger-photo-comparison-before.json');
