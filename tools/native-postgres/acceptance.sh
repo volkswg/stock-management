@@ -361,3 +361,7 @@ STOCK_CURRENT_LOCATION_TYPE=1 native_run np_work_logs tools/work-logs/postgres.t
 # Verify the current Orders filters independently of the pinned scoped-read witness.
 pg createdb -U postgres -T np_receiving_restore np_order_delivery_filters
 STOCK_CURRENT_LOCATION_TYPE=1 native_run np_order_delivery_filters tools/order-list/postgres-delivery-filter.test.cjs
+
+# Verify the browser route on a disposable released schema with mocked Drive.
+pg createdb -U postgres -T np_receiving_restore np_web_movement_item
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_web_movement_item tools/stock-transfers/web-item-postgres.test.cjs

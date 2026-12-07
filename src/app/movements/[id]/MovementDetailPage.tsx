@@ -7,6 +7,7 @@ import {
   DeleteOutlined,
   LeftOutlined,
   MoreOutlined,
+  PlusOutlined,
   ReloadOutlined,
   RightOutlined,
   UploadOutlined,
@@ -32,6 +33,7 @@ import {
 } from "antd";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { AddWebMovementItem } from "@/modules/inventory/ui/AddWebMovementItem";
 import {MovementStockTransfer} from "@/modules/inventory/ui/MovementStockTransfer";
 import { beginMovementDestination, MovementDestinationRequestError, pendingMovementDestination, readMovementDestinations, saveMovementDestination, type PendingMovementDestination } from "@/modules/inventory/ui/movement-destination-client";
 import { maxMovementDestinationItems, type MovementDestinationOptions } from "@/modules/inventory/movement-destination-contracts";
@@ -76,6 +78,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [addItemOpen, setAddItemOpen] = useState(false);
   const [delivering, setDelivering] = useState(false);
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
   const [itemFilter, setItemFilter] = useState<"all" | "missing">("all");
@@ -192,7 +195,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
   const destinationChoices = (destinationOptions?.shops ?? []).filter(shop => shop.id !== currentShop);
   const allSelected = destinationEligible.length > 0 && destinationEligible.every(item => destinationIds.has(item.id));
   const otherEditsBusy = delivering || refreshing || savingIds.size > 0 || uploadingIds.size > 0 || deletingIds.size > 0;
-  const destinationLocked = destinationBusy || destinationSelecting || destinationOpen || pendingDestination !== null;
+  const destinationLocked = addItemOpen || destinationBusy || destinationSelecting || destinationOpen || pendingDestination !== null;
   const navigationBlocked = loading || navigating || otherEditsBusy || destinationLocked || dirtyItemIds.size > 0;
 
   function goToMovement(id?: string) {
@@ -436,6 +439,20 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
           {error ? <Alert className={styles.alert} title={error} showIcon type="error" /> : null}
           {destinationError && !destinationOpen ? <Alert className={styles.alert} title={destinationError} showIcon type="error" /> : null}
           {notice ? <Alert className={styles.alert} title={notice} showIcon type="success" closable={{ onClose: () => setNotice(undefined) }} /> : null}
+          {!loading && !isDelivered && (!error || records.length > 0) ? (
+            <Button className={styles.addItemAction} icon={<PlusOutlined />} disabled={otherEditsBusy || destinationLocked || dirtyItemIds.size > 0}
+              onClick={() => setAddItemOpen(true)}>Add item</Button>
+          ) : null}
+          {addItemOpen ? <AddWebMovementItem key={movementMasterId} movementId={movementMasterId} currentShop={currentShop}
+            checkSaved={async itemId => (await getMovement(movementMasterId)).records.some(record => record.movementId === itemId)}
+            onClose={() => setAddItemOpen(false)}
+            onSaved={shopId => {
+              setAddItemOpen(false);
+              selectShop(shopId);
+              setItemFilter("all");
+              setNotice("Item added. Enter its quantity and identify the product when ready.");
+              void refreshMovement();
+            }} /> : null}
           {loading ? <Card><Skeleton active paragraph={{ rows: 9 }} /></Card> : records.length === 0 ? <Card><Empty description="No records in this movement" /></Card> : (
             <>
               <div className={styles.shopSummary} aria-label="Selected shop summary">
