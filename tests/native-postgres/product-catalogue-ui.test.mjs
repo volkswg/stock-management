@@ -107,12 +107,14 @@ test('a successful AI result fills the editable name immediately without a secon
  assert.equal(b.input().props.value,'ชามสีเขียวทรงกลม');assert.equal(b.requests.length,1);
  b.h.unmount();
 });
-test('the name input shares one compact control with an accessible star button',()=>{
+test('the name input shares one compact control with an accessible two-sparkle button',()=>{
  const b=aiField();
  const [compact]=elements(b.draw(),'Space.Compact');assert.ok(compact);
  assert.deepEqual(plain(compact.props.children.map(child=>typeof child.type==='string'?child.type:child.type.name)),['Input','Button']);
  const button=b.button().props;
- assert.equal(button.icon.type,'StarOutlined');assert.equal(button.icon.props['aria-hidden'],true);
+ assert.equal(button.icon.type,'svg');assert.equal(button.icon.props['data-icon'],'sparkles');
+ assert.equal(button.icon.props['aria-hidden'],'true');assert.equal(button.icon.props.focusable,'false');
+ assert.equal(elements(button.icon,'path').length,2);
  assert.equal(button.htmlType,'button');assert.equal(button.children,undefined);
  assert.equal(button.title,'Suggest name with AI');assert.equal(b.requests.length,0);
  b.h.unmount();

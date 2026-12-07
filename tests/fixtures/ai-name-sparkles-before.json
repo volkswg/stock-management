@@ -1,0 +1,52 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "afterSha256": "7d55449372da5d49a44284e9296bbad224b984db461d6a8eb12bb5335f048db8",
+      "beforeSha256": "fcf2cb060795963bffae35354e06dfd56a47216c46e8f1f1ed87e094031adf7b",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": "photo. Select the star beside Product name to request a suggestion. When\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/AiProductNameField.tsx": {
+      "afterSha256": "699f2e2a28ab21804d9e365adb088c9fcd59c936c1b5bb1310bb4c287d4f2cc8",
+      "beforeSha256": "f4646bd2819692778f3b2c7958e1b45f2b238bed219d869b1c144c6bd0139692",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 0,
+          "before": "import { StarOutlined } from \"@ant-design/icons\";\n"
+        },
+        {
+          "start": 23,
+          "count": 7,
+          "before": ""
+        },
+        {
+          "start": 100,
+          "count": 1,
+          "before": "        <Button type=\"primary\" htmlType=\"button\" icon={<StarOutlined aria-hidden={true} />}\n"
+        }
+      ]
+    },
+    "tests/native-postgres/product-catalogue-ui.test.mjs": {
+      "afterSha256": "03220021464bde2376f9c3cae979f3f713ce7eac3889cba68d961a83cde8f186",
+      "beforeSha256": "48db8af441c146fb9f320002893345d60c6f9224701c6f800e865457bd72599c",
+      "inverse": [
+        {
+          "start": 109,
+          "count": 1,
+          "before": "test('the name input shares one compact control with an accessible star button',()=>{\n"
+        },
+        {
+          "start": 114,
+          "count": 3,
+          "before": " assert.equal(button.icon.type,'StarOutlined');assert.equal(button.icon.props['aria-hidden'],true);\n"
+        }
+      ]
+    }
+  }
+}
