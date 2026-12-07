@@ -365,3 +365,7 @@ STOCK_CURRENT_LOCATION_TYPE=1 native_run np_order_delivery_filters tools/order-l
 # Verify the browser route on a disposable released schema with mocked Drive.
 pg createdb -U postgres -T np_receiving_restore np_web_movement_item
 STOCK_CURRENT_LOCATION_TYPE=1 native_run np_web_movement_item tools/stock-transfers/web-item-postgres.test.cjs
+
+# Read-only AI route on the current catalogue and transfer schema with a fake bridge.
+pg createdb -U postgres -T np_receiving_restore np_movement_ai
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_movement_ai tools/movement-ai/postgres.test.cjs

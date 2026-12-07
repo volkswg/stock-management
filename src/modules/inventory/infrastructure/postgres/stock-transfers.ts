@@ -71,14 +71,19 @@ export async function reviewTransfer(master:string,item:string) {
   await installed();return review(master,item);
 }
 async function uatProduct(productId:string){
-  if(process.env.STOCK_UAT_HOSTED_BROWSER!=='reviewed-preview-product-uat-v1')return;
+  const mode=process.env.STOCK_UAT_HOSTED_BROWSER;
+  const ai=mode==='reviewed-preview-movement-ai-uat-v1';
+  if(!ai&&mode!=='reviewed-preview-product-uat-v1')return;
   const permitted=await currentTransaction().query(
-    `SELECT id FROM stock_operational.products WHERE id=$1::bigint AND "productCode" LIKE 'UAT-TRANSFER-%'`,[productId]);
+    `SELECT id FROM stock_operational.products WHERE id=$1::bigint AND starts_with("productCode",$2)`,[productId,ai?'UAT-TRANSFER-AI-':'UAT-TRANSFER-']);
   if(permitted.rowCount!==1)throw new TransferError('Choose a synthetic UAT-TRANSFER Product Master record.',409);
 }
 export async function mutateTransfer(master:string,item:string,input:Record<string,unknown>) {
   await installed();
   const {mode,revision,expectedPostingId,note}=input;
+  if (process.env.STOCK_UAT_HOSTED_BROWSER === 'reviewed-preview-movement-ai-uat-v1' && mode !== 'link') {
+    throw new TransferError('This UAT preview only allows confirming a synthetic product link.',405);
+  }
   if(typeof mode!=='string'||!['link','unlink','post','reverse'].includes(mode)||typeof revision!=='string'||!/^\d{1,19}$/.test(revision)
     || (expectedPostingId!==null&&!stockId(expectedPostingId)))throw new TransferError('Refresh and review the movement before continuing.');
   const m=await load(master,item,true), last=await latest(m.itemId);

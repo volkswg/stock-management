@@ -65,3 +65,34 @@ link still saves the product. Follow the
 for the exact reviewed source, then do a separately authorized release check
 on the intended host. To disable the feature, stop the dedicated bridge for
 immediate isolation and redeploy with `STOCK_PRODUCT_NAME_ENABLED=false`.
+
+## Movement identification preview
+
+Movement Detail offers **Suggest product with AI** for synthetic movement and
+catalogue fixtures in the protected movement-AI UAT preview. It reads a saved
+movement photo, looks for a visible product code, then compares up to five
+candidate photos only when needed. Results are suggestions. The usual
+**Confirm product** action is the only save, and the preview does not allow
+stock posting, LINE events, or uploads. Production has no activation setting
+or live route access to this feature in this change.
+
+Run the independent Mac sidecar with `node tools/movement-ai-bridge.mjs`. Use
+the existing UAT OpenClaw gateway, a distinct connector token, and a private
+SQLite file separate from product naming. Configuration uses
+`STOCK_MOVEMENT_AI_TOKEN_FILE`, `STOCK_MOVEMENT_AI_GATEWAY_TOKEN_FILE`,
+`STOCK_MOVEMENT_AI_QUOTA_DB`, `STOCK_MOVEMENT_AI_PORT` (8792), and
+`STOCK_MOVEMENT_AI_GATEWAY_PORT` (19790). `STOCK_MOVEMENT_AI_DAILY_LIMIT`
+(default 30, UTC) and `STOCK_MOVEMENT_AI_MINUTE_LIMIT` (default 4) count
+model attempts, not button clicks. A comparison can consume two calls.
+The preview injects only deployment-scoped `STOCK_PREVIEW_MOVEMENT_AI_URL`
+(the dedicated HTTPS `/movement-suggestions` endpoint) and
+`STOCK_PREVIEW_MOVEMENT_AI_TOKEN`, with
+`STOCK_UAT_HOSTED_BROWSER=reviewed-preview-movement-ai-uat-v1`. No project-wide
+or production credentials are needed. Test usage is shown when the gateway reports
+token counts. An exact SKU uses one call, and a reused in-memory result uses none.
+
+The synthetic UAT set contains a readable red chair SKU, a blue folding chair
+without text, an unlisted object and an unclear photo. The last two should
+normally say **No clear match**. These illustrations establish the workflow,
+not real-world accuracy. Real test photos must be user-approved and added to
+the scoped UAT fixtures. No live provider calls are required for offline checks.

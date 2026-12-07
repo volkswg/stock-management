@@ -54,3 +54,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.aiSuggestions, .aiCandidates { display: grid; gap: 8px; margin-bottom: 8px; }
+.aiSuggestions > :global(.ant-btn) { justify-self: start; min-height: 44px; }
+.aiCandidates > :global(.ant-btn) { height: auto; min-height: 44px; justify-content: flex-start; white-space: normal; text-align: left; }
+.aiUsage { font-size: 12px; }

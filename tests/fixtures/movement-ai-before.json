@@ -1,0 +1,164 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "beforeSha256": "8c5978a6a2e49cb7938fcfc1bdddeef08bec9d64d326e45bfc3b813a62ee966d",
+      "afterSha256": "e93a12be17a83eeb64a66e37b739e981a6114187687604e68e784ae8efb8e42b",
+      "inverse": [
+        {
+          "start": 67,
+          "count": 31,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/postgres/stock-transfers.ts": {
+      "beforeSha256": "889173bab1660b49e03b810ef2aa5cc076201b8704f9a004e7f63495adf1af20",
+      "afterSha256": "142ac309a1f0abac3b69fa8ae14468f3029079fe1ebd16028445227a5f5a1c25",
+      "inverse": [
+        {
+          "start": 73,
+          "count": 3,
+          "before": "  if(process.env.STOCK_UAT_HOSTED_BROWSER!=='reviewed-preview-product-uat-v1')return;\n"
+        },
+        {
+          "start": 77,
+          "count": 1,
+          "before": "    `SELECT id FROM stock_operational.products WHERE id=$1::bigint AND \"productCode\" LIKE 'UAT-TRANSFER-%'`,[productId]);\n"
+        },
+        {
+          "start": 83,
+          "count": 3,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/ui/MovementStockTransfer.tsx": {
+      "beforeSha256": "80d2f1a652674afa5bae0c61fad429e9f3e411ed305d71f2416cca317b436f02",
+      "afterSha256": "347cff2e23c9c4c8de1b6669e0d658b348ef5c3526196f367bbd75ae1cd63f9b",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 37,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 53,
+          "count": 30,
+          "before": ""
+        },
+        {
+          "start": 85,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 113,
+          "count": 2,
+          "before": "  const selected=options.find(product=>product.id===choice);\n"
+        },
+        {
+          "start": 128,
+          "count": 20,
+          "before": ""
+        },
+        {
+          "start": 152,
+          "count": 1,
+          "before": "              options={options.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' \u00b7 '),photo:drivePhotoPreview(product.imageUrl,96).preview}))}\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/movementProductPicker.module.css": {
+      "beforeSha256": "003cda77f53c1f29ae4e223b0053293ae1cf01b9088f95e1d10ad4512917b6c4",
+      "afterSha256": "1e42a54c53e62a984df7771d9211ede422533ae5905370ff5817ea21bdd197e2",
+      "inverse": [
+        {
+          "start": 56,
+          "count": 5,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/products/infrastructure/postgres/catalogue.ts": {
+      "beforeSha256": "69ca4337f1295b123510b98376e2a8bea94e5da58021e8438a993755f9bc983a",
+      "afterSha256": "20da6edb1a41c2c271a8125ddcd1625e6593e80a792be49e572ab7d085739556",
+      "inverse": [
+        {
+          "start": 11,
+          "count": 7,
+          "before": " async search(query:string) {await requireProductSchema();const pattern=query.replace(/[\\\\%_]/g,'\\\\$&')+'%';return (await currentTransaction().query<Product>(select+` WHERE p.\"deletedAt\" IS NULL AND (lower(p.\"productCode\") LIKE lower($1) ESCAPE '\\\\' OR lower(p.\"productName\") LIKE lower($1) ESCAPE '\\\\') ORDER BY p.\"createdAt\" DESC,p.id DESC LIMIT 30`,[pattern])).rows;}\n"
+        }
+      ]
+    },
+    "src/proxy.ts": {
+      "beforeSha256": "9d07d2a75c85b8aa777fa4c5888ea11505bbe58dd8a8e3cb1d3e7b76898480f7",
+      "afterSha256": "2e58eae1827194604c3df87bdec4b76118038ce730c8a5b6a196561865d9d895",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 2,
+          "before": " if(process.env.STOCK_UAT_HOSTED_BROWSER!=='reviewed-preview-product-uat-v1')return NextResponse.next();\n"
+        },
+        {
+          "start": 20,
+          "count": 4,
+          "before": " const read=['GET','HEAD'].includes(method)&&(transferPath||/^(\\/api\\/orders(?:\\/[^/]+)?|\\/api\\/shipments(?:\\/[^/]+)?|\\/api\\/movements(?:\\/[^/]+)?|\\/api\\/products(?:\\/[1-9][0-9]*(?:\\/(?:stock|inventory))?)?|\\/api\\/orders\\/[^/]+\\/items\\/[^/]+\\/product|\\/api\\/orders\\/[^/]+\\/receiving|\\/api\\/stock\\/locations)$/.test(path));\n const write=(method==='PATCH'&&path==='/api/movements/UAT-TRANSFER-DRAFT')||(method==='POST'&&transferPath)||(method==='POST'&&/^\\/api\\/orders\\/[^/]+\\/items\\/[^/]+\\/product$/.test(path))||(['PATCH','DELETE'].includes(method)&&/^\\/api\\/products\\/[1-9][0-9]*$/.test(path))||\n"
+        }
+      ]
+    },
+    "tests/native-postgres/product-uat-gateway.test.cjs": {
+      "beforeSha256": "0cfd9875d5cb351c6cff1f3af9a33402f2ef88d1d2e909246c9625e348e41bba",
+      "afterSha256": "6891d1d41e3b00bd9dad372900164770bbe2e0b29ab5c78a22d461d8aea8f628",
+      "inverse": [
+        {
+          "start": 27,
+          "count": 10,
+          "before": ""
+        }
+      ]
+    },
+    "tools/migration/verify-build.sh": {
+      "beforeSha256": "6f5c40bfce7dd8024537cf9cc48899e173b6745ba427e91fef364715da867a12",
+      "afterSha256": "3abc8a64c08edbe006fdfa81970332fe90965c0552c8e601f68c9fc1363ef1cc",
+      "inverse": [
+        {
+          "start": 26,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 34,
+          "count": 1,
+          "before": " for private in ['STOCK_DATABASE_URL','STOCK_STAGING_AUTH_TOKEN','STOCK_TARGET_ISOLATION_ID','STOCK_PRODUCT_NAME_TOKEN','STOCK_PREVIEW_PRODUCT_NAME_TOKEN','stock_operational','postgres://','postgresql://']:\n"
+        }
+      ]
+    },
+    "tools/native-postgres/acceptance.sh": {
+      "beforeSha256": "7755dd0fad3cc2b390aba259bb93b97370f54d21ed6667546699ccb152a4a3d4",
+      "afterSha256": "aa44b07b4c2aa0154952796a636616a7168df9e43bf94f1fd98bd9c15dc4ee5e",
+      "inverse": [
+        {
+          "start": 367,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/test.mjs": {
+      "beforeSha256": "82a3ccef31068645b5aac2cce1a6299c97cba6fd7c12b0a378dfd34d9944ad50",
+      "afterSha256": "810dbe5bbcbcfb5c33506625cd0de7d84159ef3b61e107e69635f4823ac49e62",
+      "inverse": [
+        {
+          "start": 14,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

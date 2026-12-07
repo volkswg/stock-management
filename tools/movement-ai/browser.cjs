@@ -1,0 +1,90 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Standalone Playwright on a local app or approved protected preview. */
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const local = !process.env.STOCK_MOVEMENT_AI_UAT_ORIGIN;
+const base = process.env.STOCK_MOVEMENT_AI_UAT_ORIGIN || 'http://127.0.0.1:3222';
+const development = process.env.VERCEL_OIDC_TOKEN;
+assert.ok(local || (/^https:\/\/stock-management-[a-z0-9]+-volkswgs-projects\.vercel\.app$/.test(base) && development));
+const master = 'UAT-TRANSFER-AI-DEMO-20261207', item = 'UAT-TRANSFER-AI-ITEM-20261207-A';
+const pageUrl = '/movements/' + master, detail = '/api' + pageUrl;
+const api = detail + '/items/' + item + '/product-suggestion';
+const stock = detail + '/items/' + item + '/stock-transfer';
+const synthetic = { id: '19', productCode: 'UAT-TRANSFER-AI-CHAIR-RED', productName: 'Folding chair',
+  imageUrl: '/assets/movement-ai-uat/chair-red.png', variant: 'Red' };
+const sample = { movementId: item, movementMasterId: master, shopId: 'UAT-SHOP', shopName: 'UAT Shop',
+  fromLocation: 'Home', toLocation: 'UAT Shop', productImageUrl: '/assets/movement-ai-uat/red-label.png',
+  createdAt: '2026-12-07T01:00:00Z', updatedAt: '2026-12-07T01:00:00Z', quantity: '1',
+  remark: '', stockCounted: false, isNewArrival: false, status: 'created' };
+
+async function verify(browser, width) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 600, hasTouch: width < 600, serviceWorkers: 'block' });
+  const blocked = [], errors = [];
+  let calls = 0;
+  await context.route('**/*', async route => {
+    const req = route.request(), url = new URL(req.url()), method = req.method();
+    if (url.origin !== base) return route.abort();
+    if (url.pathname === api && method === 'POST') {
+      calls++;
+      assert.equal(req.postData(), null);
+      if (calls === 3) return route.fulfill({ status: 429, json: { error: 'The AI limit was reached or the bridge is busy. Search manually.' } });
+      return route.fulfill({ json: {
+        suggestions: calls === 1 ? [synthetic] : [],
+        usage: { calls: calls, inputTokens: 410, outputTokens: 52 },
+      } });
+    }
+    if (!['GET','HEAD'].includes(method)) { blocked.push(method+' '+url.pathname); return route.abort(); }
+    if (url.pathname.startsWith('/api/')) {
+      if (local) {
+        if (url.pathname === detail) return route.fulfill({ json: { records: [sample], packing: { [item]: null } } });
+        if (url.pathname === '/api/movements') return route.fulfill({ json: { records: [] } });
+        if (url.pathname === '/api/products') return route.fulfill({ json: { products: [synthetic] } });
+        if (url.pathname === api) return route.fulfill({ json: { enabled: true } });
+        if (url.pathname === stock) return route.fulfill({ json: { review: { revision: '1', productId: null, last: null } } });
+      } else if (![detail,'/api/movements','/api/products',api,stock].includes(url.pathname)) {
+        return route.abort();
+      }
+    }
+    const auth = local ? {} : { 'x-vercel-trusted-oidc-idp-token': development };
+    return route.continue({ headers: { ...req.headers(), ...auth } });
+  });
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(14000);
+  try {
+    assert.equal((await page.goto(base+pageUrl,{waitUntil:'domcontentloaded',timeout:60000})).status(),200);
+    const opener=page.getByRole('button',{name:'Identify product',exact:true});
+    await opener.first().waitFor();
+    let field;
+    if(local)field=opener.first();
+    else field=page.locator('div.ant-card').filter({hasText:'Case A · Readable SKU'}).getByRole('button',{name:'Identify product',exact:true});
+    await field.click();
+    const dialog = page.getByRole('dialog',{name:'Identify restock product'});
+    const suggest=dialog.getByRole('button',{name:'Suggest product with AI'});
+    await suggest.waitFor();
+    await suggest.click();
+    const result=dialog.getByRole('button',{name:/Folding chair.*Red/});
+    await result.waitFor();
+    await dialog.getByText('1 AI call · 410 input / 52 output tokens',{exact:true}).waitFor();
+    const confirm=dialog.getByRole('button',{name:'Confirm product'});
+    assert.equal(await confirm.isDisabled(),true,'AI cannot silently pick or save the link');
+    await result.click();
+    await dialog.getByRole('img',{name:'Product Master reference photo'}).waitFor();
+    assert.equal(await confirm.isEnabled(),true);
+    assert.ok((await dialog.boundingBox()).width<=width);
+    await suggest.click();
+    await dialog.getByText('No clear match. Search Product Master manually.').waitFor();
+    await suggest.click();
+    await dialog.getByText('The AI limit was reached or the bridge is busy. Search manually.').waitFor();
+    assert.equal(await dialog.getByRole('combobox',{name:'Product Master'}).isEnabled(),true);
+    assert.equal(calls,3);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(blocked,[],'No record changes or provider calls');
+    console.log(`PASS ${width}px: compare, no auto-link, no-match and quota fallback`);
+  } finally { await context.close(); }
+}
+
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.STOCK_CHROMIUM_EXECUTABLE,headless:true});
+ try { await verify(browser,390); await verify(browser,1280); }
+ finally { await browser.close(); }
+})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,0 +1,83 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Real route and SQL, fake authenticated bridge only. */
+require('../../tests/helpers/postgres-runtime.cjs');
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const { Client }=require('pg');
+const { closePool }=require('../../src/infrastructure/persistence/postgres/database.ts');
+const { configureTestLocations }=require('../movement-locations/test-setup.cjs');
+const target=new URL(process.env.STOCK_DATABASE_URL);
+assert.equal(target.hostname,'127.0.0.1');
+target.username='postgres';target.password='';
+const owner=new Client({connectionString:target.toString()});
+const auth='Bearer '+process.env.STOCK_STAGING_AUTH_TOKEN;
+const host='stock-management-synthetic-volkswgs-projects.vercel.app';
+const origin='https://'+host;
+const master='UAT-TRANSFER-AI-DEMO-20261207';
+const ids=slot=>'UAT-TRANSFER-AI-ITEM-20261207-'+slot;
+const ctx=(item, id=master)=>({params:Promise.resolve({id,itemId:ids(item)})});
+const req=(slot, opts={})=>new Request(origin+'/api/movements/'+master+'/items/'+ids(slot)+'/product-suggestion',{
+ method:opts.method||'POST',headers:{origin:opts.origin||origin,...(opts.noAuth?{}:{authorization:auth})},...(opts.body?{body:opts.body}:{})
+});
+const {POST,GET}=require('../../src/app/api/movements/[id]/items/[itemId]/product-suggestion/route.ts');
+const candidate='UAT-TRANSFER-AI-CHAIR-BLUE';
+let calls=[], quota=false, mutate=false;
+global.fetch = async (url, request) => {
+ assert.equal(url.href,'https://synthetic.trycloudflare.com/movement-suggestions');
+ assert.equal(request.headers.Authorization,'Bearer '+'a'.repeat(64));
+ const payload=JSON.parse(request.body);
+ calls.push(payload);
+ if(quota)return new Response(null,{status:429});
+ if(mutate)await owner.query('UPDATE stock_operational.movement_details SET "productImageMediaId"=NULL WHERE id=$1',[ids('D')]);
+ const value=payload.phase==='rank' ? [payload.candidates.find(c=>c.label.includes(candidate)).id,'99999999'] :
+   { code:payload.photo.endsWith('/red-label.png')?'UAT-TRANSFER-AI-CHAIR-RED':'',terms:['chair'] };
+ return Response.json({value,phase:payload.phase,source:'stock-movement-bridge',challenge:request.headers['X-Stock-Movement-AI-Challenge'],usage:{inputTokens:123,outputTokens:17}});
+};
+test.before(async()=>{
+ await owner.connect();
+ await owner.query("INSERT INTO stock_operational.shops(id,name,active) VALUES('UAT-AI-TEST-SHOP','Synthetic shop',true)");
+ await configureTestLocations(owner);
+ await owner.query(`SELECT set_config('stock.transfer_install','reviewed-home-to-shop-transfer-v1',false),
+  set_config('stock.expected_isolation_id',isolation_id::text,false),
+  set_config('stock.expected_revision',(SELECT value::text FROM stock_operational.revision),false)
+  FROM stock_operational.environment WHERE singleton`);
+ await owner.query(fs.readFileSync('supabase/migrations/20261129153000_home_to_shop_stock_transfers.sql','utf8'));
+ await owner.query('BEGIN;'+fs.readFileSync('tools/movement-ai/synthetic-fixtures.sql','utf8')+'COMMIT;');
+ Object.assign(process.env,{
+  VERCEL_ENV:'preview',VERCEL_URL:host,STOCK_PREVIEW_MOVEMENT_AI_URL:'https://synthetic.trycloudflare.com/movement-suggestions',
+  STOCK_PREVIEW_MOVEMENT_AI_TOKEN:'a'.repeat(64),STOCK_UAT_HOSTED_BROWSER:'reviewed-preview-movement-ai-uat-v1',
+ });
+});
+test.after(async()=>{await closePool();await owner.end();});
+test('the real route rejects unrelated input and unknown masters before the model',async()=>{
+ assert.equal((await GET(req('A',{method:'GET'}),ctx('A'))).status,200);
+ assert.equal((await POST(req('A',{noAuth:true}),ctx('A'))).status,401);
+ assert.equal((await POST(req('A',{origin:'https://external.invalid'}),ctx('A'))).status,403);
+ assert.equal((await POST(req('A',{body:'{}'}),ctx('A'))).status,400);
+ assert.equal((await POST(req('A'),ctx('A','UAT-TRANSFER-AI-NONEXISTENT'))).status,404);
+ assert.equal(calls.length,0);
+});
+test('database shortlist, exact SKU, ranking, caching and no movement writes',async()=>{
+ const before=(await owner.query('SELECT value::text FROM stock_operational.revision')).rows[0];
+ const a=await POST(req('A'),ctx('A'));
+ assert.equal(a.status,200,await a.clone().text());
+ const exact=await a.json();
+ assert.equal(exact.suggestions[0].productCode,'UAT-TRANSFER-AI-CHAIR-RED');
+ assert.equal(exact.usage.calls,1);
+ const b=await POST(req('B'),ctx('B'));
+ assert.equal(b.status,200,await b.clone().text());
+ const ranked=await b.json();
+ assert.deepEqual(ranked.suggestions.map(row=>row.productCode),[candidate]);
+ assert.deepEqual(ranked.usage,{calls:2,inputTokens:246,outputTokens:34});
+ const cached=await (await POST(req('B'),ctx('B'))).json();
+ assert.equal(cached.reused,true);
+ assert.equal(cached.usage.calls,0);
+ assert.equal(calls.length,3);
+ assert.equal((await owner.query('SELECT count(*)::int FROM stock_operational.movement_details WHERE "movementMasterId"=$1 AND "productId" IS NOT NULL',[master])).rows[0].count,0);
+ assert.deepEqual((await owner.query('SELECT value::text FROM stock_operational.revision')).rows[0],before);
+});
+test('quota and changed photo do not fall back to an unverified match',async()=>{
+ quota=true;
+ assert.equal((await POST(req('C'),ctx('C'))).status,429);
+ quota=false;mutate=true;
+ try { assert.equal((await POST(req('D'),ctx('D'))).status,409); }
+ finally { mutate=false; }
+});
