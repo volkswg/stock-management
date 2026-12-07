@@ -112,6 +112,15 @@ test('production HTTP configuration and guards reject unapproved requests before
   process.env.VERCEL_GIT_COMMIT_SHA='b'.repeat(40);
   assert.equal((await get()).status,401,'Unbound deployment cannot advertise production AI');
   assert.equal((await post(origin)).status,503);
+  // Vercel represents an empty POST as a present, immediately closed stream.
+  const streamRequest=bytes=>new Request(endpoint,{
+   method:'POST',headers:{origin,'Content-Length':'0'},duplex:'half',
+   body:new ReadableStream({start(controller){if(bytes)controller.enqueue(bytes);controller.close();}}),
+  });
+  const empty=streamRequest();
+  assert.ok(empty.body);
+  assert.equal((await route.POST(empty,ctx)).status,503,'Empty stream reaches the release binding guard');
+  assert.equal((await route.POST(streamRequest(Buffer.from('{}')),ctx)).status,400,'Nonempty bytes are blocked even if Content-Length claims zero');
   process.env.STOCK_MOVEMENT_AI_ENABLED='false';
   assert.deepEqual(await (await get()).json(),{enabled:false});
   assert.equal((await post(origin)).status,404);
