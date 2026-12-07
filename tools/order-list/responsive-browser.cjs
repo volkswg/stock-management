@@ -36,7 +36,7 @@ async function verify(browser, width) {
   // client helper so the synthetic count save uses the production edit protocol.
   await context.addInitScript({ path: require.resolve("../../public/stock-staging-operations.js") });
   const rows = structuredClone(data);
-  const reads = [], writes = [], unexpected = [], errors = [];
+  const reads = [], writes = [], photos = [], unexpected = [], errors = [];
   const token = '"stock-row-v1-' + "b".repeat(64) + '"';
   const headers = { "content-type": "application/json", "x-stock-edit-protocol": "row-v1", "x-stock-revision": '"stock-v2-1"' };
   const scope = (order, item) => `/api/orders/${order.id}/items/${item.id}`;
@@ -61,8 +61,11 @@ async function verify(browser, width) {
       if (!url.pathname.startsWith("/api/")) return route.continue();
     }
     if (method === "GET" && url.origin === "https://drive.google.com" && url.pathname === "/thumbnail" &&
-        /^ORDERS_DEMO_(BAG|VASE)$/.test(url.searchParams.get("id")) && url.searchParams.get("sz") === "w320") {
-      return route.fulfill({ contentType: "image/svg+xml", body: svg(url.searchParams.get("id")) });
+        /^ORDERS_DEMO_(BAG|VASE)$/.test(url.searchParams.get("id")) && ["w640", "w1600"].includes(url.searchParams.get("sz"))) {
+      const id = url.searchParams.get("id"), size = url.searchParams.get("sz");
+      photos.push({id,size});
+      if (id === "ORDERS_DEMO_VASE" && size === "w1600") return route.fulfill({status:403,body:"Synthetic preview blocked"});
+      return route.fulfill({ contentType: "image/svg+xml", body: svg(id) });
     }
     if (method === "PATCH" && url.origin === origin && url.pathname === "/api/orders/SYNTHETIC-ORDER-20/items/202") {
       const body = request.postDataJSON();
@@ -118,12 +121,41 @@ async function verify(browser, width) {
       [/ORGANIZER, counted, delivered 3/, "Counted"],
     ]) await products.getByRole("button", { name }).getByText(label, { exact: true }).waitFor();
     assert.match(await products.locator("li").last().innerText(), /No photo/);
-    await products.locator("img").first().evaluate(img => img.decode());
-    assert.match(await products.locator("img").first().getAttribute("src"), /\/thumbnail\?id=ORDERS_DEMO_BAG&sz=w320$/);
+    const bagPhoto = products.getByRole("button", { name:"Preview photo for TOTE-BAG",exact:true });
+    await bagPhoto.locator("img").evaluate(img => img.decode());
+    assert.match(await bagPhoto.locator("img").getAttribute("src"), /\/thumbnail\?id=ORDERS_DEMO_BAG&sz=w640$/);
+    assert.equal(await bagPhoto.locator("img").getAttribute("loading"),"lazy");
+    assert.ok(await bagPhoto.evaluate(el=>el.offsetHeight>=44));
+    assert.ok(photos.every(({size})=>size==="w640"),"Large previews are not fetched while browsing the list");
+    assert.equal(await products.getByRole("button",{name:"Preview photo for LINEN-NAPKIN",exact:true}).count(),0);
     if (process.env.STOCK_ORDERS_SCREENSHOT_DIR && [390, 1280].includes(width)) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: path.join(process.env.STOCK_ORDERS_SCREENSHOT_DIR, `orders-${width}.png`), animations: "disabled" });
     }
+    if (desktop) { await bagPhoto.focus(); await bagPhoto.press("Enter"); }
+    else await bagPhoto.locator("img").tap();
+    const preview = page.getByRole("dialog",{name:"TOTE-BAG photo preview",exact:true});
+    const large = preview.getByRole("img",{name:"TOTE-BAG product photo",exact:true});
+    await large.evaluate(img=>img.decode());
+    assert.match(await large.getAttribute("src"), /\/thumbnail\?id=ORDERS_DEMO_BAG&sz=w1600$/);
+    assert.equal(await preview.getByRole("spinbutton").count(),0);
+    assert.equal(await preview.getByRole("link",{name:"Open in Drive"}).getAttribute("href"),data[20].productImages[0].imageUrl);
+    await page.keyboard.press("Escape");
+    await preview.waitFor({state:"hidden"});
+    if (desktop) await page.waitForFunction(()=>document.activeElement?.getAttribute("aria-label")==="Preview photo for TOTE-BAG");
+    const countButton = products.getByRole("button",{name:/TOTE-BAG, short.*Edit delivery count/});
+    await countButton.click();
+    const countEditor = page.getByRole("dialog",{name:"TOTE-BAG delivery count",exact:true});
+    await countEditor.getByRole("spinbutton",{name:"Delivered quantity"}).waitFor();
+    await countEditor.getByRole("button",{name:"Cancel",exact:true}).click();
+    await countEditor.waitFor({state:"hidden"});
+    await products.getByRole("button",{name:"Preview photo for CERAMIC-VASE",exact:true}).click();
+    const blockedPreview=page.getByRole("dialog",{name:"CERAMIC-VASE photo preview",exact:true});
+    await blockedPreview.getByText("Photo preview unavailable.",{exact:true}).waitFor();
+    await blockedPreview.getByRole("link",{name:"Open in Drive"}).waitFor();
+    await blockedPreview.getByRole("button",{name:"Close",exact:true}).click();
+    await blockedPreview.waitFor({state:"hidden"});
+    assert.deepEqual(writes,[],"Photo previews and cancelling the editor never change the order");
 
     await toggle.click();
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
@@ -194,7 +226,7 @@ async function verify(browser, width) {
 
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
-    console.log(`PASS ${width}px Orders status badges, delivery filters, and pagination`);
+    console.log(`PASS ${width}px Orders photo previews, separate delivery controls, filters and pagination`);
   } finally {
     await context.close();
   }
