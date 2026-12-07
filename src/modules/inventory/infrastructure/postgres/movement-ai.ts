@@ -16,18 +16,21 @@ export async function readMovementAIPhoto(masterId: string, itemId: string) {
   return rows[0];
 }
 
-export async function readMovementAICandidates(clues: Clues) {
-  const { rows } = await currentTransaction().query<MovementAISuggestion & { exact: boolean }>(`
-    SELECT p.id::text,p."productCode",p."productName",coalesce(p.variant,'') AS variant,
-      coalesce(media."sourceUrl",'') AS "imageUrl",
-      length($1)>0 AND lower(p."productCode")=lower($1) AS exact
-    FROM stock_operational.products p
-    LEFT JOIN stock_operational.media media ON media.id=p."referenceImageMediaId" AND media."deletedAt" IS NULL
-    WHERE p."deletedAt" IS NULL AND starts_with(p."productCode",'UAT-TRANSFER-AI-')
-    ORDER BY exact DESC,
-      (SELECT count(*) FROM unnest($2::text[]) AS terms(term)
-       WHERE position(term IN lower(concat_ws(' ', p."productCode", p."productName", p.variant)))>0) DESC,
-      (media.id IS NOT NULL) DESC,p.id
-    LIMIT $3`, [clues.code, clues.terms, movementAIMaxCandidates]);
+export async function readMovementAICandidates(clues: Clues, environment: "preview" | "production") {
+  const { rows } = await currentTransaction().query<MovementAISuggestion & { exact: boolean; score: number }>(`
+    SELECT candidates.* FROM (
+      SELECT p.id::text,p."productCode",p."productName",coalesce(p.variant,'') AS variant,
+        coalesce(media."sourceUrl",'') AS "imageUrl",
+        length($1)>0 AND lower(p."productCode")=lower($1) AS exact,
+        (SELECT count(*)::int FROM unnest($2::text[]) AS terms(term)
+         WHERE position(term IN lower(concat_ws(' ', p."productCode", p."productName", p.variant)))>0) AS score
+      FROM stock_operational.products p
+      LEFT JOIN stock_operational.media media ON media.id=p."referenceImageMediaId" AND media."deletedAt" IS NULL
+      WHERE p."deletedAt" IS NULL AND starts_with(upper(p."productCode"),'UAT-')=$4
+        AND (NOT $4 OR starts_with(p."productCode",'UAT-TRANSFER-AI-'))
+    ) candidates
+    WHERE $4 OR exact OR score>0
+    ORDER BY exact DESC,score DESC,("imageUrl"<>'') DESC,id::bigint
+    LIMIT $3`, [clues.code, clues.terms, movementAIMaxCandidates, environment === "preview"]);
   return rows;
 }

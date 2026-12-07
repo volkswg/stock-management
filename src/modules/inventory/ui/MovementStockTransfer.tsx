@@ -5,7 +5,7 @@ import {PictureOutlined} from '@ant-design/icons';
 import {Alert,Button,Image,Input,Modal,Popconfirm,Select,Space,Tag,Typography} from 'antd';
 import {searchCatalogue} from '@/modules/products/browser';
 import type {Product} from '@/modules/products/contracts';
-import {movementAIFixtureId, type MovementAIResult} from '../movement-ai-contracts';
+import type {MovementAIResult} from '../movement-ai-contracts';
 import type {TransferCommand, TransferReview} from '../transfer-contracts';
 import {drivePhotoPreview} from '@/shared/lib/drive-photo-preview';
 import {ProductReferencePhoto} from './ProductReferencePhoto';
@@ -53,7 +53,7 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
 
   const aiPath=`/api/movements/${encodeURIComponent(master)}/items/${encodeURIComponent(item)}/product-suggestion`;
   useEffect(()=>{
-    if(!identifying||!open||!requestPhoto||!movementAIFixtureId.test(master)||!movementAIFixtureId.test(item))return;
+    if(!identifying||!open||!requestPhoto)return;
     const controller=new AbortController();
     void fetch(aiPath,{cache:'no-store',signal:controller.signal}).then(async res=>{
       const data=res.ok?await res.json():null;

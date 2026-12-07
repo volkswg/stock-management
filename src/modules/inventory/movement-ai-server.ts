@@ -20,9 +20,9 @@ export async function runMovementAI(connection: Connection, master: string, item
   const source = await read();
   if (!source) throw new MovementAIUnavailable("Movement item was not found.", 404);
   if (source.posted) throw new MovementAIUnavailable("Reverse the posted transfer before changing the product.", 409);
-  const photo = movementPhotoForAI(source.imageUrl, 800);
+  const photo = movementPhotoForAI(source.imageUrl, 800, connection.environment);
   if (!source.photoId || !photo) throw new MovementAIUnavailable("There is no readable saved photo. You can still search manually.", 422);
-  const identity = JSON.stringify([master, item, source.photoId, photo]);
+  const identity = JSON.stringify([connection.environment, master, item, source.photoId, photo]);
   const cached = cache.get(identity);
   if (cached && Date.now() - cached.at < cacheMs) {
     return { ...cached.value, reused: true as const, usage: { calls: 0, inputTokens: 0, outputTokens: 0 } };
@@ -37,7 +37,7 @@ export async function runMovementAI(connection: Connection, master: string, item
   const work = (async () => {
     const result = await suggestMovementProduct({
       photo,
-      find: async clues => (await transaction(false, () => readMovementAICandidates(clues))).map(row => ({ ...row, photo: movementPhotoForAI(row.imageUrl, 400) })),
+      find: async clues => (await transaction(false, () => readMovementAICandidates(clues, connection.environment))).map(row => ({ ...row, photo: movementPhotoForAI(row.imageUrl, 400, connection.environment) })),
       extract: p => readMovementAIClues(connection, p, signal),
       compare: (p, candidates) => rankMovementAICandidates(connection, p, candidates, signal),
     });

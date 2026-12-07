@@ -81,3 +81,18 @@ test('quota and changed photo do not fall back to an unverified match',async()=>
  try { assert.equal((await POST(req('D'),ctx('D'))).status,409); }
  finally { mutate=false; }
 });
+
+test('production catalogue ranks matched active rows only, with no UAT leakage or arbitrary fallback',async()=>{
+ const {transaction}=require('../../src/infrastructure/persistence/postgres/database.ts');
+ const {readMovementAICandidates}=require('../../src/modules/inventory/infrastructure/postgres/movement-ai.ts');
+ await owner.query(`INSERT INTO stock_operational.products("productCode","productName",variant,"createdBy")
+ VALUES ('CHAIR-111','Folding chair','Red','synthetic'),('TBL-222','Wooden table','Brown','synthetic'),
+ ('OLD-222','Archived chair','Blue','synthetic'); UPDATE stock_operational.products SET "deletedAt"=now() WHERE "productCode"='OLD-222'`);
+ const read=(clues,env)=>transaction(false,()=>readMovementAICandidates(clues,env));
+ const ranked=await read({code:'CHAIR-111',terms:['wooden','chair']},'production');
+ assert.equal(ranked[0].productCode,'CHAIR-111');assert.equal(ranked[0].exact,true);
+ assert.ok(ranked.some(row=>row.productCode==='TBL-222'&&!row.exact));
+ assert.ok(ranked.every(row=>!row.productCode.startsWith('UAT-')&&row.productCode!=='OLD-222'));
+ assert.deepEqual(await read({code:'NO-SUCH-SKU',terms:['no such term']},'production'),[]);
+ assert.ok((await read({code:'CHAIR-111',terms:[]},'preview')).every(row=>row.productCode.startsWith('UAT-TRANSFER-AI-')));
+});

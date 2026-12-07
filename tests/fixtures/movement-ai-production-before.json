@@ -1,0 +1,206 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "beforeSha256": "e93a12be17a83eeb64a66e37b739e981a6114187687604e68e784ae8efb8e42b",
+      "afterSha256": "2c9d64a091d631f8f7ddc35558b218c834afd4bedfaf0eb93530be263b0ba8db",
+      "inverse": [
+        {
+          "start": 75,
+          "count": 1,
+          "before": "stock posting, LINE events, or uploads. Production has no activation setting\nor live route access to this feature in this change.\n"
+        },
+        {
+          "start": 97,
+          "count": 20,
+          "before": ""
+        }
+      ]
+    },
+    "src/app/api/movements/[id]/items/[itemId]/product-suggestion/route.ts": {
+      "beforeSha256": "3548c2203533243e9876fd85f89c1158bb7295a4bc12afca320f908c90469d99",
+      "afterSha256": "81619bee3878e85e6bde231306f29bcc49697bde4f9b1f0cc18a6dd8c827e98a",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 1,
+          "before": "import { movementAIFixtureId } from \"@/modules/inventory/movement-ai-contracts\";\n"
+        },
+        {
+          "start": 13,
+          "count": 1,
+          "before": "    movementAIFixtureId.test(id) && movementAIFixtureId.test(itemId);\n"
+        },
+        {
+          "start": 24,
+          "count": 1,
+          "before": "  if (new URL(request.url).origin !== connection.origin || request.headers.get(\"origin\") !== connection.origin) return failure(\"Open the UAT preview directly.\", 403);\n"
+        },
+        {
+          "start": 28,
+          "count": 1,
+          "before": "  if (!movementAIFixtureId.test(id) || !movementAIFixtureId.test(itemId)) return failure(\"Movement item was not found.\", 404);\n"
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/movement-ai-bridge.ts": {
+      "beforeSha256": "ecdd59b11b197ed2811008649564a1d45554a5d9b7d88a15cb37ed0d27c9eb9d",
+      "afterSha256": "22de27162fa22db6aad4673bfd69cd73641ecefeceb0e5ed6a411295686a11c6",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 4,
+          "before": "export function movementAIConnection() {\n"
+        },
+        {
+          "start": 11,
+          "count": 13,
+          "before": "  const address = process.env.STOCK_PREVIEW_MOVEMENT_AI_URL;\n  const token = process.env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN;\n  if (process.env.VERCEL_ENV !== \"preview\" || process.env.STOCK_UAT_HOSTED_BROWSER !== \"reviewed-preview-movement-ai-uat-v1\" ||\n      !host || !/^stock-management-[a-z0-9]+-volkswgs-projects\\.vercel\\.app$/.test(host) ||\n      !address || !token || !/^[a-f0-9]{64}$/.test(token)) return;\n  const origin = `https://${host}`;\n"
+        },
+        {
+          "start": 25,
+          "count": 10,
+          "before": "    const endpoint = new URL(address);\n    if (!/^https:\\/\\/[a-z0-9-]+\\.trycloudflare\\.com\\/movement-suggestions$/.test(endpoint.href) || endpoint.origin === origin) return;\n    return { origin, endpoint, token };\n"
+        },
+        {
+          "start": 38,
+          "count": 2,
+          "before": "export function movementPhotoForAI(source: string, width: 400 | 800) {\n  if (movementAIFixturePhoto.test(source)) return source;\n"
+        },
+        {
+          "start": 45,
+          "count": 0,
+          "before": "type Connection = NonNullable<ReturnType<typeof movementAIConnection>>;\n"
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/postgres/movement-ai.ts": {
+      "beforeSha256": "bd9b5d289e3ecb7ee22488427c85471c6ab30821fffa7a01e22d158fd2cbaf54",
+      "afterSha256": "a7852894a187fb14cda04343f791feefc770e2088dae1efebc24978e4ceae75c",
+      "inverse": [
+        {
+          "start": 18,
+          "count": 16,
+          "before": "export async function readMovementAICandidates(clues: Clues) {\n  const { rows } = await currentTransaction().query<MovementAISuggestion & { exact: boolean }>(`\n    SELECT p.id::text,p.\"productCode\",p.\"productName\",coalesce(p.variant,'') AS variant,\n      coalesce(media.\"sourceUrl\",'') AS \"imageUrl\",\n      length($1)>0 AND lower(p.\"productCode\")=lower($1) AS exact\n    FROM stock_operational.products p\n    LEFT JOIN stock_operational.media media ON media.id=p.\"referenceImageMediaId\" AND media.\"deletedAt\" IS NULL\n    WHERE p.\"deletedAt\" IS NULL AND starts_with(p.\"productCode\",'UAT-TRANSFER-AI-')\n    ORDER BY exact DESC,\n      (SELECT count(*) FROM unnest($2::text[]) AS terms(term)\n       WHERE position(term IN lower(concat_ws(' ', p.\"productCode\", p.\"productName\", p.variant)))>0) DESC,\n      (media.id IS NOT NULL) DESC,p.id\n    LIMIT $3`, [clues.code, clues.terms, movementAIMaxCandidates]);\n"
+        }
+      ]
+    },
+    "src/modules/inventory/movement-ai-contracts.ts": {
+      "beforeSha256": "8019e2f67b56494628a69b1f6f23c294c7a042c325e2d2d1f6c29f279f74d0db",
+      "afterSha256": "5c24b5ab6c026f31b29ad97f8b9e209939e9d99e453735ec8bd766a66763d8ef",
+      "inverse": [
+        {
+          "start": 17,
+          "count": 8,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/movement-ai-server.ts": {
+      "beforeSha256": "d6b8f560cf033c9c302d9af638d000ee1718ba5f364c1365e3fdd9c53461268a",
+      "afterSha256": "acbbe13aeec70c8f5b83fb2ac8ff27d12cecd7c623beebecad67c5dee9b397c2",
+      "inverse": [
+        {
+          "start": 22,
+          "count": 1,
+          "before": "  const photo = movementPhotoForAI(source.imageUrl, 800);\n"
+        },
+        {
+          "start": 24,
+          "count": 1,
+          "before": "  const identity = JSON.stringify([master, item, source.photoId, photo]);\n"
+        },
+        {
+          "start": 39,
+          "count": 1,
+          "before": "      find: async clues => (await transaction(false, () => readMovementAICandidates(clues))).map(row => ({ ...row, photo: movementPhotoForAI(row.imageUrl, 400) })),\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/MovementStockTransfer.tsx": {
+      "beforeSha256": "347cff2e23c9c4c8de1b6669e0d658b348ef5c3526196f367bbd75ae1cd63f9b",
+      "afterSha256": "4e46760594b5f0729d06ffde8baf96313c60bdbe52aaad2d9678fe40538924c1",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 1,
+          "before": "import {movementAIFixtureId, type MovementAIResult} from '../movement-ai-contracts';\n"
+        },
+        {
+          "start": 55,
+          "count": 1,
+          "before": "    if(!identifying||!open||!requestPhoto||!movementAIFixtureId.test(master)||!movementAIFixtureId.test(item))return;\n"
+        }
+      ]
+    },
+    "tests/native-postgres/movement-ai.test.cjs": {
+      "beforeSha256": "590360d71212218c2124aecdafbcd1af251e2449bfd02ed3f6ee39c7d82babec",
+      "afterSha256": "059ac1b80bf67a31aa4ef1e8a97ebda125918041fd9828df37dbb6d2e11c3109",
+      "inverse": [
+        {
+          "start": 37,
+          "count": 86,
+          "before": ""
+        }
+      ]
+    },
+    "tools/migration/verify-build.sh": {
+      "beforeSha256": "3abc8a64c08edbe006fdfa81970332fe90965c0552c8e601f68c9fc1363ef1cc",
+      "afterSha256": "334ce0a22d9d9808fdbf410af841d483302292864af86ae5a26fe608ea102793",
+      "inverse": [
+        {
+          "start": 34,
+          "count": 1,
+          "before": " for private in ['STOCK_DATABASE_URL','STOCK_STAGING_AUTH_TOKEN','STOCK_TARGET_ISOLATION_ID','STOCK_PRODUCT_NAME_TOKEN','STOCK_PREVIEW_PRODUCT_NAME_TOKEN','STOCK_PREVIEW_MOVEMENT_AI_TOKEN','stock_operational','postgres://','postgresql://']:\n"
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.mjs": {
+      "beforeSha256": "c0af2e601077dbc45a9275ea69e4a4ea26db68d76781931aecaec2aea7049289",
+      "afterSha256": "a355ff6f8a948da6b7affe3cd72dbba42a746076362e26a84e15b2f0f1220dff",
+      "inverse": [
+        {
+          "start": 11,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 134,
+          "count": 1,
+          "before": "  if (synthetic) {\n"
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.test.mjs": {
+      "beforeSha256": "b7be27b0cac91b4cf24b9cd47e0cc9d8ae29360a05c86f97badb20ab56960712",
+      "afterSha256": "18a0df8e3755411e99b7dbb91e9be56a0a7e5424bd374a90e9ad4a6f8ce9af94",
+      "inverse": [
+        {
+          "start": 34,
+          "count": 3,
+          "before": "      assert.equal(request.messages[1].content[1].image_url.url.startsWith(\"data:image/png;base64,\"), true);\n"
+        },
+        {
+          "start": 53,
+          "count": 2,
+          "before": "  const start = async () => {\n    const child = spawn(process.execPath, [\"tools/movement-ai-bridge.mjs\"], { env, stdio: [\"ignore\", \"pipe\", \"pipe\"] });\n"
+        },
+        {
+          "start": 88,
+          "count": 6,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai/postgres.test.cjs": {
+      "beforeSha256": "8747d01d7b5bf2acfb1dc1a92431c026ac4173941ce137573d6181660f9812c6",
+      "afterSha256": "cbfd24573de8c4fbb700b6be6cb70d6dd852bfb0d2ce34e188553d419d5264d5",
+      "inverse": [
+        {
+          "start": 83,
+          "count": 15,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

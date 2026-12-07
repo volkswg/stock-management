@@ -35,3 +35,89 @@ test('no clear match never auto-selects a candidate and does not invent usage', 
   });
   assert.deepEqual(result, { suggestions: [], usage: { calls: 2, inputTokens: null, outputTokens: null } });
 });
+
+const { movementAIConnection, movementPhotoForAI } = require('../../src/modules/inventory/infrastructure/movement-ai-bridge.ts');
+const { movementAIIdsAllowed } = require('../../src/modules/inventory/movement-ai-contracts.ts');
+test('production bridge is opt-in, origin-bound, separate from preview and product naming, and rejects fixture photos',()=>{
+ const saved={...process.env};
+ const env={
+  VERCEL_ENV:'production',STOCK_MOVEMENT_AI_ENABLED:'true',STOCK_MOVEMENT_AI_ORIGIN:'https://inventra.example.com',
+  STOCK_MOVEMENT_AI_URL:'https://synthetic-prod-connector.trycloudflare.com/movement-suggestions',
+  STOCK_MOVEMENT_AI_TOKEN:'a'.repeat(64),STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL:'true',
+  STOCK_PREVIEW_MOVEMENT_AI_TOKEN:'b'.repeat(64),STOCK_PRODUCT_NAME_TOKEN:'c'.repeat(64),
+ };
+ try {
+  for(const k of ['STOCK_UAT_HOSTED_BROWSER','STOCK_PREVIEW_MOVEMENT_AI_URL'])delete process.env[k];
+  Object.assign(process.env,env);
+  assert.equal(movementAIConnection().environment,'production');
+  for(const [key,value] of [
+   ['STOCK_MOVEMENT_AI_ENABLED','false'],
+   ['STOCK_MOVEMENT_AI_TOKEN',env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN],
+   ['STOCK_MOVEMENT_AI_TOKEN',env.STOCK_PRODUCT_NAME_TOKEN],
+   ['STOCK_PREVIEW_MOVEMENT_AI_URL',env.STOCK_MOVEMENT_AI_URL],
+   ['STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL','false'],
+   ['STOCK_MOVEMENT_AI_URL','http://synthetic.trycloudflare.com/movement-suggestions'],
+   ['STOCK_MOVEMENT_AI_URL','https://inventory.example.com/local'],
+   ['STOCK_MOVEMENT_AI_URL','https://localhost/movement-suggestions'],
+   ['STOCK_UAT_HOSTED_BROWSER','reviewed-preview-movement-ai-uat-v1'],
+  ]) {
+   const prior=process.env[key];
+   process.env[key]=value;
+   assert.equal(movementAIConnection(),undefined,key);
+   if(prior===undefined)delete process.env[key];else process.env[key]=prior;
+  }
+  assert.equal(movementPhotoForAI('/assets/movement-ai-uat/chair-red.png',800,'production'),'');
+  assert.equal(movementPhotoForAI('https://external.invalid/photo',800,'production'),'');
+  assert.equal(movementPhotoForAI('https://drive.google.com/file/d/SyntheticId/view',400,'production'),
+   'https://drive.google.com/thumbnail?id=SyntheticId&sz=w400');
+  assert.equal(movementAIIdsAllowed('production','MOVE-123','MOVED-456'),true);
+  assert.equal(movementAIIdsAllowed('production','UAT-TRANSFER-AI-DEMO','MOVED-456'),false);
+  assert.equal(movementAIIdsAllowed('production','MOVE-123','bad/id'),false);
+  assert.equal(movementAIIdsAllowed('preview','MOVE-123','MOVED-456'),false);
+ } finally {
+  for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];
+  Object.assign(process.env,saved);
+ }
+});
+
+test('production HTTP configuration and guards reject unapproved requests before model or database access',async()=>{
+ const route=require('../../src/app/api/movements/[id]/items/[itemId]/product-suggestion/route.ts');
+ const saved={...process.env}, oldFetch=global.fetch;
+ const origin='https://inventra.example.com', identity='6b3a71df-6586-4fc0-9da7-2ed384f5941a';
+ const commit='a'.repeat(40), ref='syntheticproductionx', project='prj_Synthetic';
+ const host='aws-1-ap-northeast-1.pooler.supabase.com';
+ const ctx={params:Promise.resolve({id:'MOVE-123',itemId:'MOVED-456'})};
+ const endpoint=origin+'/api/movements/MOVE-123/items/MOVED-456/product-suggestion';
+ const get=()=>route.GET(new Request(endpoint),ctx);
+ try{
+  for(const k of Object.keys(process.env))if(k.startsWith('STOCK_'))delete process.env[k];
+  global.fetch=()=>assert.fail('A rejected request cannot reach a model');
+  Object.assign(process.env,{
+   VERCEL_ENV:'production',VERCEL_PROJECT_ID:project,VERCEL_GIT_COMMIT_SHA:commit,STOCK_STORAGE:'supabase',
+   STOCK_PRODUCTION_ENABLED:'true',STOCK_TARGET_ISOLATION_ID:identity,
+   STOCK_DATABASE_URL:`postgresql://stock_prod_runtime.${ref}:synthetic@${host}:6543/postgres`,
+   STOCK_PRODUCTION_RELEASE_JSON:JSON.stringify({version:1,projectRef:ref,isolationId:identity,databaseHost:host,
+    connectionMode:'transaction',runtimeUser:'stock_prod_runtime',vercelProjectId:project,sourceCommit:commit,accessPolicy:'legacy-as-is'}),
+   STOCK_MOVEMENT_AI_ENABLED:'true',STOCK_MOVEMENT_AI_ORIGIN:origin,
+   STOCK_MOVEMENT_AI_URL:'https://testbridge.trycloudflare.com/movement-suggestions',
+   STOCK_MOVEMENT_AI_TOKEN:'d'.repeat(64),STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL:'true',
+  });
+  const ready=await get();
+  assert.equal(ready.status,200);
+  assert.deepEqual(await ready.json(),{enabled:true});
+  const post=(caller,body,c=ctx)=>route.POST(new Request(endpoint,{method:'POST',headers:{origin:caller},...(body?{body}:{})}),c);
+  assert.equal((await post('https://external.invalid')).status,403);
+  assert.equal((await post(origin,'{}')).status,400);
+  assert.equal((await post(origin,undefined,{params:Promise.resolve({id:'UAT-TRANSFER-AI-DEMO',itemId:'UAT-TRANSFER-AI-ITEM'})})).status,404);
+  process.env.VERCEL_GIT_COMMIT_SHA='b'.repeat(40);
+  assert.equal((await get()).status,401,'Unbound deployment cannot advertise production AI');
+  assert.equal((await post(origin)).status,503);
+  process.env.STOCK_MOVEMENT_AI_ENABLED='false';
+  assert.deepEqual(await (await get()).json(),{enabled:false});
+  assert.equal((await post(origin)).status,404);
+ }finally{
+  global.fetch=oldFetch;
+  for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];
+  Object.assign(process.env,saved);
+ }
+});

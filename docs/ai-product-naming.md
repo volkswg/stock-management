@@ -73,8 +73,7 @@ catalogue fixtures in the protected movement-AI UAT preview. It reads a saved
 movement photo, looks for a visible product code, then compares up to five
 candidate photos only when needed. Results are suggestions. The usual
 **Confirm product** action is the only save, and the preview does not allow
-stock posting, LINE events, or uploads. Production has no activation setting
-or live route access to this feature in this change.
+stock posting, LINE events, or uploads. The UAT preview uses only those synthetic records.
 
 Run the independent Mac sidecar with `node tools/movement-ai-bridge.mjs`. Use
 the existing UAT OpenClaw gateway, a distinct connector token, and a private
@@ -96,3 +95,23 @@ without text, an unlisted object and an unclear photo. The last two should
 normally say **No clear match**. These illustrations establish the workflow,
 not real-world accuracy. Real test photos must be user-approved and added to
 the scoped UAT fixtures. No live provider calls are required for offline checks.
+
+
+### Production activation
+
+Enable only the reviewed production build on the canonical Inventra origin.
+The connector uses `STOCK_MOVEMENT_AI_ENABLED=true`, `STOCK_MOVEMENT_AI_ORIGIN`,
+`STOCK_MOVEMENT_AI_URL` (HTTPS `/movement-suggestions`) and a dedicated
+`STOCK_MOVEMENT_AI_TOKEN` stored as a Production Secret. Set
+`STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL=true` only while using the isolated
+temporary hostname. Never share the preview or product-naming connector token.
+
+Run a separate Mac sidecar with `STOCK_MOVEMENT_AI_ENVIRONMENT=production` and
+its own persistent quota database. Keep the daily cap at 30 **model calls**
+unless reviewed separately. Production reads real saved Drive thumbnails and
+active catalog candidates only. It returns no suggestion if the text/SKU
+lookup finds no candidate rather than comparing arbitrary catalog photos.
+The existing Confirm product action still owns the write. Preserve settings
+and keep LINE running. Before activation, verify preview/production route
+separation, rejected requests, the source binding and the exact app rollback.
+Do not verify by sending live photos to the model.
