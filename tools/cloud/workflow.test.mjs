@@ -18,7 +18,9 @@ test('Cloud doctor treats denied child execution as blocked and never a passing 
  assert.deepEqual(checkEnvironment(()=>({status:0})),{node:24,pythonSubprocess:true,nodeSubprocess:true});
 });
 test('application-only packet changes just source binding, stages without domains, preserves rollback and emits no secrets',()=>{
- const f=fixture(),p=stagePacket(f);
+ const f=fixture();
+ f.source.changedPaths.push('tools/migration/verify-build.sh');
+ const p=stagePacket(f);
  assert.deepEqual(JSON.parse(p.bindingPatch.value),{...f.binding,sourceCommit:B});
  assert.deepEqual(JSON.parse(p.rollbackBinding.value),f.binding);
  assert.equal(p.deploymentRequest.autoAssignCustomDomains,false);

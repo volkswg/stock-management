@@ -62,6 +62,44 @@
           "before": ""
         }
       ]
+    },
+    "tools/migration/verify-build.sh": {
+      "beforeSha256": "281c43ca95a95af7cecb992ebdd6ffe838c08f0d1e3674c5b97e33067959e05f",
+      "afterSha256": "100e6e42e3b5863109c2b55de5a5c90f671370c3ec03975814ebd3688851f9aa",
+      "inverse": [
+        {
+          "start": 24,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 32,
+          "count": 1,
+          "before": " for private in ['STOCK_DATABASE_URL','STOCK_STAGING_AUTH_TOKEN','STOCK_TARGET_ISOLATION_ID','stock_operational','postgres://','postgresql://']:\n"
+        }
+      ]
+    },
+    "tools/cloud/release-packet.mjs": {
+      "beforeSha256": "8a42815868e84221b791b067dc6d97661ee8f33e08fb822b13ea47d76f032552",
+      "afterSha256": "2d8d2c73f4c42a4d22a70875b91a7500ce4f99515ea10fdbac441e9faaa3fb02",
+      "inverse": [
+        {
+          "start": 44,
+          "count": 2,
+          "before": "  requireGate(!source.changedPaths.some(p=>/^(supabase\\/|tools\\/migration\\/|tools\\/product-uat\\/.*\\.sql$|\\.env|vercel\\.json$)/.test(p)),'Database/environment changes require the Mac recovery and maintenance packet; application-only release refused.');\n"
+        }
+      ]
+    },
+    "tools/cloud/workflow.test.mjs": {
+      "beforeSha256": "2fe6f4390b76ccd7cb35cbe4724896e6c1ea5e5b5a37a3c31e18252001f51580",
+      "afterSha256": "b1aaf2877caf896b8ace34b6fab11ffba50638f602b991af77b62f67f9cc298c",
+      "inverse": [
+        {
+          "start": 20,
+          "count": 3,
+          "before": " const f=fixture(),p=stagePacket(f);\n"
+        }
+      ]
     }
   }
 }
