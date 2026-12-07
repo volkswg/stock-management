@@ -36,29 +36,29 @@ async function verify(browser,width){
   const dialog=page.getByRole('dialog');
   await dialog.getByRole('button',{name:'Create new product',exact:true}).click();
   const name=dialog.getByRole('textbox',{name:'Product name',exact:true});
-  const star=dialog.getByRole('button',{name:'Suggest name with AI',exact:true});
+  const suggest=dialog.getByRole('button',{name:'Suggest name with AI',exact:true});
   const create=dialog.getByRole('button',{name:'Create and link',exact:true});
-  await star.click({trial:true});
-  assert.equal(await star.locator('svg[data-icon="star"]').count(),1);
-  const [inputBox,buttonBox,dialogBox]=await Promise.all([name.boundingBox(),star.boundingBox(),dialog.boundingBox()]);
-  assert.ok(Math.abs(inputBox.x+inputBox.width-buttonBox.x)<=2,'Input and star are joined without a gap');
-  assert.ok(Math.abs(inputBox.y-buttonBox.y)<=1&&Math.abs(inputBox.height-buttonBox.height)<=1,'Input and star have the same height');
-  assert.ok(buttonBox.width>=44&&buttonBox.height>=44&&buttonBox.x+buttonBox.width<=Math.min(width,dialogBox.x+dialogBox.width),`Star fits with a full touch target at ${width}px: ${JSON.stringify({inputBox,buttonBox,dialogBox})}`);
+  await suggest.click({trial:true});
+  assert.equal(await suggest.locator('svg[data-icon="sparkles"] path').count(),2);
+  const [inputBox,buttonBox,dialogBox]=await Promise.all([name.boundingBox(),suggest.boundingBox(),dialog.boundingBox()]);
+  assert.ok(Math.abs(inputBox.x+inputBox.width-buttonBox.x)<=2,'Input and AI button are joined without a gap');
+  assert.ok(Math.abs(inputBox.y-buttonBox.y)<=1&&Math.abs(inputBox.height-buttonBox.height)<=1,'Input and AI button have the same height');
+  assert.ok(buttonBox.width>=44&&buttonBox.height>=44&&buttonBox.x+buttonBox.width<=Math.min(width,dialogBox.x+dialogBox.width),`AI button fits with a full touch target at ${width}px: ${JSON.stringify({inputBox,buttonBox,dialogBox})}`);
   assert.equal(await create.isDisabled(),true);
   await name.focus();
   await page.keyboard.press('Tab');
-  assert.equal(await star.evaluate(button=>document.activeElement===button),true);
+  assert.equal(await suggest.evaluate(button=>document.activeElement===button),true);
   await page.keyboard.press('Enter');
   await page.waitForFunction(value=>document.querySelector('[role="dialog"] input[placeholder="Enter a product name"]')?.value===value,suggestion);
   assert.equal(await create.isEnabled(),true);
   const manual='Manual product name';
   await name.fill(manual);
-  await star.click();
+  await suggest.click();
   await dialog.getByText(/AI suggestions are busy/).waitFor();
   assert.equal(await name.inputValue(),manual);
   assert.deepEqual(requests.map(r=>[r.orderId,r.itemId,r.currentName]),[[orderId,itemId,''],[orderId,itemId,manual]]);
   assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
-  console.log(`PASS ${width}px: joined star control, keyboard activation, autofill, manual entry and no auto-save`);
+  console.log(`PASS ${width}px: joined two-sparkle control, keyboard activation, autofill, manual entry and no auto-save`);
  }finally{await context.close();}
 }
 

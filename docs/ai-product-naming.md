@@ -1,7 +1,7 @@
 # AI product naming in production
 
 The Create product dialog can suggest a Thai name from the saved order item
-photo. Select the star beside Product name to request a suggestion. When
+photo. Select the sparkles beside Product name to request a suggestion. When
 enabled, the feature follows the app’s existing access policy.
 The route reads the order item in a read-only transaction and uses the saved
 Drive image. The action returns an editable draft. The usual Create and link

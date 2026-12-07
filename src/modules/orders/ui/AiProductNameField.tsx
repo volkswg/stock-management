@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { StarOutlined } from "@ant-design/icons";
 import { Alert, Button, Input, Space, Typography } from "antd";
 import styles from "./orderItemCatalogue.module.css";
 
@@ -22,6 +21,13 @@ type State = { input: string } & (
 
 const unavailable = "AI suggestion unavailable. You can still enter a name manually.";
 const suggestLabel = "Suggest name with AI";
+const sparklesIcon = (
+  <svg data-icon="sparkles" width="20" height="20" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <path d="M9.25 1.75c1.15 4.4 3.1 6.35 7.5 7.5-4.4 1.15-6.35 3.1-7.5 7.5-1.15-4.4-3.1-6.35-7.5-7.5 4.4-1.15 6.35-3.1 7.5-7.5Z" />
+    <path d="M18.5 14.3c.62 2.22 1.78 3.38 4 4-2.22.62-3.38 1.78-4 4-.62-2.22-1.78-3.38-4-4 2.22-.62 3.38-1.78 4-4Z" />
+  </svg>
+);
 
 export function AiProductNameField({ name, variant, orderId, itemId, imageUrl, disabled, onChange }: Props) {
   const nameId = useId();
@@ -92,7 +98,7 @@ export function AiProductNameField({ name, variant, orderId, itemId, imageUrl, d
       <Space.Compact block className={styles.aiNameControls}>
         <Input id={nameId} value={name} placeholder="Enter a product name" maxLength={200} disabled={disabled}
           onChange={event => { cancelSuggestion(); onChange(event.target.value); }} />
-        <Button type="primary" htmlType="button" icon={<StarOutlined aria-hidden={true} />}
+        <Button type="primary" htmlType="button" icon={sparklesIcon}
           aria-label={suggestLabel} title={suggestLabel} disabled={disabled || !canSuggest || current?.kind === "loading"}
           loading={current?.kind === "loading"} onClick={() => void getSuggestion()} />
       </Space.Compact>
