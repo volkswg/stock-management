@@ -377,6 +377,7 @@
 }
 
 .productTile {
+  min-width: 0;
   width: 100%;
   height: 100%;
   padding: 0;
@@ -388,15 +389,11 @@
   color: inherit;
   display: flex;
   flex-direction: column;
-  cursor: pointer;
-  font: inherit;
-}
-
-.productTile:hover {
-  background: #f2f8f0;
 }
 
 .thumbnail {
+  position: relative;
+  flex-shrink: 0;
   width: 100%;
   aspect-ratio: 1.55;
   display: grid;
@@ -404,6 +401,26 @@
   background: #eef2ed;
   color: #52665d;
   font-size: 11px;
+}
+
+.photoButton {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+}
+
+.photoZoom {
+  position: absolute;
+  inset: auto 4px 4px auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: #24382f;
+  color: #fff;
+  pointer-events: none;
 }
 
 .thumbnail img {
@@ -414,13 +431,41 @@
 }
 
 .productCopy {
+  flex: 1;
   min-width: 0;
+  min-height: 44px;
   width: 100%;
   display: grid;
+  align-content: start;
   gap: 2px;
   padding: 5px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 11px;
   overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+}
+
+.productCopy:hover {
+  background: #f2f8f0;
+}
+
+.deliveryLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.deliveryLine :global(.anticon) {
+  color: #157347;
+}
+
+.openPreviewInDrive {
+  justify-self: start;
 }
 
 .deliveryBadge {
@@ -465,7 +510,8 @@
 
 .settings select:focus-visible,
 .productsToggle:focus-visible,
-.productTile:focus-visible,
+.photoButton:focus-visible,
+.productCopy:focus-visible,
 .summary:focus-visible {
   outline: 2px solid #157347;
   outline-offset: -3px;

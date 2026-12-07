@@ -1,0 +1,147 @@
+{
+  "edits": {
+    "src/modules/orders/ui/OrderMobileCard.tsx": {
+      "beforeSha256": "190aa008b010c68c9d2f75f5e209abaf8d2658b449a117d3caa7cf62dc8bebce",
+      "afterSha256": "f3d78dcda6d68db42d5950a33ae8c3adef6cada50dbfc2b90cca5b250ad3a11f",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 2,
+          "before": "import { DownOutlined, RightOutlined } from \"@ant-design/icons\";\n"
+        },
+        {
+          "start": 12,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 28,
+          "count": 1,
+          "before": "function ProductThumbnail({ source }: { source: string }) {\n"
+        },
+        {
+          "start": 30,
+          "count": 28,
+          "before": "  const photo = drivePhotoPreview(source, 320).preview;\n  return <span className={styles.thumbnail}>\n    {photo && !failed\n      ? <img src={photo} alt=\"\" loading=\"lazy\" onError={() => setFailed(true)} />\n      : <span>No photo</span>}\n  </span>;\n"
+        },
+        {
+          "start": 69,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 122,
+          "count": 3,
+          "before": "                  <li key={item.id}>\n"
+        },
+        {
+          "start": 127,
+          "count": 1,
+          "before": "                      className={styles.productTile}\n"
+        },
+        {
+          "start": 129,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 132,
+          "count": 6,
+          "before": "                      <ProductThumbnail key={item.imageUrl} source={item.imageUrl} />\n                      <span className={styles.productCopy}>\n                        <strong>{title}</strong>\n                        <span>Delivered {quantity ?? \"\u2014\"}</span>\n                        <span className={styles.deliveryBadge} data-state={state}>\n                          {badge}\n                        </span>\n"
+        },
+        {
+          "start": 160,
+          "count": 3,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/ordersMobile.module.css": {
+      "beforeSha256": "6f1e34ce4ffd95cef6563527221c59968c7395d764c027b3f7396ab5166f92ef",
+      "afterSha256": "1b4c9ffca877179837a4b0c7826cf25d7e5267f7bb93dd32ce1ab10e1a4b42e8",
+      "inverse": [
+        {
+          "start": 379,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 391,
+          "count": 0,
+          "before": "  cursor: pointer;\n  font: inherit;\n}\n\n.productTile:hover {\n  background: #f2f8f0;\n"
+        },
+        {
+          "start": 394,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 403,
+          "count": 20,
+          "before": ""
+        },
+        {
+          "start": 433,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 435,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 438,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 441,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 447,
+          "count": 21,
+          "before": ""
+        },
+        {
+          "start": 512,
+          "count": 2,
+          "before": ".productTile:focus-visible,\n"
+        }
+      ]
+    },
+    "tools/order-list/responsive-browser.cjs": {
+      "beforeSha256": "8476008befd89701b4912208bee80cd95469aa68dda0270cb43fabbbc26df1cc",
+      "afterSha256": "d8cd2f86742626b28e3c4629c079927eaa0d485a57145886f9579b6236b0e4b8",
+      "inverse": [
+        {
+          "start": 38,
+          "count": 1,
+          "before": "  const reads = [], writes = [], unexpected = [], errors = [];\n"
+        },
+        {
+          "start": 63,
+          "count": 5,
+          "before": "        /^ORDERS_DEMO_(BAG|VASE)$/.test(url.searchParams.get(\"id\")) && url.searchParams.get(\"sz\") === \"w320\") {\n      return route.fulfill({ contentType: \"image/svg+xml\", body: svg(url.searchParams.get(\"id\")) });\n"
+        },
+        {
+          "start": 123,
+          "count": 7,
+          "before": "    await products.locator(\"img\").first().evaluate(img => img.decode());\n    assert.match(await products.locator(\"img\").first().getAttribute(\"src\"), /\\/thumbnail\\?id=ORDERS_DEMO_BAG&sz=w320$/);\n"
+        },
+        {
+          "start": 134,
+          "count": 24,
+          "before": ""
+        },
+        {
+          "start": 228,
+          "count": 1,
+          "before": "    console.log(`PASS ${width}px Orders status badges, delivery filters, and pagination`);\n"
+        }
+      ]
+    }
+  }
+}

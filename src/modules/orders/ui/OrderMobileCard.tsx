@@ -1,7 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Use the same Drive thumbnail endpoint as the order gallery. */
 
-import { DownOutlined, RightOutlined } from "@ant-design/icons";
+import { DownOutlined, EditOutlined, RightOutlined, ZoomInOutlined } from "@ant-design/icons";
+import { Button, Modal } from "antd";
 import { useId, useState } from "react";
 import { OrderStatus, type OrderListItem, type OrderProductImage } from "@/modules/orders/contracts";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
@@ -9,6 +10,7 @@ import { OrderDeliveryCountEditor, parseDeliveryCount } from "./OrderDeliveryCou
 import { compareOrderQuantities } from "./orderQuantityComparison";
 import { formatOrderStatus, formatOrderTotal } from "./orderListFormat";
 import styles from "./ordersMobile.module.css";
+import gallery from "./orders.module.css";
 
 const mobileDate = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Bangkok", day: "numeric", month: "short",
@@ -24,14 +26,36 @@ const waitingLabels: Partial<Record<OrderStatus, string>> = {
   [OrderStatus.WaitingForTotalPrice]: "Needs total",
 };
 
-function ProductThumbnail({ source }: { source: string }) {
+function ProductThumbnail({ source, title, onPreview }: { source: string; title: string; onPreview: () => void }) {
   const [failed, setFailed] = useState(false);
-  const photo = drivePhotoPreview(source, 320).preview;
-  return <span className={styles.thumbnail}>
-    {photo && !failed
-      ? <img src={photo} alt="" loading="lazy" onError={() => setFailed(true)} />
-      : <span>No photo</span>}
-  </span>;
+  const photo = drivePhotoPreview(source, 640).preview;
+  if (!photo) return <span className={styles.thumbnail}>No photo</span>;
+  return <button type="button" className={`${styles.thumbnail} ${styles.photoButton}`}
+    aria-label={`Preview photo for ${title}`} aria-haspopup="dialog" onClick={onPreview}>
+    {failed ? <span>Photo unavailable</span> :
+      <img src={photo} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />}
+    <span className={styles.photoZoom} aria-hidden="true"><ZoomInOutlined /></span>
+  </button>;
+}
+
+type ProductPhoto = { title: string; source: string; open: boolean };
+
+function ProductPhotoPreview({ photo, onClose, afterClose }: {
+  photo: ProductPhoto; onClose: () => void; afterClose: () => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  const { preview, driveViewer } = drivePhotoPreview(photo.source, 1600);
+  return <Modal centered destroyOnHidden open={photo.open} title={`${photo.title} photo preview`}
+    width="min(980px, calc(100vw - 24px))" footer={null} onCancel={onClose} afterClose={afterClose}>
+    <div className={gallery.nativeImagePreviewLayout}>
+      {preview && !failed ? <div className={gallery.nativeImagePreview}>
+        <img src={preview} alt={`${photo.title} product photo`} className={gallery.nativeImage}
+          onError={() => setFailed(true)} />
+      </div> : <p role="status">Photo preview unavailable.</p>}
+      {driveViewer && <Button type="link" className={styles.openPreviewInDrive} href={driveViewer}
+        target="_blank" rel="noopener noreferrer">Open in Drive</Button>}
+    </div>
+  </Modal>;
 }
 
 export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onReload }: {
@@ -43,6 +67,7 @@ export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onRel
 }) {
   const sectionId = useId();
   const [editing, setEditing] = useState<{ item: OrderProductImage; title: string }>();
+  const [photo, setPhoto] = useState<ProductPhoto>();
   const products = [...order.productImages, ...(order.productsWithoutImages ?? [])];
   const counted = products.filter(item => parseDeliveryCount(item.deliveredQuantity) !== null).length;
   const seller = order.seller.trim() || "Seller not set";
@@ -95,20 +120,22 @@ export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onRel
                 const countLabel = comparison ? `, delivered ${quantity} of ${comparison.quoted} quoted`
                   : quantity === null ? "" : `, delivered ${quantity}`;
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} className={styles.productTile}>
+                    <ProductThumbnail key={item.imageUrl} source={item.imageUrl} title={title}
+                      onPreview={() => setPhoto({ title, source: item.imageUrl, open: true })} />
                     <button
                       type="button"
-                      className={styles.productTile}
+                      className={styles.productCopy}
                       aria-label={`${title}, ${badge.toLowerCase()}${countLabel}. Edit delivery count`}
+                      aria-haspopup="dialog"
                       onClick={() => setEditing({ item, title })}
                     >
-                      <ProductThumbnail key={item.imageUrl} source={item.imageUrl} />
-                      <span className={styles.productCopy}>
-                        <strong>{title}</strong>
-                        <span>Delivered {quantity ?? "—"}</span>
-                        <span className={styles.deliveryBadge} data-state={state}>
-                          {badge}
-                        </span>
+                      <strong>{title}</strong>
+                      <span className={styles.deliveryLine}>
+                        <span>Delivered {quantity ?? "—"}</span><EditOutlined aria-hidden />
+                      </span>
+                      <span className={styles.deliveryBadge} data-state={state}>
+                        {badge}
                       </span>
                     </button>
                   </li>
@@ -131,6 +158,9 @@ export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onRel
           setEditing(undefined);
         }}
       />}
+      {photo && <ProductPhotoPreview key={photo.source} photo={photo}
+        onClose={() => setPhoto(current => current && { ...current, open: false })}
+        afterClose={() => setPhoto(current => current?.open ? current : undefined)} />}
     </article>
   );
 }
