@@ -1,0 +1,88 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "afterSha256": "d80599c60684608e2ef82e824b88432c80bb3d8377cdc632b4b5d24026569d62",
+      "beforeSha256": "6cad438909d246e504889cf74fc5080156f889a446a3ff12628c4d7eb8788b70",
+      "inverse": [
+        {
+          "start": 70,
+          "count": 1,
+          "before": "Movement Detail offers **Suggest product with AI** for synthetic movement and\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/MovementStockTransfer.tsx": {
+      "afterSha256": "0887eb9b0190c5c52f74e0fa0d2afac62c577d1ec6d060312625730d38213f91",
+      "beforeSha256": "4e46760594b5f0729d06ffde8baf96313c60bdbe52aaad2d9678fe40538924c1",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 1,
+          "before": "import {useEffect,useRef,useState} from 'react';\n"
+        },
+        {
+          "start": 41,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 127,
+          "count": 18,
+          "before": ""
+        },
+        {
+          "start": 147,
+          "count": 1,
+          "before": "            {aiEnabled&&requestPhoto?<div className={styles.aiSuggestions}>\n              <Button onClick={()=>void suggest()} loading={aiBusy} disabled={busy||disabled}>Suggest product with AI</Button>\n"
+        },
+        {
+          "start": 167,
+          "count": 0,
+          "before": "            <label>Product Master<Select<string,ProductOption> aria-label=\"Product Master\" showSearch={{filterOption:false,onSearch:setQuery}} value={choice}\n              disabled={busy||disabled} style={{width:'100%'}} placeholder=\"Search name, code or variant\"\n              virtual={false} listHeight={240}\n              options={pickerOptions.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' · '),photo:drivePhotoPreview(product.imageUrl,96).preview}))}\n              optionRender={({data})=><span className={styles.option}>\n                <ProductOptionPhoto key={data.photo} source={data.photo}/>\n                <span className={styles.label}>{data.label}</span>\n              </span>}\n              onChange={setChoice}/></label>\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/movementProductPicker.module.css": {
+      "afterSha256": "05240b9d6989c1496ceb89eedcd288583b1d757e8463205648a8fbdb6a225f23",
+      "beforeSha256": "1e42a54c53e62a984df7771d9211ede422533ae5905370ff5817ea21bdd197e2",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 28,
+          "before": ""
+        },
+        {
+          "start": 86,
+          "count": 0,
+          "before": ".aiSuggestions > :global(.ant-btn) { justify-self: start; min-height: 44px; }\n"
+        }
+      ]
+    },
+    "tools/movement-ai/browser.cjs": {
+      "afterSha256": "ec46bdf37910156be4c30ffb7a3927bf240f1d77edee5274c0700264fd89680b",
+      "beforeSha256": "12c774702f4e14a4898f63a8c1e6970ea9c18f058e4023bc36a166936e80ed14",
+      "inverse": [
+        {
+          "start": 65,
+          "count": 10,
+          "before": "    const suggest=dialog.getByRole('button',{name:'Suggest product with AI'});\n    await suggest.waitFor();\n"
+        },
+        {
+          "start": 91,
+          "count": 9,
+          "before": "    assert.equal(await dialog.getByRole('combobox',{name:'Product Master'}).isEnabled(),true);\n"
+        },
+        {
+          "start": 103,
+          "count": 1,
+          "before": "    console.log(`PASS ${width}px: compare, no auto-link, no-match and quota fallback`);\n"
+        },
+        {
+          "start": 109,
+          "count": 1,
+          "before": " try { await verify(browser,390); await verify(browser,1280); }\n"
+        }
+      ]
+    }
+  }
+}
