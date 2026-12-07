@@ -1,0 +1,61 @@
+{
+  "edits": {
+    ".github/workflows/migration-acceptance.yml": {
+      "afterSha256": "abecbf3d4777e2da22761ee9fb601c4d1b7638e60eff39e593951ad4a0c38cfd",
+      "beforeSha256": "709bceb05b17c8a1483a608d2c73322e0f2f72112a11f0e65ba47860bd2ab656",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 6,
+          "before": "  pull_request:\n    branches: [main, codex/named-column-authority, feat/movement-stock-location-ids]\n    types: [opened, synchronize, reopened, ready_for_review]\n"
+        },
+        {
+          "start": 24,
+          "count": 1,
+          "before": "      - name: Validate manually selected source\n        if: github.event_name == 'workflow_dispatch'\n"
+        },
+        {
+          "start": 32,
+          "count": 1,
+          "before": "          ref: ${{ github.event.pull_request.head.sha || inputs.source_sha }}\n"
+        },
+        {
+          "start": 43,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 46,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 91,
+          "count": 1,
+          "before": "          name: migration-synthetic-${{ github.event.pull_request.head.sha || inputs.source_sha }}\n"
+        }
+      ]
+    },
+    "docs/refactoring/verification.md": {
+      "afterSha256": "4096b4f89be949da0217d6923826d9b59fee5ddaf2163edcc5a428a5b0f84e56",
+      "beforeSha256": "49ad272c9195a17abfcc99b9f9b19f32af3cef18132d1b09b8f0606fad605dc2",
+      "inverse": [
+        {
+          "start": 26,
+          "count": 19,
+          "before": ""
+        },
+        {
+          "start": 67,
+          "count": 1,
+          "before": "credentials and never deploys. PR checks still run automatically. An authenticated Cloud GitHub CLI can run:\n"
+        },
+        {
+          "start": 184,
+          "count": 3,
+          "before": "The [acceptance workflow](../../.github/workflows/migration-acceptance.yml) runs\nregression/lint/types, historical/current PostgreSQL, pooling, accounts, recovery\nand the credential-free production build. Parent-owned historical scripts may be\n"
+        }
+      ]
+    }
+  }
+}

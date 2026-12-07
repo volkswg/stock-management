@@ -6,9 +6,12 @@ on:
         description: Full published commit SHA to verify (no deployment)
         required: true
         type: string
-  pull_request:
-    branches: [main, codex/named-column-authority, feat/movement-stock-location-ids]
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+    inputs:
+      source_sha:
+        description: Exact PR commit selected by App checks
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -19,8 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - name: Validate manually selected source
-        if: github.event_name == 'workflow_dispatch'
+      - name: Validate selected source
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
@@ -28,7 +30,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || inputs.source_sha }}
+          ref: ${{ inputs.source_sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
@@ -39,8 +41,11 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/stock-browser-tools" --no-package-lock --ignore-scripts playwright@1.62.1
           test -x /usr/bin/google-chrome
           mkdir evidence
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           git rev-parse HEAD > evidence/source-sha.txt
           python3 tools/native-postgres/history-copy.py "$RUNNER_TEMP/stock-pre-native-ci"
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
       - name: Regression, boundaries and type safety
         run: |
           set -euo pipefail
@@ -84,7 +89,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: migration-synthetic-${{ github.event.pull_request.head.sha || inputs.source_sha }}
+          name: migration-synthetic-${{ inputs.source_sha }}
           path: evidence/
           retention-days: 14
           if-no-files-found: error

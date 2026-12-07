@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { needsDatabase, scopeFromGit } from './database-scope.mjs';
+
+const css = 'src/modules/orders/ui/ordersMobile.module.css';
+const fixtures = 'tests/fixtures/photo-ui-before.json';
+const jsHook = 'tests/helpers/receiving-history.cjs';
+const pyHook = 'tools/native-postgres/receiving_history.py';
+const uiChanges = [css, 'src/app/orders/page.tsx', 'tools/order-list/responsive-browser.cjs', fixtures, jsHook, pyHook];
+const safeHooks = {
+  [jsHook]: "+++ b/tests/helpers/receiving-history.cjs\n@@ -14,0 +15 @@\n+  data = restore(name, data, 'photo-ui-before.json');\n",
+  [pyHook]: '+++ b/tools/native-postgres/receiving_history.py\n@@ -16,0 +17 @@\n+    data = restore(name, data, historical_edits("photo-ui-before.json").get(name))\n',
+};
+const readers = {
+  fixture: () => ({ edits: { [css]: {}, 'tools/order-list/responsive-browser.cjs': {} } }),
+  hookDiff: path => safeHooks[path],
+};
+
+test('UI-only and documentation changes do not schedule the database suite', () => {
+  assert.equal(needsDatabase(uiChanges, readers), false);
+  assert.equal(needsDatabase(['docs/ai-product-naming.md', 'public/assets/catalogue/sample.png'], readers), false);
+  assert.equal(needsDatabase([], readers), false);
+});
+
+test('database, recovery, API, runtime, CI, and unclassified changes schedule full acceptance', () => {
+  for (const path of [
+    'supabase/migrations/202612.sql', 'src/infrastructure/persistence/postgres/database.ts',
+    'src/modules/orders/infrastructure/postgres/order-list-reader.ts', 'src/composition/postgres/route.ts',
+    'src/app/api/orders/route.ts', 'src/proxy.ts', 'src/config/index.ts',
+    'tools/migration/recovery.py', 'tools/archive/restore.sh', 'docs/database-migration.md',
+    'tools/native-postgres/verify-pooling.sh', 'public/stock-staging-operations.js',
+    'yarn.lock', '.github/workflows/app-checks.yml', 'tools/ci/database-scope.mjs',
+    'tools/product-uat/postgres.test.cjs', 'new-owner/unclassified.txt',
+  ]) assert.equal(needsDatabase([css, path], readers), true, path);
+});
+
+test('only scoped UI witness additions may be excluded', () => {
+  assert.equal(needsDatabase(uiChanges, { ...readers, fixture: () => ({ edits: { 'supabase/base.sql': {} } }) }), true);
+  assert.equal(needsDatabase([css, fixtures], { ...readers, fixture: () => ({ edits: [] }) }), true);
+  assert.equal(needsDatabase([jsHook], readers), true);
+  assert.equal(needsDatabase(uiChanges, { ...readers, hookDiff: path => safeHooks[path] + '-  data = restore(name, data, otherFixture);\n' }), true);
+  assert.equal(needsDatabase(uiChanges, { ...readers, hookDiff: () => '+  return data;\n' }), true);
+});
+
+test('complete Git comparison uses the merge base, includes renames and fails closed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'stock-ci-scope-'));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+  const write = (path, contents) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), contents);
+  };
+  const commit = msg => {
+    git('add', '-A');
+    git('-c', 'user.name=Synthetic', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', msg);
+    return git('rev-parse', 'HEAD');
+  };
+  try {
+    git('init', '-q', '-b', 'main');
+    write('supabase/fixture.sql', '-- synthetic fixture\n');
+    commit('base');
+    git('branch', 'feature');
+    write('supabase/base-only.sql', '-- landed on base, not this PR\n');
+    const base = commit('base advances');
+    git('switch', '-q', 'feature');
+    write(css, '.tile {}\n');
+    const ui = commit('change UI');
+    assert.equal(scopeFromGit(base, ui, dir).required, false);
+    assert.equal(scopeFromGit('f'.repeat(40), ui, dir).required, true);
+    assert.equal(scopeFromGit(base, base, dir).required, true);
+    git('mv', 'supabase/fixture.sql', 'src/modules/orders/ui/moved.css');
+    assert.equal(scopeFromGit(base, commit('move database file'), dir).required, true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('fast PR checks call the full suite only after scope selection, and manual releases keep exact evidence', () => {
+  const app = readFileSync('.github/workflows/app-checks.yml', 'utf8');
+  const full = readFileSync('.github/workflows/migration-acceptance.yml', 'utf8');
+  assert.match(app, /^  pull_request:/m);
+  assert.doesNotMatch(app, /^    (?:paths(?:-ignore)?|branches(?:-ignore)?):/m);
+  assert.match(app, /needs: app-checks\s+if: \$\{\{ needs\.app-checks\.outputs\.database_required != 'false' \}\}/);
+  assert.match(app, /uses: \.\/\.github\/workflows\/migration-acceptance\.yml/);
+  assert.match(app, /source_sha: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(full, /^  workflow_dispatch:/m);
+  assert.match(full, /^  workflow_call:/m);
+  assert.doesNotMatch(full, /^  pull_request:/m);
+  assert.match(full, /ref: \$\{\{ inputs\.source_sha \}\}/);
+  assert.match(full, /git rev-parse HEAD > evidence\/source-sha\.txt/);
+  assert.doesNotMatch(app + full, /secrets\.|pull_request_target|VERCEL_TOKEN|SUPABASE_ACCESS_TOKEN/);
+});
