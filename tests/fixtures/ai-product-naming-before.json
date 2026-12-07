@@ -1,0 +1,67 @@
+{
+  "edits": {
+    "src/modules/orders/ui/OrderItemCatalogue.tsx": {
+      "beforeSha256": "ee5581ebe7342c94b1e08bd7119f49c255371d6a9c597a2a4278dcac8f6104ae",
+      "afterSha256": "6ba5202efaffb24ef46ef31a2d52186ab0acd37f7aab76bd18b87a56259bc93a",
+      "inverse": [
+        {
+          "start": 12,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 31,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 46,
+          "count": 10,
+          "before": ""
+        },
+        {
+          "start": 152,
+          "count": 3,
+          "before": "      <label>Product name<Input aria-label=\"Product name\" value={fields.productName} maxLength={200} disabled={blocked} onChange={e=>change('productName',e.target.value)}/></label>\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/orderItemCatalogue.module.css": {
+      "beforeSha256": "cfe64119d311459821a1d1aba6c8c1fe0540ebc29061795c50646494ae6a397f",
+      "afterSha256": "1e6905a8b95e7402947582ba518b47548af1bae059c2406f61bf65234eec84f0",
+      "inverse": [
+        {
+          "start": 42,
+          "count": 20,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/product-catalogue-ui.test.mjs": {
+      "beforeSha256": "68e082e70a9213f5abd122e37125011a8ff6b13f6a79be09038f6b4d4bd5eded",
+      "afterSha256": "d3dbbd0bc1685ba71b4667da4923e69bf241a1ff4383abaf3392828625aff43a",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 18,
+          "count": 1,
+          "before": "function setup(initial=original,overrides={}){\n"
+        },
+        {
+          "start": 21,
+          "count": 7,
+          "before": " const h=componentHarness('src/modules/orders/ui/OrderItemCatalogue.tsx',{load:(file,options)=>load(file,{...options,imports:{...options.imports,'./catalogue-api':api}})});\n"
+        },
+        {
+          "start": 60,
+          "count": 18,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
