@@ -1,10 +1,11 @@
-import { previewProductNameConnection, requestOpenClawProductName } from "@/modules/products/infrastructure/openclaw-name-suggestion";
+import { orderPhotoForOpenClaw, previewProductNameConnection, requestOpenClawProductName } from "@/modules/products/infrastructure/openclaw-name-suggestion";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
 
 const headers = { "Cache-Control": "no-store" };
 const unavailable = "AI suggestion unavailable. You can still enter a name manually.";
+const photoUnavailable = "AI couldn’t read this order item’s photo. You can still enter a name manually.";
 
 export function GET(request: Request) {
   const connection = previewProductNameConnection();
@@ -37,14 +38,20 @@ export async function POST(request: Request) {
   if (!input || typeof input !== "object" || Array.isArray(input) ||
       !("details" in input) || typeof input.details !== "string" || input.details.length > 200 ||
       !("currentName" in input) || typeof input.currentName !== "string" || input.currentName.length > 200 ||
-      !("variant" in input) || typeof input.variant !== "string" || input.variant.length > 100) {
+      !("variant" in input) || typeof input.variant !== "string" || input.variant.length > 100 ||
+      ("imageUrl" in input && (typeof input.imageUrl !== "string" || input.imageUrl.length > 2048))) {
     return Response.json({ error: "Check the product details and try again." }, { status: 400, headers });
   }
 
   const details = input.details.trim();
   const currentName = input.currentName.trim();
   const variant = input.variant.trim();
-  if (details.length < 8 && currentName.length < 8) {
+  const imageSource = "imageUrl" in input && typeof input.imageUrl === "string" ? input.imageUrl.trim() : "";
+  const imageUrl = imageSource ? orderPhotoForOpenClaw(imageSource, connection) : undefined;
+  if (imageSource && !imageUrl) {
+    return Response.json({ code: "product_photo_unavailable", error: photoUnavailable }, { status: 422, headers });
+  }
+  if (!imageUrl && details.length < 8 && currentName.length < 8) {
     return Response.json({ error: "Enter a few details about the product first." }, { status: 400, headers });
   }
 
@@ -54,9 +61,9 @@ export async function POST(request: Request) {
     variant && `Variant: ${variant.slice(0, 90)}`,
   ].filter(Boolean).join("\n");
   try {
-    const suggestion = await requestOpenClawProductName(connection, context, request.signal);
+    const suggestion = await requestOpenClawProductName(connection, context, imageUrl, request.signal);
     return Response.json({ suggestion }, { headers });
   } catch {
-    return Response.json({ error: unavailable }, { status: 502, headers });
+    return Response.json(imageUrl ? { code: "product_photo_unavailable", error: photoUnavailable } : { error: unavailable }, { status: 502, headers });
   }
 }

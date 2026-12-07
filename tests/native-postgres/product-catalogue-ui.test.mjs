@@ -66,6 +66,7 @@ test('the Preview name suggestion updates the draft name and requires the existi
  await b.ready();
  const field=elements(b.tree,'AiProductNameField')[0];
  assert.equal(field.props.name,'');
+ assert.equal(field.props.imageUrl,original.imageUrl);
  field.props.onChange('Green Stoneware Rice Bowl');
  assert.equal(elements(b.tree,'AiProductNameField')[0].props.name,'Green Stoneware Rice Bowl');
  assert.equal(b.calls.some(c=>c.type==='link'),false);

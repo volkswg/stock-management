@@ -7,17 +7,20 @@ import styles from "./orderItemCatalogue.module.css";
 type Props = {
   name: string;
   variant: string;
+  imageUrl: string;
   disabled: boolean;
   onChange: (name: string) => void;
 };
 
 type State = { input: string } & (
   | { kind: "loading" }
-  | { kind: "error" }
+  | { kind: "error"; message: string }
   | { kind: "suggestion"; name: string }
 );
 
-export function AiProductNameField({ name, variant, disabled, onChange }: Props) {
+const unavailable = "AI suggestion unavailable. You can still enter a name manually.";
+
+export function AiProductNameField({ name, variant, imageUrl, disabled, onChange }: Props) {
   const nameId = useId();
   const detailsId = useId();
   const [details, setDetails] = useState("");
@@ -28,9 +31,10 @@ export function AiProductNameField({ name, variant, disabled, onChange }: Props)
 
   const currentName = name.trim();
   const productDetails = details.trim();
-  const input = JSON.stringify({ details: productDetails, currentName, variant: variant.trim() });
+  const photo = imageUrl.trim();
+  const input = JSON.stringify({ details: productDetails, currentName, variant: variant.trim(), imageUrl: photo });
   const current = state?.input === input ? state : undefined;
-  const canSuggest = productDetails.length >= 8 || currentName.length >= 8;
+  const canSuggest = Boolean(photo) || productDetails.length >= 8 || currentName.length >= 8;
 
   async function getSuggestion() {
     activeRequest.current?.abort();
@@ -46,11 +50,15 @@ export function AiProductNameField({ name, variant, disabled, onChange }: Props)
         signal: controller.signal,
       });
       const result = await response.json();
+      if (result?.code === "product_photo_unavailable") {
+        if (!controller.signal.aborted) setState({ input, kind: "error", message: "AI couldn’t read this order item’s photo. You can still enter a name manually." });
+        return;
+      }
       if (!response.ok || typeof result?.suggestion !== "string" ||
           !result.suggestion.trim() || result.suggestion.length > 200) throw new Error("Invalid suggestion");
       if (!controller.signal.aborted) setState({ input, kind: "suggestion", name: result.suggestion });
     } catch {
-      if (!controller.signal.aborted) setState({ input, kind: "error" });
+      if (!controller.signal.aborted) setState({ input, kind: "error", message: unavailable });
     } finally {
       if (activeRequest.current === controller) activeRequest.current = null;
     }
@@ -66,13 +74,14 @@ export function AiProductNameField({ name, variant, disabled, onChange }: Props)
           Suggest name with AI
         </Button>
       </div>
+      {photo && <Typography.Text type="secondary">AI uses this order item’s photo.</Typography.Text>}
       <label htmlFor={detailsId}>Product details for AI</label>
       <Input id={detailsId} value={details} maxLength={200} disabled={disabled}
-        placeholder="e.g. Muted green glazed stoneware rice bowl, 14 cm"
+        placeholder={photo ? "Optional details, such as size or material" : "e.g. Muted green glazed stoneware rice bowl, 14 cm"}
         onChange={event => setDetails(event.target.value)} />
       <div aria-live="polite">
         {current?.kind === "loading" && <Typography.Text type="secondary">Generating a suggestion…</Typography.Text>}
-        {current?.kind === "error" && <Alert type="warning" showIcon title="AI suggestion unavailable. You can still enter a name manually." />}
+        {current?.kind === "error" && <Alert type="warning" showIcon title={current.message} />}
         {current?.kind === "suggestion" && (
           <div className={styles.aiNameControls}>
             <Typography.Text>{current.name}</Typography.Text>

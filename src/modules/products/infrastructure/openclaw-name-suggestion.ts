@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
+import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 
 export function previewProductNameConnection() {
   const deployment = process.env.VERCEL_URL;
@@ -22,9 +23,20 @@ export function previewProductNameConnection() {
   return { endpoint, token, origin: `https://${deployment}` };
 }
 
+type PreviewConnection = NonNullable<ReturnType<typeof previewProductNameConnection>>;
+
+export function orderPhotoForOpenClaw(source: string, connection: PreviewConnection): string | undefined {
+  // The PoC bridge can serve a single synthetic photo for browser verification.
+  if (source === new URL("/fixtures/order-item-photo.png", connection.endpoint).href) return source;
+
+  const { preview, driveViewer } = drivePhotoPreview(source, 800);
+  return driveViewer ? preview : undefined;
+}
+
 export async function requestOpenClawProductName(
-  connection: NonNullable<ReturnType<typeof previewProductNameConnection>>,
+  connection: PreviewConnection,
   details: string,
+  imageUrl: string | undefined,
   signal: AbortSignal,
 ): Promise<string> {
   const challenge = randomBytes(16).toString("hex");
@@ -35,7 +47,7 @@ export async function requestOpenClawProductName(
       "Content-Type": "application/json",
       "X-Stock-Poc-Challenge": challenge,
     },
-    body: JSON.stringify({ details }),
+    body: JSON.stringify({ details, imageUrl }),
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(35_000)]),
@@ -45,6 +57,7 @@ export async function requestOpenClawProductName(
   const result = await response.json();
   const suggestion = typeof result?.suggestion === "string" ? result.suggestion.trim() : "";
   if (result?.source !== "mac-openclaw" || result?.challenge !== challenge ||
+      (imageUrl && result?.usedPhoto !== true) ||
       !suggestion || suggestion.length > 200 || /[\r\n\t]/.test(suggestion)) {
     throw new Error("Invalid product name suggestion");
   }

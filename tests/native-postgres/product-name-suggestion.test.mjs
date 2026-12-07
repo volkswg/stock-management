@@ -26,16 +26,17 @@ const env = {
 };
 const sample = { details: "Muted green glazed stoneware rice bowl, 14 cm", currentName: "", variant: "" };
 
-function setup(overrides = {}, reply = (challenge) => ({ source: "mac-openclaw", challenge, suggestion: "Green Stoneware Rice Bowl" })) {
+function setup(overrides = {}, reply = (challenge, payload) => ({ source: "mac-openclaw", challenge, suggestion: "Green Stoneware Rice Bowl", usedPhoto: Boolean(payload.imageUrl) })) {
   const calls = [];
   const connection = load("src/modules/products/infrastructure/openclaw-name-suggestion.ts", {
     "server-only": {}, "node:crypto": { randomBytes },
+    "@/shared/lib/drive-photo-preview": load("src/shared/lib/drive-photo-preview.ts", {}),
   }, {
     process: { env: { ...env, ...overrides } },
     async fetch(url, options) {
       calls.push({ url: String(url), options });
       assert.equal(options.redirect, "error");
-      return Response.json(reply(options.headers["X-Stock-Poc-Challenge"]));
+      return Response.json(reply(options.headers["X-Stock-Poc-Challenge"], JSON.parse(options.body)));
     },
   });
   const { GET, POST } = load("src/app/api/products/name-suggestion/route.ts", {
@@ -65,6 +66,35 @@ test("Preview generates a draft using only supplied naming context", async () =>
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, env.STOCK_PREVIEW_PRODUCT_NAME_URL);
   assert.deepEqual(JSON.parse(calls[0].options.body), { details: `Details: ${sample.details}\nVariant: 14 cm` });
+});
+
+test("the saved Drive viewer URL becomes an image URL and works without text", async () => {
+  const p = setup();
+  const response = await p.send({ details: "", currentName: "", variant: "",
+    imageUrl: "https://drive.google.com/file/d/saved-photo_123/view?resourcekey=0-res" });
+  assert.equal(response.status, 200);
+  assert.deepEqual(JSON.parse(p.calls[0].options.body), {
+    details: "", imageUrl: "https://drive.google.com/thumbnail?id=saved-photo_123&sz=w800&resourcekey=0-res",
+  });
+});
+
+test("only the exact Preview fixture or a recognized Drive photo may be sent to the bridge", async () => {
+  const p = setup();
+  for (const imageUrl of ["https://untrusted.invalid/photo.jpg", "http://127.0.0.1/photo",
+    "https://synthetic.trycloudflare.com/other.png", "https://drive.google.com/url?to=https://untrusted.invalid"]) {
+    assert.equal((await p.send({ ...sample, imageUrl })).status, 422);
+  }
+  assert.equal(p.calls.length, 0);
+  const imageUrl = "https://synthetic.trycloudflare.com/fixtures/order-item-photo.png";
+  assert.equal((await p.send({ ...sample, details: "", imageUrl })).status, 200);
+  assert.deepEqual(JSON.parse(p.calls[0].options.body), { details: "", imageUrl });
+});
+
+test("a text-only bridge response cannot be applied to a requested photo suggestion", async () => {
+  const p = setup({}, challenge => ({ source: "mac-openclaw", challenge, suggestion: "Unsupported guess", usedPhoto: false }));
+  const response = await p.send({ ...sample, imageUrl: "https://drive.google.com/file/d/saved-photo_123/view" });
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).code, "product_photo_unavailable");
 });
 
 test("unconfigured, production, invalid destination, cross-origin and empty requests do not call the model", async () => {
