@@ -53,6 +53,13 @@ test('the real route rejects unrelated input and unknown masters before the mode
  assert.equal((await POST(req('A',{origin:'https://external.invalid'}),ctx('A'))).status,403);
  assert.equal((await POST(req('A',{body:'{}'}),ctx('A'))).status,400);
  assert.equal((await POST(req('A'),ctx('A','UAT-TRANSFER-AI-NONEXISTENT'))).status,404);
+ const empty=new Request(origin+'/api/movements/'+master+'/items/'+ids('A')+'/product-suggestion',{
+  method:'POST',headers:{origin,authorization:auth,'Content-Length':'0'},duplex:'half',
+  body:new ReadableStream({start(controller){controller.close();}}),
+ });
+ assert.ok(empty.body);
+ assert.equal((await POST(empty,ctx('A','UAT-TRANSFER-AI-NONEXISTENT'))).status,404,
+  'Valid empty POST reaches the real database lookup without invoking the bridge');
  assert.equal(calls.length,0);
 });
 test('database shortlist, exact SKU, ranking, caching and no movement writes',async()=>{

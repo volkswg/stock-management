@@ -1,0 +1,42 @@
+{
+  "edits": {
+    "src/app/api/movements/[id]/items/[itemId]/product-suggestion/route.ts": {
+      "beforeSha256": "81619bee3878e85e6bde231306f29bcc49697bde4f9b1f0cc18a6dd8c827e98a",
+      "afterSha256": "e34fe60046915e655455291c0d8eff46d8f2c438a4b251c1158675527e4c0874",
+      "inverse": [
+        {
+          "start": 26,
+          "count": 1,
+          "before": "  if (request.body) return failure(\"Unexpected request input.\", 400);\n"
+        },
+        {
+          "start": 39,
+          "count": 21,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/movement-ai.test.cjs": {
+      "beforeSha256": "059ac1b80bf67a31aa4ef1e8a97ebda125918041fd9828df37dbb6d2e11c3109",
+      "afterSha256": "164bb07d1c29758e60e208f0d0a127e06fcd97acc5776ad6206ec3165924e695",
+      "inverse": [
+        {
+          "start": 114,
+          "count": 9,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai/postgres.test.cjs": {
+      "beforeSha256": "cbfd24573de8c4fbb700b6be6cb70d6dd852bfb0d2ce34e188553d419d5264d5",
+      "afterSha256": "ef9b5f69abca398602f7348945ab7ba40859682da6a47778838fa97cae5537f2",
+      "inverse": [
+        {
+          "start": 55,
+          "count": 7,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
