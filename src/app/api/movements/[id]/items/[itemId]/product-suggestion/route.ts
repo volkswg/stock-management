@@ -1,6 +1,6 @@
 import { authorizeStaging } from "@/composition/postgres/route";
 import { PersistenceFailure } from "@/infrastructure/persistence/postgres/database";
-import { movementAIFixtureId } from "@/modules/inventory/movement-ai-contracts";
+import { movementAIIdsAllowed } from "@/modules/inventory/movement-ai-contracts";
 import { MovementAICapacityExceeded, movementAIConnection, MovementAIUnavailable, runMovementAI } from "@/modules/inventory/movement-ai-server";
 
 export const runtime = "nodejs";
@@ -11,7 +11,7 @@ type Context = { params: Promise<{ id: string; itemId: string }> };
 export async function GET(request: Request, { params }: Context) {
   const connection = movementAIConnection(), { id, itemId } = await params;
   const enabled = !!connection && new URL(request.url).origin === connection.origin &&
-    movementAIFixtureId.test(id) && movementAIFixtureId.test(itemId);
+    movementAIIdsAllowed(connection.environment, id, itemId);
   if (enabled) {
     try { authorizeStaging(request); }
     catch { return Response.json({ enabled: false }, { status: 401, headers }); }
@@ -22,11 +22,11 @@ export async function GET(request: Request, { params }: Context) {
 export async function POST(request: Request, { params }: Context) {
   const connection = movementAIConnection();
   if (!connection) return failure("AI suggestions are unavailable. Search manually.", 404);
-  if (new URL(request.url).origin !== connection.origin || request.headers.get("origin") !== connection.origin) return failure("Open the UAT preview directly.", 403);
+  if (new URL(request.url).origin !== connection.origin || request.headers.get("origin") !== connection.origin) return failure("Open Inventra directly to request a suggestion.", 403);
   // The IDs are the entire request. A browser cannot supply a URL, prompt, or candidate.
   if (request.body) return failure("Unexpected request input.", 400);
   const { id, itemId } = await params;
-  if (!movementAIFixtureId.test(id) || !movementAIFixtureId.test(itemId)) return failure("Movement item was not found.", 404);
+  if (!movementAIIdsAllowed(connection.environment, id, itemId)) return failure("Movement item was not found.", 404);
   try {
     authorizeStaging(request);
     return Response.json(await runMovementAI(connection, id, itemId), { headers });

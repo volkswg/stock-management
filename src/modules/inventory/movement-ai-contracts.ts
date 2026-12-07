@@ -15,3 +15,11 @@ export type MovementAIResult = {
 export const movementAIFixtureId = /^UAT-TRANSFER-AI-[A-Z0-9-]{1,70}$/;
 export const movementAIFixturePhoto = /^\/assets\/movement-ai-uat\/(chair-red|chair-blue|desk|red-label|unlisted|unclear)\.png$/;
 export const movementAIMaxCandidates = 5;
+
+// Production uses existing master/item ID syntax. Never use the fixture
+// namespace to address a production row, even if fixtures were imported there.
+const recordId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+export function movementAIIdsAllowed(environment: "preview" | "production", master: string, item: string) {
+  if (environment === "preview") return movementAIFixtureId.test(master) && movementAIFixtureId.test(item);
+  return [master, item].every(id => recordId.test(id) && !/^UAT-/i.test(id));
+}

@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'movement-ai-production-before.json');
   data = restore(name, data, 'movement-ai-before.json');
   data = restore(name, data, 'web-movement-item-before.json');
   data = restore(name, data, 'ai-product-name-autofill-before.json');

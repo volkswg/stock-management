@@ -9,6 +9,8 @@ const tokenText = /^[a-f0-9]{64}$/;
 const id = /^[1-9][0-9]{0,18}$/;
 const port = setting("STOCK_MOVEMENT_AI_PORT", 8792, 65535);
 const gatewayPort = setting("STOCK_MOVEMENT_AI_GATEWAY_PORT", 19790, 65535);
+const environment = process.env.STOCK_MOVEMENT_AI_ENVIRONMENT || "preview";
+if (!["preview", "production"].includes(environment)) throw new Error("Invalid movement bridge environment.");
 const daily = setting("STOCK_MOVEMENT_AI_DAILY_LIMIT", 30, 1000);
 const minute = setting("STOCK_MOVEMENT_AI_MINUTE_LIMIT", 4, 30);
 const bridgeToken = secret("STOCK_MOVEMENT_AI_TOKEN_FILE");
@@ -130,7 +132,7 @@ function secret(name) {
 function photoPart(raw, width) {
   if (typeof raw !== "string" || raw.length > 2048) throw new Error();
   const synthetic = raw.match(fixtures)?.[1];
-  if (synthetic) {
+  if (synthetic && environment === "preview") {
     const bytes = readFileSync(new URL(`../public/assets/movement-ai-uat/${synthetic}.png`, import.meta.url));
     if (bytes.length > 225_000) throw new Error();
     return { type: "image_url", image_url: { url: `data:image/png;base64,${bytes.toString("base64")}` } };

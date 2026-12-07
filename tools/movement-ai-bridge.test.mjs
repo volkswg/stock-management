@@ -32,7 +32,9 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
       const parts = [];
       for await (const part of req) parts.push(part);
       const request = JSON.parse(Buffer.concat(parts));
-      assert.equal(request.messages[1].content[1].image_url.url.startsWith("data:image/png;base64,"), true);
+      const origin = request.messages[1].content[1].image_url.url;
+      assert.ok(origin.startsWith("data:image/png;base64,") ||
+        origin === "https://drive.google.com/thumbnail?id=SyntheticId&sz=w800");
       assert.ok(request.max_tokens <= 400);
       upstreamCalls.push(request);
       const content = upstreamCalls.length === 1
@@ -49,8 +51,8 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     STOCK_MOVEMENT_AI_TOKEN_FILE: join(temp, "bridge"), STOCK_MOVEMENT_AI_GATEWAY_TOKEN_FILE: join(temp, "gateway"),
     STOCK_MOVEMENT_AI_QUOTA_DB: join(temp, "quota.sqlite"),
   };
-  const start = async () => {
-    const child = spawn(process.execPath, ["tools/movement-ai-bridge.mjs"], { env, stdio: ["ignore", "pipe", "pipe"] });
+  const start = async (overrides = {}) => {
+    const child = spawn(process.execPath, ["tools/movement-ai-bridge.mjs"], { env: { ...env, ...overrides }, stdio: ["ignore", "pipe", "pipe"] });
     try { await Promise.race([
       once(child.stdout, "data"),
       once(child, "exit").then(() => { throw new Error("Movement bridge did not start"); }),
@@ -84,6 +86,12 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     proc = await start();
     assert.equal((await post(input)).status, 429);
     assert.equal(upstreamCalls.length, 2);
+    await stop(proc);
+    proc = await start({ STOCK_MOVEMENT_AI_ENVIRONMENT: "production", STOCK_MOVEMENT_AI_QUOTA_DB: join(temp, "production-quota.sqlite") });
+    assert.equal((await post(input)).status, 400, "Production must not accept synthetic fixture inputs");
+    assert.equal((await post({ ...input, photo: "https://drive.google.com/thumbnail?id=SyntheticId&sz=w800" })).status, 502,
+      "Synthetic provider returns a deliberately wrong JSON shape for the third call");
+    assert.equal(upstreamCalls.length, 3, "Production quota does not draw from preview's exhausted ledger");
   } finally {
     if (proc) await stop(proc);
     await new Promise(resolve => upstream.close(resolve));

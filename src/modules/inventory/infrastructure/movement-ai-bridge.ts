@@ -4,29 +4,45 @@ import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 import type { Candidate, Clues, Usage } from "../application/suggest-movement-product";
 import { movementAIFixturePhoto } from "../movement-ai-contracts";
 
-export function movementAIConnection() {
+type Connection = { origin: string; endpoint: URL; token: string; environment: "preview" | "production" };
+
+export function movementAIConnection(): Connection | undefined {
+  const environment = process.env.VERCEL_ENV;
   const host = process.env.VERCEL_URL;
-  const address = process.env.STOCK_PREVIEW_MOVEMENT_AI_URL;
-  const token = process.env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN;
-  if (process.env.VERCEL_ENV !== "preview" || process.env.STOCK_UAT_HOSTED_BROWSER !== "reviewed-preview-movement-ai-uat-v1" ||
-      !host || !/^stock-management-[a-z0-9]+-volkswgs-projects\.vercel\.app$/.test(host) ||
-      !address || !token || !/^[a-f0-9]{64}$/.test(token)) return;
-  const origin = `https://${host}`;
+  const preview = environment === "preview";
+  if (environment !== "production" && !preview) return;
+  if (preview ? process.env.STOCK_UAT_HOSTED_BROWSER !== "reviewed-preview-movement-ai-uat-v1" ||
+      !host || !/^stock-management-[a-z0-9]+-volkswgs-projects\.vercel\.app$/.test(host)
+    : process.env.STOCK_MOVEMENT_AI_ENABLED !== "true" || !!process.env.STOCK_UAT_HOSTED_BROWSER) return;
+
+  const address = preview ? process.env.STOCK_PREVIEW_MOVEMENT_AI_URL : process.env.STOCK_MOVEMENT_AI_URL;
+  const token = preview ? process.env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN : process.env.STOCK_MOVEMENT_AI_TOKEN;
+  const origin = preview ? `https://${host}` : process.env.STOCK_MOVEMENT_AI_ORIGIN;
+  if (!address || !origin || !token || !/^[a-f0-9]{64}$/.test(token)) return;
+  if (!preview && (token === process.env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN || token === process.env.STOCK_PRODUCT_NAME_TOKEN ||
+      address === process.env.STOCK_PREVIEW_MOVEMENT_AI_URL)) return;
+
   try {
-    const endpoint = new URL(address);
-    if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/movement-suggestions$/.test(endpoint.href) || endpoint.origin === origin) return;
-    return { origin, endpoint, token };
+    const endpoint = new URL(address), app = new URL(origin);
+    if (app.protocol !== "https:" || app.origin !== origin || app.port ||
+        endpoint.protocol !== "https:" || endpoint.origin === origin || endpoint.port || endpoint.username ||
+        endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== "/movement-suggestions") return;
+    const quick = /^[a-z0-9-]+\.trycloudflare\.com$/.test(endpoint.hostname);
+    if (preview && !quick) return;
+    if (!preview && (quick ? process.env.STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL !== "true"
+      : !/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/.test(endpoint.hostname) ||
+        /(?:^|\.)(?:trycloudflare\.com|localhost|local|internal|test|example|invalid)$/.test(endpoint.hostname))) return;
+    return { origin, endpoint, token, environment };
   } catch { return; }
 }
 
-export function movementPhotoForAI(source: string, width: 400 | 800) {
-  if (movementAIFixturePhoto.test(source)) return source;
+export function movementPhotoForAI(source: string, width: 400 | 800, environment: "preview" | "production") {
+  if (environment === "preview" && movementAIFixturePhoto.test(source)) return source;
   const { preview, driveViewer } = drivePhotoPreview(source, width);
   return driveViewer ? preview : "";
 }
 
 export class MovementAICapacityExceeded extends Error {}
-type Connection = NonNullable<ReturnType<typeof movementAIConnection>>;
 type BridgeInput = { phase: "clues"; photo: string } | {
   phase: "rank";
   photo: string;
