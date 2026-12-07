@@ -5,7 +5,7 @@ import { readMovementAICandidates, readMovementAIPhoto } from "./infrastructure/
 import { movementAIConnection, movementPhotoForAI, rankMovementAICandidates, readMovementAIClues } from "./infrastructure/movement-ai-bridge";
 import type { MovementAIResult } from "./movement-ai-contracts";
 
-export { movementAIConnection, MovementAICapacityExceeded } from "./infrastructure/movement-ai-bridge";
+export { movementAIConnection, MovementAICapacityExceeded, MovementAIServiceError } from "./infrastructure/movement-ai-bridge";
 export class MovementAIUnavailable extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }

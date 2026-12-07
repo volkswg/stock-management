@@ -1,0 +1,248 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "beforeSha256": "2c9d64a091d631f8f7ddc35558b218c834afd4bedfaf0eb93530be263b0ba8db",
+      "afterSha256": "6cad438909d246e504889cf74fc5080156f889a446a3ff12628c4d7eb8788b70",
+      "inverse": [
+        {
+          "start": 117,
+          "count": 17,
+          "before": ""
+        }
+      ]
+    },
+    "src/app/api/movements/[id]/items/[itemId]/product-suggestion/route.ts": {
+      "beforeSha256": "e34fe60046915e655455291c0d8eff46d8f2c438a4b251c1158675527e4c0874",
+      "afterSha256": "4776597415d034b83d335d620828f9fe76c03dd27aaa7cd84827bb5d106adc72",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": "import { MovementAICapacityExceeded, movementAIConnection, MovementAIUnavailable, runMovementAI } from \"@/modules/inventory/movement-ai-server\";\n"
+        },
+        {
+          "start": 34,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/movement-ai-bridge.ts": {
+      "beforeSha256": "22de27162fa22db6aad4673bfd69cd73641ecefeceb0e5ed6a411295686a11c6",
+      "afterSha256": "a713d2ec7308301d80557f74bf4962e1b4f6af987aed4fc1058db7e1dff99664",
+      "inverse": [
+        {
+          "start": 45,
+          "count": 11,
+          "before": ""
+        },
+        {
+          "start": 61,
+          "count": 45,
+          "before": ""
+        },
+        {
+          "start": 109,
+          "count": 16,
+          "before": "  const response = await fetch(connection.endpoint, {\n    method: \"POST\", headers: {\n      Authorization: `Bearer ${connection.token}`, \"Content-Type\": \"application/json\", \"X-Stock-Movement-AI-Challenge\": challenge,\n    },\n    body: JSON.stringify(body), cache: \"no-store\", redirect: \"error\",\n    signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),\n  });\n  if (response.status === 429) throw new MovementAICapacityExceeded();\n  if (!response.ok) throw new Error(\"Movement AI unavailable\");\n  const data = await response.json();\n  if (data?.source !== \"stock-movement-bridge\" || data?.challenge !== challenge || data?.phase !== body.phase) {\n    throw new Error(\"Invalid movement AI acknowledgement\");\n"
+        },
+        {
+          "start": 126,
+          "count": 7,
+          "before": ""
+        },
+        {
+          "start": 143,
+          "count": 1,
+          "before": "  if (!raw || typeof raw.code !== \"string\" || !Array.isArray(raw.terms)) throw new Error(\"Invalid photo clues\");\n"
+        },
+        {
+          "start": 156,
+          "count": 1,
+          "before": "  if (!Array.isArray(reply.value) || reply.value.some(id => typeof id !== \"string\")) throw new Error(\"Invalid candidate ranking\");\n"
+        }
+      ]
+    },
+    "src/modules/inventory/movement-ai-server.ts": {
+      "beforeSha256": "acbbe13aeec70c8f5b83fb2ac8ff27d12cecd7c623beebecad67c5dee9b397c2",
+      "afterSha256": "d94f4783c60fac6100429a53714bf39c3bb761b273cd3ae2560e0a4188ae6e22",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 1,
+          "before": "export { movementAIConnection, MovementAICapacityExceeded } from \"./infrastructure/movement-ai-bridge\";\n"
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.mjs": {
+      "beforeSha256": "a355ff6f8a948da6b7affe3cd72dbba42a746076362e26a84e15b2f0f1220dff",
+      "afterSha256": "05be7e30ed66453f19052b8bc810eac2adc6c4a98f614edc0bc0b77753eed791",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": "\nconst fixtures = /^\\/assets\\/movement-ai-uat\\/(chair-red|chair-blue|desk|red-label|unlisted|unclear)\\.png$/;\n"
+        },
+        {
+          "start": 29,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 43,
+          "count": 1,
+          "before": "  let input, images;\n"
+        },
+        {
+          "start": 54,
+          "count": 1,
+          "before": "    const photo = photoPart(input.photo, 800);\n"
+        },
+        {
+          "start": 57,
+          "count": 0,
+          "before": "      images = [{ type: \"text\", text: \"Staff request photo\" }, photo];\n"
+        },
+        {
+          "start": 60,
+          "count": 0,
+          "before": "      images = [{ type: \"text\", text: \"Staff request photo\" }, photo];\n"
+        },
+        {
+          "start": 64,
+          "count": 2,
+          "before": "        images.push({ type: \"text\", text: JSON.stringify({ id: c.id, label: c.label }) }, photoPart(c.photo, 400));\n"
+        },
+        {
+          "start": 69,
+          "count": 4,
+          "before": "  if (running) return reply(res, 429, { error: \"capacity_reached\" });\n"
+        },
+        {
+          "start": 74,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 77,
+          "count": 19,
+          "before": "    const now = Date.now();\n    // Count each model attempt before calling. A restart or failure does not refund it.\n    if (reserve.run(Math.floor(now / 86_400_000), Math.floor(now / 60_000), daily, minute).changes !== 1) {\n      return reply(res, 429, { error: \"quota_reached\" });\n"
+        },
+        {
+          "start": 97,
+          "count": 25,
+          "before": "    const r = await fetch(`http://127.0.0.1:${gatewayPort}/v1/chat/completions`, {\n      method: \"POST\",\n      headers: { Authorization: gatewayToken.toString(), \"Content-Type\": \"application/json\" },\n      body: JSON.stringify({\n        model: \"openclaw\", max_tokens: 400,\n        messages: [{ role: \"system\", content: prompts[input.phase] }, { role: \"user\", content: images }],\n      }),\n      redirect: \"error\", signal: AbortSignal.timeout(18_000),\n    });\n"
+        },
+        {
+          "start": 123,
+          "count": 4,
+          "before": "      console.warn(JSON.stringify({ event: \"movement_ai_gateway_error\", status: r.status }));\n      return reply(res, 502, { error: \"unavailable\" });\n"
+        },
+        {
+          "start": 128,
+          "count": 17,
+          "before": "    const rj = await r.json(), content = rj?.choices?.[0]?.message?.content;\n    if (typeof content !== \"string\" || content.length > 2048) throw new Error();\n    const value = output(JSON.parse(content.trim().replace(/^```(?:json)?\\s*|\\s*```$/gi, \"\")), input);\n    return reply(res, 200, { value, usage: usage(rj.usage), phase: input.phase, challenge, source: \"stock-movement-bridge\" });\n  } catch (error) {\n    console.warn(JSON.stringify({ event: \"movement_ai_error\", timeout: error?.name === \"TimeoutError\" }));\n    return reply(res, 502, { error: \"unavailable\" });\n  } finally { running = false; }\n"
+        },
+        {
+          "start": 177,
+          "count": 0,
+          "before": "function photoPart(raw, width) {\n  if (typeof raw !== \"string\" || raw.length > 2048) throw new Error();\n  const synthetic = raw.match(fixtures)?.[1];\n  if (synthetic && environment === \"preview\") {\n    const bytes = readFileSync(new URL(`../public/assets/movement-ai-uat/${synthetic}.png`, import.meta.url));\n    if (bytes.length > 225_000) throw new Error();\n    return { type: \"image_url\", image_url: { url: `data:image/png;base64,${bytes.toString(\"base64\")}` } };\n  }\n  const submitted = new URL(raw), id = submitted.searchParams.get(\"id\") ?? \"\", key = submitted.searchParams.get(\"resourcekey\");\n  if (!/^[A-Za-z0-9_-]{1,200}$/.test(id) || (key !== null && !/^[A-Za-z0-9_-]{1,200}$/.test(key))) throw new Error();\n  const canonical = new URL(\"https://drive.google.com/thumbnail\");\n  canonical.searchParams.set(\"id\", id);\n  canonical.searchParams.set(\"sz\", \"w\" + width);\n  if (key) canonical.searchParams.set(\"resourcekey\", key);\n  if (canonical.href !== raw) throw new Error();\n  return { type: \"image_url\", image_url: { url: raw } };\n}\n"
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.test.mjs": {
+      "beforeSha256": "18a0df8e3755411e99b7dbb91e9be56a0a7e5424bd374a90e9ad4a6f8ce9af94",
+      "afterSha256": "ceef5b398910bb351c2c66f3aba9546459e73b02220e97a099e440b648bb75b4",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 28,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 37,
+          "count": 1,
+          "before": "      assert.ok(origin.startsWith(\"data:image/png;base64,\") ||\n        origin === \"https://drive.google.com/thumbnail?id=SyntheticId&sz=w800\");\n"
+        },
+        {
+          "start": 40,
+          "count": 5,
+          "before": ""
+        },
+        {
+          "start": 60,
+          "count": 1,
+          "before": "    const child = spawn(process.execPath, [\"tools/movement-ai-bridge.mjs\"], { env: { ...env, ...overrides }, stdio: [\"ignore\", \"pipe\", \"pipe\"] });\n"
+        },
+        {
+          "start": 77,
+          "count": 14,
+          "before": ""
+        },
+        {
+          "start": 111,
+          "count": 22,
+          "before": "    assert.equal((await post({ ...input, photo: \"https://drive.google.com/thumbnail?id=SyntheticId&sz=w800\" })).status, 502,\n      \"Synthetic provider returns a deliberately wrong JSON shape for the third call\");\n    assert.equal(upstreamCalls.length, 3, \"Production quota does not draw from preview's exhausted ledger\");\n"
+        }
+      ]
+    },
+    "tools/movement-ai/browser.cjs": {
+      "beforeSha256": "f6d54576abbd209bde83563545e5fc7cdfa8e704705784a33c99f9c85cb98563",
+      "afterSha256": "12c774702f4e14a4898f63a8c1e6970ea9c18f058e4023bc36a166936e80ed14",
+      "inverse": [
+        {
+          "start": 29,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 81,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 84,
+          "count": 1,
+          "before": "    assert.equal(calls,3);\n"
+        }
+      ]
+    },
+    "tools/movement-ai/postgres.test.cjs": {
+      "beforeSha256": "ef9b5f69abca398602f7348945ab7ba40859682da6a47778838fa97cae5537f2",
+      "afterSha256": "036ff9659e7d1d465fe796502a75e68ae28998d18111a65d72c6b03e03ea86a0",
+      "inverse": [
+        {
+          "start": 21,
+          "count": 1,
+          "before": "let calls=[], quota=false, mutate=false;\n"
+        },
+        {
+          "start": 28,
+          "count": 5,
+          "before": ""
+        },
+        {
+          "start": 110,
+          "count": 29,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/test.mjs": {
+      "beforeSha256": "810dbe5bbcbcfb5c33506625cd0de7d84159ef3b61e107e69635f4823ac49e62",
+      "afterSha256": "b55c7c458da9e37a8ad11a5503a2c2a7bd7bd194f772fc04c624bbf726e7f40d",
+      "inverse": [
+        {
+          "start": 14,
+          "count": 1,
+          "before": " run('node',['--test','tests/native-postgres/movement-ai.test.cjs','tools/movement-ai-bridge.test.mjs']);\n"
+        }
+      ]
+    }
+  }
+}
