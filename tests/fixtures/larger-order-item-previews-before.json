@@ -1,0 +1,82 @@
+{
+  "edits": {
+    "src/modules/orders/ui/OrderMobileCard.tsx": {
+      "afterSha256": "0bf44580747d049446b9a0d9a07268526b8e0adbd661bff546040ee8a4a15dae",
+      "beforeSha256": "f3d78dcda6d68db42d5950a33ae8c3adef6cada50dbfc2b90cca5b250ad3a11f",
+      "inverse": [
+        {
+          "start": 48,
+          "count": 2,
+          "before": "    width=\"min(980px, calc(100vw - 24px))\" footer={null} onCancel={onClose} afterClose={afterClose}>\n"
+        },
+        {
+          "start": 52,
+          "count": 1,
+          "before": "        <img src={preview} alt={`${photo.title} product photo`} className={gallery.nativeImage}\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/ordersMobile.module.css": {
+      "afterSha256": "1d20c225fee48a0bfdd2c49f7f7e800950e93066dedf6ed78813dc73444c0dcd",
+      "beforeSha256": "1b4c9ffca877179837a4b0c7826cf25d7e5267f7bb93dd32ce1ab10e1a4b42e8",
+      "inverse": [
+        {
+          "start": 66,
+          "count": 1,
+          "before": "    grid-template-columns: repeat(auto-fill, minmax(min(100px, 100%), 1fr));\n"
+        },
+        {
+          "start": 365,
+          "count": 1,
+          "before": "  grid-template-columns: repeat(3, minmax(0, 1fr));\n"
+        },
+        {
+          "start": 372,
+          "count": 1,
+          "before": "@media (min-width: 460px) {\n"
+        },
+        {
+          "start": 374,
+          "count": 1,
+          "before": "    grid-template-columns: repeat(4, minmax(0, 1fr));\n"
+        },
+        {
+          "start": 397,
+          "count": 1,
+          "before": "  aspect-ratio: 1.55;\n"
+        },
+        {
+          "start": 428,
+          "count": 0,
+          "before": "  aspect-ratio: 1.55;\n"
+        },
+        {
+          "start": 467,
+          "count": 9,
+          "before": ""
+        }
+      ]
+    },
+    "tools/order-list/responsive-browser.cjs": {
+      "afterSha256": "bcf47ecc2707a82dae12511f8e44ced31a467a5342e81f7e7343ccac7e2b9516",
+      "beforeSha256": "d8cd2f86742626b28e3c4629c079927eaa0d485a57145886f9579b6236b0e4b8",
+      "inverse": [
+        {
+          "start": 24,
+          "count": 1,
+          "before": "const svg = id => '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 66 66\"><rect width=\"66\" height=\"66\" fill=\"#ebe2d1\"/>' +\n"
+        },
+        {
+          "start": 127,
+          "count": 4,
+          "before": "    assert.ok(await bagPhoto.evaluate(el=>el.offsetHeight>=44));\n"
+        },
+        {
+          "start": 142,
+          "count": 11,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

@@ -22,7 +22,7 @@ const data = Array.from({ length: 35 }, (_, n) => {
     productImages: n < 24 ? [a, b] : [], productsWithoutImages: n < 24 ? withoutPhotos : [],
   };
 });
-const svg = id => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 66 66"><rect width="66" height="66" fill="#ebe2d1"/>' +
+const svg = id => '<svg xmlns="http://www.w3.org/2000/svg" width="66" height="66" viewBox="0 0 66 66"><rect width="66" height="66" fill="#ebe2d1"/>' +
   (id.endsWith("BAG") ? '<path fill="#a97946" d="M20 27h25l4 25H16z"/><path fill="none" stroke="#77502d" stroke-width="2.5" d="M26 29v-8a6 6 0 0 1 12 0v8"/>' :
     '<path fill="#a98463" d="M28 13h10v9c0 4 9 8 9 19a15 15 0 1 1-30 0c0-11 9-15 9-19z"/>') + '</svg>';
 
@@ -125,7 +125,10 @@ async function verify(browser, width) {
     await bagPhoto.locator("img").evaluate(img => img.decode());
     assert.match(await bagPhoto.locator("img").getAttribute("src"), /\/thumbnail\?id=ORDERS_DEMO_BAG&sz=w640$/);
     assert.equal(await bagPhoto.locator("img").getAttribute("loading"),"lazy");
-    assert.ok(await bagPhoto.evaluate(el=>el.offsetHeight>=44));
+    const tile = await bagPhoto.boundingBox();
+    assert.ok(tile.width >= (width === 320 ? 120 : 145) && Math.abs(tile.width - tile.height) <= 1,
+      `Product thumbnails have a larger square frame at ${width}px: ${JSON.stringify(tile)}`);
+    assert.equal(await bagPhoto.locator("img").evaluate(img=>getComputedStyle(img).objectFit),"contain");
     assert.ok(photos.every(({size})=>size==="w640"),"Large previews are not fetched while browsing the list");
     assert.equal(await products.getByRole("button",{name:"Preview photo for LINEN-NAPKIN",exact:true}).count(),0);
     if (process.env.STOCK_ORDERS_SCREENSHOT_DIR && [390, 1280].includes(width)) {
@@ -137,6 +140,17 @@ async function verify(browser, width) {
     const preview = page.getByRole("dialog",{name:"TOTE-BAG photo preview",exact:true});
     const large = preview.getByRole("img",{name:"TOTE-BAG product photo",exact:true});
     await large.evaluate(img=>img.decode());
+    const minPreviewWidth = Math.min(width, 1100) * .87;
+    // Read the rectangle in the same frame as the size check, outside the opening zoom.
+    const photoBox = await (await page.waitForFunction(minimum=>{
+      const image=document.querySelector('img[alt="TOTE-BAG product photo"]');
+      if (!image || image.closest('.ant-zoom')) return false;
+      const {width,height}=image.getBoundingClientRect();
+      return width>=minimum && {width,height};
+    }, minPreviewWidth, {timeout:5000})).jsonValue();
+    assert.ok(photoBox.width >= minPreviewWidth && Math.min(photoBox.width, photoBox.height) >= 240 && photoBox.height <= 721,
+      `Expanded photo fills the viewer without clipping at ${width}px: ${JSON.stringify(photoBox)}`);
+    assert.equal(await large.evaluate(img=>getComputedStyle(img).objectFit),"contain");
     assert.match(await large.getAttribute("src"), /\/thumbnail\?id=ORDERS_DEMO_BAG&sz=w1600$/);
     assert.equal(await preview.getByRole("spinbutton").count(),0);
     assert.equal(await preview.getByRole("link",{name:"Open in Drive"}).getAttribute("href"),data[20].productImages[0].imageUrl);
