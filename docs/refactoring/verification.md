@@ -24,6 +24,25 @@ actual owners with fake ports/auth/fetch; TypeScript transpilation is not type
 checking or a security sandbox. Preserve exact allowlists, source witnesses and
 historical fixtures rather than regenerating expectations to make a change pass.
 
+## Pull request CI
+
+[App checks](../../.github/workflows/app-checks.yml) runs on every pull request.
+It checks the exact PR head using current-source app regressions, lint, type
+checking and the credential-free build with route and bundle checks. To run
+the same fast regression set locally, use `node tools/ci/app-tests.mjs`. It does
+not start PostgreSQL or replace the full suite.
+
+The app workflow calls [Migration acceptance](../../.github/workflows/migration-acceptance.yml)
+when the PR includes a schema, database adapter, API, recovery, dependency or
+CI change. Only recognized UI, ordinary docs, and narrowly scoped UI test
+changes omit that job. The scope check compares the complete Git diff from the
+merge base and runs full acceptance for missing history or unclassified paths.
+For a database or recovery PR, wait for both jobs to pass.
+
+A manual run of Migration acceptance still runs the entire suite for the
+supplied SHA. A green app-only PR check is not full acceptance evidence for
+the existing [production release procedure](../database-migration.md#cloud-application-only-release).
+
 ### Codex Cloud
 
 Use Node24, Python3.9+ and the existing locked dependencies:
@@ -46,7 +65,7 @@ Cloud tasks retain their own setup. See the [official environment guide](https:/
 When local Cloud execution is blocked, publish the source and use the existing
 **Migration acceptance** workflow. Its manual entrypoint takes a full40-character
 `source_sha` and checks out exactly that commit. The workflow contains no production
-credentials and never deploys. PR checks still run automatically. An authenticated Cloud GitHub CLI can run:
+credentials and never deploys. The app PR checks still run automatically. An authenticated Cloud GitHub CLI can run:
 
 ```sh
 gh workflow run migration-acceptance.yml --ref main -f source_sha=FULL_COMMIT_SHA
@@ -163,9 +182,9 @@ account configuration, metadata/token separation, runtime/reader denials, constr
 wrong-target/populated-target refusal, redaction and dump/restore permissions.
 No real tokens, records, providers or hosted resource are involved.
 
-The [acceptance workflow](../../.github/workflows/migration-acceptance.yml) runs
-regression/lint/types, historical/current PostgreSQL, pooling, accounts, recovery
-and the credential-free production build. Parent-owned historical scripts may be
+The full acceptance workflow retains regression/lint/types, historical/current
+PostgreSQL, pooling, accounts, recovery and the credential-free production build.
+Parent-owned historical scripts may be
 sourced phases, not standalone production commands. Reuse passing evidence where
 the delta permits; a failure warrants investigating/rechecking the affected chain.
 Detailed older campaign counts are in the [archived verification guide](https://github.com/volkswg/stock-management/blob/950d31e9ce3e89dd6b76d98762112e4a0787829c/docs/refactoring/verification.md).
