@@ -215,3 +215,17 @@ test("a temporary production Quick Tunnel requires opt-in and a separate guarded
     suggestion: "ชามข้าวสีเขียว", usedPhoto: true }));
   assert.equal((await wrongBridge.send(orderPhoto)).status, 502);
 });
+
+test("a branch-scoped staging test uses the guarded protocol for its one Drive photo", async () => {
+  const p = setup({ STOCK_PREVIEW_PRODUCT_NAME_TEST_PHOTO: photo }, challenge => ({
+    source: "stock-name-bridge", challenge, suggestion: "บัวรดน้ำสีแดง", usedPhoto: true,
+  }));
+  assert.equal((await p.send(orderPhoto)).status, 200);
+  assert.match(p.calls[0].options.headers["X-Stock-Name-Challenge"], /^[a-f0-9]{32}$/);
+  assert.equal((await p.send({ ...orderPhoto, imageUrl: "" })).status, 422);
+  assert.equal((await p.send({ ...orderPhoto, imageUrl: "https://drive.google.com/file/d/another-photo/view" })).status, 422);
+  assert.equal(p.calls.length, 1);
+  assert.equal(p.reads.length, 0);
+  const invalid = setup({ STOCK_PREVIEW_PRODUCT_NAME_TEST_PHOTO: "https://images.example.net/test.png" });
+  assert.deepEqual(await invalid.probe().json(), { enabled: false });
+});

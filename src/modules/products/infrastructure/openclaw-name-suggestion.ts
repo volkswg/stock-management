@@ -3,7 +3,14 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 
-type Connection = { endpoint: URL; origin: string; token: string; environment: "preview" | "production" };
+type Connection = {
+  endpoint: URL;
+  origin: string;
+  token: string;
+  environment: "preview" | "production";
+  guarded: boolean;
+  stagingPhoto?: string;
+};
 
 export function productNameConnection(): Connection | undefined {
   const environment = process.env.VERCEL_ENV;
@@ -35,15 +42,20 @@ export function productNameConnection(): Connection | undefined {
     if (token === process.env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN) return;
   }
 
-  return { endpoint, token, origin, environment };
+  const fixture = preview ? process.env.STOCK_PREVIEW_PRODUCT_NAME_TEST_PHOTO : undefined;
+  const staged = fixture ? drivePhotoPreview(fixture, 800) : undefined;
+  if (fixture && !staged?.driveViewer) return;
+
+  return { endpoint, token, origin, environment, guarded: !preview || Boolean(staged), stagingPhoto: staged?.preview };
 }
 
 export function orderPhotoForOpenClaw(source: string, connection: Connection): string | undefined {
   // The PoC bridge can serve a single synthetic photo for browser verification.
-  if (connection.environment === "preview" &&
+  if (!connection.guarded &&
     source === new URL("/fixtures/order-item-photo.png", connection.endpoint).href) return source;
 
   const { preview, driveViewer } = drivePhotoPreview(source, 800);
+  if (connection.stagingPhoto && preview !== connection.stagingPhoto) return;
   return driveViewer ? preview : undefined;
 }
 
@@ -61,7 +73,7 @@ export async function requestOpenClawProductName(
     headers: {
       Authorization: `Bearer ${connection.token}`,
       "Content-Type": "application/json",
-      [connection.environment === "preview" ? "X-Stock-Poc-Challenge" : "X-Stock-Name-Challenge"]: challenge,
+      [connection.guarded ? "X-Stock-Name-Challenge" : "X-Stock-Poc-Challenge"]: challenge,
     },
     body: JSON.stringify({ details, imageUrl }),
     cache: "no-store",
@@ -73,11 +85,11 @@ export async function requestOpenClawProductName(
   if (!response.ok) throw new Error("Product name service unavailable");
   const result = await response.json();
   const suggestion = typeof result?.suggestion === "string" ? result.suggestion.trim() : "";
-  const expectedSource = connection.environment === "preview" ? "mac-openclaw" : "stock-name-bridge";
+  const expectedSource = connection.guarded ? "stock-name-bridge" : "mac-openclaw";
   if (result?.source !== expectedSource || result?.challenge !== challenge ||
       (imageUrl && result?.usedPhoto !== true) ||
       !suggestion || suggestion.length > 200 || /[\u0000-\u001f\u007f]/.test(suggestion) ||
-      (connection.environment === "production" && !/[ก-ฮ]/u.test(suggestion))) {
+      (connection.guarded && !/[ก-ฮ]/u.test(suggestion))) {
     throw new Error("Invalid product name suggestion");
   }
   return suggestion;

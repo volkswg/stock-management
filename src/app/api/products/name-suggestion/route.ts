@@ -84,7 +84,7 @@ export async function POST(request: Request) {
     }
   }
   const imageUrl = imageSource ? orderPhotoForOpenClaw(imageSource, connection) : undefined;
-  if ((imageSource || connection.environment === "production") && !imageUrl) {
+  if ((imageSource || connection.guarded) && !imageUrl) {
     return Response.json({ code: "product_photo_unavailable", error: photoUnavailable }, { status: 422, headers });
   }
   if (!imageUrl && details.length < 8 && currentName.length < 8) {
