@@ -1,0 +1,46 @@
+{
+  "edits": {
+    "src/modules/orders/ui/orderItemCatalogue.module.css": {
+      "afterSha256": "bdd98b0a31d2a235c9521ad0af21a2d43e073f23adced6305693b8dd094be9f6",
+      "beforeSha256": "60aa29672ae98982d4b308815babe71f949d677e28f9064e6f825f62fea3f3ad",
+      "inverse": [
+        {
+          "start": 54,
+          "count": 1,
+          "before": ".aiNameControls > :global(.ant-btn) {\n"
+        },
+        {
+          "start": 58,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "docs/ai-product-naming.md": {
+      "afterSha256": "b2d01191455617ef2b21dd3446a7b54317378f97ff28f60dbd83e69a0b16fcad",
+      "beforeSha256": "7d55449372da5d49a44284e9296bbad224b984db461d6a8eb12bb5335f048db8",
+      "inverse": [
+        {
+          "start": 12,
+          "count": 2,
+          "before": "   Mac or server. For the initial rollout without a domain, run a separate\n   Quick Tunnel with `cloudflared tunnel --url http://127.0.0.1:8790`.\n   If it restarts with a new hostname, update the Production connector URL\n   in Vercel and redeploy. For a stable hostname, configure a named Cloudflare\n   Tunnel and route only `/product-drafts/live` to the loopback bridge.\n   Supervise all three processes.\n   [Quick Tunnel behavior](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)\n"
+        },
+        {
+          "start": 51,
+          "count": 1,
+          "before": "| `STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL` | Set `true` temporarily to accept the separate production bridge’s Quick Tunnel |\n"
+        },
+        {
+          "start": 63,
+          "count": 37,
+          "before": ""
+        },
+        {
+          "start": 138,
+          "count": 2,
+          "before": "`STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL=true` only while using the isolated\ntemporary hostname. Never share the preview or product-naming connector token.\n"
+        }
+      ]
+    }
+  }
+}
