@@ -25,3 +25,13 @@ test('transfer preview enables only the synthetic transfer fixture routes and re
  assert.equal(load(base)(req('/api/products/1/inventory','GET')).next,true);
  assert.equal(load(base)(req('/api/products/1/inventory','POST')).status,405);
 });
+
+test('movement AI preview admits only synthetic movement, comparison and catalogue routes',()=>{
+ const ai=load({...base,STOCK_UAT_HOSTED_BROWSER:'reviewed-preview-movement-ai-uat-v1'});
+ const root='/api/movements/UAT-TRANSFER-AI-DEMO';
+ const item=root+'/items/UAT-TRANSFER-AI-ITEM-A';
+ for(const [path,method] of [[root,'GET'],['/api/products','GET'],[item+'/stock-transfer','GET'],[item+'/stock-transfer','POST'],[item+'/product-suggestion','GET'],[item+'/product-suggestion','POST']])assert.equal(ai(req(path,method)).next,true);
+ for(const [path,method] of [['/api/movements','GET'],['/api/orders','GET'],['/api/line/webhook','POST'],[root+'/items','POST'],[item.replace('UAT-TRANSFER-AI-ITEM-A','REAL')+'/product-suggestion','POST'],[item+'/product-suggestion','PATCH'],['/api/products/1','PATCH']])assert.equal(ai(req(path,method)).status,405);
+ assert.equal(ai(req(item+'/product-suggestion','POST','https://untrusted.invalid')).status,403);
+ assert.equal(load(base)(req(item+'/product-suggestion','POST')).status,405);
+});

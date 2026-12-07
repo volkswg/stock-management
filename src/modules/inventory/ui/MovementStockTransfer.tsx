@@ -5,6 +5,7 @@ import {PictureOutlined} from '@ant-design/icons';
 import {Alert,Button,Image,Input,Modal,Popconfirm,Select,Space,Tag,Typography} from 'antd';
 import {searchCatalogue} from '@/modules/products/browser';
 import type {Product} from '@/modules/products/contracts';
+import {movementAIFixtureId, type MovementAIResult} from '../movement-ai-contracts';
 import type {TransferCommand, TransferReview} from '../transfer-contracts';
 import {drivePhotoPreview} from '@/shared/lib/drive-photo-preview';
 import {ProductReferencePhoto} from './ProductReferencePhoto';
@@ -34,6 +35,9 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
   const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[review,setReview]=useState<TransferReview>();
   const [options,setOptions]=useState<Product[]>([]),[query,setQuery]=useState(''),[choice,setChoice]=useState<string>();
   const [pending,setPending]=useState(false),[error,setError]=useState(''),[searchError,setSearchError]=useState(''),[note,setNote]=useState('');
+  const [aiEnabled,setAIEnabled]=useState(false),[aiBusy,setAIBusy]=useState(false),[aiError,setAIError]=useState('');
+  const [aiResult,setAIResult]=useState<MovementAIResult>();
+  const aiFlight=useRef<AbortController|null>(null);
   const flight=useRef(false);
   const path=transferPath(master,item);
   useEffect(()=>{
@@ -47,8 +51,39 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
     return ()=>{clearTimeout(timer);controller.abort();};
   },[identifying,open,pending,query]);
 
+  const aiPath=`/api/movements/${encodeURIComponent(master)}/items/${encodeURIComponent(item)}/product-suggestion`;
+  useEffect(()=>{
+    if(!identifying||!open||!requestPhoto||!movementAIFixtureId.test(master)||!movementAIFixtureId.test(item))return;
+    const controller=new AbortController();
+    void fetch(aiPath,{cache:'no-store',signal:controller.signal}).then(async res=>{
+      const data=res.ok?await res.json():null;
+      if(!controller.signal.aborted)setAIEnabled(data?.enabled===true);
+    }).catch(()=>{if(!controller.signal.aborted)setAIEnabled(false);});
+    return ()=>{controller.abort();aiFlight.current?.abort();aiFlight.current=null;};
+  },[aiPath,identifying,item,master,open,requestPhoto]);
+
+  async function suggest() {
+    if(aiFlight.current||busy||!aiEnabled||!requestPhoto)return;
+    const controller=new AbortController();
+    aiFlight.current=controller;
+    setAIBusy(true);setAIError('');setAIResult(undefined);
+    try {
+      const response=await fetch(aiPath,{method:'POST',cache:'no-store',signal:controller.signal});
+      const data=await response.json();
+      if(!response.ok||!Array.isArray(data.suggestions)||!data.usage){
+        throw new Error(typeof data.error==='string'?data.error:'AI suggestions are unavailable. Search manually.');
+      }
+      if(!controller.signal.aborted)setAIResult(data);
+    }catch(error){
+      if(!controller.signal.aborted)setAIError(message(error));
+    }finally{
+      if(aiFlight.current===controller){aiFlight.current=null;setAIBusy(false);}
+    }
+  }
+
   async function load() {
     if(flight.current)return;
+    aiFlight.current?.abort();aiFlight.current=null;setAIBusy(false);setAIResult(undefined);setAIError('');
     flight.current=true;setBusy(true);setError('');setReview(undefined);setChoice(undefined);
     try{
       setPending(!!pendingTransfer(path));
@@ -76,7 +111,8 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
   const validQty=!!review&&/^[1-9][0-9]{0,15}$/.test(review.quantity)&&BigInt(review.quantity)<=BigInt('9007199254740991');
   const enough=validQty&&review?.available!==null&&review?.available!==undefined&&BigInt(review.available)>=BigInt(review.quantity);
   const canPost=!disabled&&!busy&&!!review?.delivered&&review.eligibleRoute&&!!review.productId&&enough;
-  const selected=options.find(product=>product.id===choice);
+  const pickerOptions=[...(aiResult?.suggestions??[]),...options.filter(product=>!aiResult?.suggestions.some(match=>match.id===product.id))];
+  const selected=pickerOptions.find(product=>product.id===choice);
   const expandedCompare=identifying&&!pending&&!!review&&!!selected;
   const buttonLabel=identifying?(linkedLabel?'Change product':'Identify product'):'Stock transfer';
   return <>
@@ -90,11 +126,31 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
         {!pending&&review&&identifying?<>
           <Typography.Text type="secondary">Use the staff request photo to identify the matching Product Master record. Saving a match does not move stock.</Typography.Text>
           {!posted?<>
+            {aiEnabled&&requestPhoto?<div className={styles.aiSuggestions}>
+              <Button onClick={()=>void suggest()} loading={aiBusy} disabled={busy||disabled}>Suggest product with AI</Button>
+              {aiError?<Alert showIcon type="warning" title={aiError}/>:null}
+              {aiResult?<>
+                {aiResult.suggestions.length ? <div className={styles.aiCandidates} aria-label="Possible Product Master matches">
+                  {aiResult.suggestions.map(candidate=>{
+                    const label=[candidate.productCode,candidate.productName,candidate.variant].filter(Boolean).join(' · ');
+                    return <Button key={candidate.id} aria-pressed={choice===candidate.id} disabled={busy||disabled}
+                      onClick={()=>setChoice(candidate.id)}>
+                      <ProductOptionPhoto source={drivePhotoPreview(candidate.imageUrl,96).preview}/>
+                      <span>{label}</span>
+                    </Button>;
+                  })}
+                </div>:<Alert showIcon type="info" title="No clear match. Search Product Master manually."/>}
+                <Typography.Text type="secondary" className={styles.aiUsage} aria-live="polite">
+                  {aiResult.reused?'Reused this suggestion. No new model call.':
+                    `${aiResult.usage.calls} AI ${aiResult.usage.calls===1?'call':'calls'}${aiResult.usage.inputTokens===null?' · token usage unavailable':` · ${aiResult.usage.inputTokens} input / ${aiResult.usage.outputTokens} output tokens`}`}
+                </Typography.Text>
+              </>:null}
+            </div>:null}
             {searchError?<Alert type="error" showIcon title={searchError}/>:null}
             <label>Product Master<Select<string,ProductOption> aria-label="Product Master" showSearch={{filterOption:false,onSearch:setQuery}} value={choice}
               disabled={busy||disabled} style={{width:'100%'}} placeholder="Search name, code or variant"
               virtual={false} listHeight={240}
-              options={options.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' · '),photo:drivePhotoPreview(product.imageUrl,96).preview}))}
+              options={pickerOptions.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' · '),photo:drivePhotoPreview(product.imageUrl,96).preview}))}
               optionRender={({data})=><span className={styles.option}>
                 <ProductOptionPhoto key={data.photo} source={data.photo}/>
                 <span className={styles.label}>{data.label}</span>

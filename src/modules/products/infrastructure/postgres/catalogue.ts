@@ -9,7 +9,13 @@ export async function requireProductSchema() {
  if(!result.rows[0]?.present)throw new PersistenceFailure(503,'The product catalogue is not installed on this target.');
 }
 export class PostgresProducts implements ProductStore {
- async search(query:string) {await requireProductSchema();const pattern=query.replace(/[\\%_]/g,'\\$&')+'%';return (await currentTransaction().query<Product>(select+` WHERE p."deletedAt" IS NULL AND (lower(p."productCode") LIKE lower($1) ESCAPE '\\' OR lower(p."productName") LIKE lower($1) ESCAPE '\\') ORDER BY p."createdAt" DESC,p.id DESC LIMIT 30`,[pattern])).rows;}
+ async search(query:string) {
+  await requireProductSchema();
+  const pattern=query.replace(/[\\%_]/g,'\\$&')+'%';
+  const ai=process.env.STOCK_UAT_HOSTED_BROWSER==='reviewed-preview-movement-ai-uat-v1';
+  const scope=ai?` AND starts_with(p."productCode",'UAT-TRANSFER-AI-')`:'';
+  return (await currentTransaction().query<Product>(select+` WHERE p."deletedAt" IS NULL${scope} AND (lower(p."productCode") LIKE lower($1) ESCAPE '\\' OR lower(p."productName") LIKE lower($1) ESCAPE '\\') ORDER BY p."createdAt" DESC,p.id DESC LIMIT 30`,[pattern])).rows;
+ }
  async similar(input:ProductInput) {await requireProductSchema();return (await currentTransaction().query<Product>(select+` WHERE p."deletedAt" IS NULL AND ((length($1)>0 AND lower(p."productCode")=lower($1)) OR (lower(p."productName")=lower($2) AND lower(p.variant)=lower($3))) ORDER BY p.id LIMIT 10`,[input.productCode,input.productName,input.variant])).rows;}
  async find(id:string) {await requireProductSchema();return (await currentTransaction().query<Product>(select+' WHERE p.id=$1::bigint',[id])).rows[0];}
  async mediaExists(id:string) {return (await currentTransaction().query('SELECT id FROM stock_operational.media WHERE id=$1::uuid AND "deletedAt" IS NULL',[id])).rowCount===1;}
