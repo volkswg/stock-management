@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'order-photo-overflow-before.json');
   data = restore(name, data, 'confirmed-unused-code-before.json');
   data = restore(name, data, 'ci-split-before.json');
   data = restore(name, data, 'larger-order-item-previews-before.json');

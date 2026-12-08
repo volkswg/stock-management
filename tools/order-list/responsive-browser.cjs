@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Standalone Chrome smoke with synthetic orders. */
-const { chromium } = require("playwright");
+/* eslint-disable @typescript-eslint/no-require-imports -- Standalone browser smoke with synthetic orders. */
+const { chromium, webkit } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const origin = `http://127.0.0.1:${process.env.STOCK_TEST_PORT || 3200}`;
@@ -22,9 +22,12 @@ const data = Array.from({ length: 35 }, (_, n) => {
     productImages: n < 24 ? [a, b] : [], productsWithoutImages: n < 24 ? withoutPhotos : [],
   };
 });
-const svg = id => '<svg xmlns="http://www.w3.org/2000/svg" width="66" height="66" viewBox="0 0 66 66"><rect width="66" height="66" fill="#ebe2d1"/>' +
+const svg = (id, size) => {
+  const [width, height] = size === "w1600" ? [1600, 1600] : id.endsWith("BAG") ? [320, 640] : [640, 320];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 66 66" preserveAspectRatio="none"><rect width="66" height="66" fill="#ebe2d1"/>` +
   (id.endsWith("BAG") ? '<path fill="#a97946" d="M20 27h25l4 25H16z"/><path fill="none" stroke="#77502d" stroke-width="2.5" d="M26 29v-8a6 6 0 0 1 12 0v8"/>' :
     '<path fill="#a98463" d="M28 13h10v9c0 4 9 8 9 19a15 15 0 1 1-30 0c0-11 9-15 9-19z"/>') + '</svg>';
+};
 
 async function verify(browser, width) {
   const desktop = width > 768;
@@ -65,7 +68,7 @@ async function verify(browser, width) {
       const id = url.searchParams.get("id"), size = url.searchParams.get("sz");
       photos.push({id,size});
       if (id === "ORDERS_DEMO_VASE" && size === "w1600") return route.fulfill({status:403,body:"Synthetic preview blocked"});
-      return route.fulfill({ contentType: "image/svg+xml", body: svg(id) });
+      return route.fulfill({ contentType: "image/svg+xml", body: svg(id, size) });
     }
     if (method === "PATCH" && url.origin === origin && url.pathname === "/api/orders/SYNTHETIC-ORDER-20/items/202") {
       const body = request.postDataJSON();
@@ -105,7 +108,8 @@ async function verify(browser, width) {
       assert.ok(first.y < second.y);
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
-    assert.ok((await size.boundingBox()).height >= 44);
+    await size.waitFor({ state: "visible" });
+    if (browser.browserType().name() === "chromium") assert.ok((await size.boundingBox()).height >= 44);
     const orderLink = seller.getByRole("link", { name: /Open order for Lotus Home/ });
     assert.equal(await orderLink.getAttribute("href"), "/orders/SYNTHETIC-ORDER-20");
     assert.doesNotMatch(await seller.innerText(), /SYNTHETIC-ORDER/);
@@ -125,10 +129,30 @@ async function verify(browser, width) {
     await bagPhoto.locator("img").evaluate(img => img.decode());
     assert.match(await bagPhoto.locator("img").getAttribute("src"), /\/thumbnail\?id=ORDERS_DEMO_BAG&sz=w640$/);
     assert.equal(await bagPhoto.locator("img").getAttribute("loading"),"lazy");
-    const tile = await bagPhoto.boundingBox();
-    assert.ok(tile.width >= (width === 320 ? 120 : 145) && Math.abs(tile.width - tile.height) <= 1,
-      `Product thumbnails have a larger square frame at ${width}px: ${JSON.stringify(tile)}`);
-    assert.equal(await bagPhoto.locator("img").evaluate(img=>getComputedStyle(img).objectFit),"contain");
+    const vasePhoto = products.getByRole("button", { name:"Preview photo for CERAMIC-VASE",exact:true });
+    for (const [photo, orientation] of [[bagPhoto, "portrait"], [vasePhoto, "landscape"]]) {
+      await photo.locator("img").evaluate(img => img.decode());
+      const boxes = await photo.evaluate(button => {
+        const image = button.querySelector("img");
+        const card = button.closest("li");
+        return {
+          frame: button.getBoundingClientRect().toJSON(), photo: image.getBoundingClientRect().toJSON(),
+          card: card.getBoundingClientRect().toJSON(), editor: card.lastElementChild.getBoundingClientRect().toJSON(),
+          fit: getComputedStyle(image).objectFit, ratio: image.naturalWidth / image.naturalHeight,
+        };
+      });
+      const { frame, photo: image, card, editor, fit, ratio } = boxes;
+      const label = `${orientation} thumbnail at ${width}px in ${browser.browserType().name()}`;
+      assert.equal(ratio, orientation === "portrait" ? .5 : 2);
+      assert.ok(frame.width >= (width === 320 ? 120 : 145) && Math.abs(frame.width - frame.height) <= 1,
+        `${label} has a large square frame: ${JSON.stringify(frame)}`);
+      assert.ok(image.left >= frame.left - 1 && image.right <= frame.right + 1 &&
+        image.top >= frame.top - 1 && image.bottom <= frame.bottom + 1,
+        `${label} stays inside its frame: ${JSON.stringify(boxes)}`);
+      assert.ok(editor.top >= frame.bottom - 1 && editor.height >= 44 && editor.bottom <= card.bottom + 1,
+        `${label} leaves the delivery control visible below it: ${JSON.stringify(boxes)}`);
+      assert.equal(fit, "contain");
+    }
     assert.ok(photos.every(({size})=>size==="w640"),"Large previews are not fetched while browsing the list");
     assert.equal(await products.getByRole("button",{name:"Preview photo for LINEN-NAPKIN",exact:true}).count(),0);
     if (process.env.STOCK_ORDERS_SCREENSHOT_DIR && [390, 1280].includes(width)) {
@@ -163,7 +187,7 @@ async function verify(browser, width) {
     await countEditor.getByRole("spinbutton",{name:"Delivered quantity"}).waitFor();
     await countEditor.getByRole("button",{name:"Cancel",exact:true}).click();
     await countEditor.waitFor({state:"hidden"});
-    await products.getByRole("button",{name:"Preview photo for CERAMIC-VASE",exact:true}).click();
+    await vasePhoto.click();
     const blockedPreview=page.getByRole("dialog",{name:"CERAMIC-VASE photo preview",exact:true});
     await blockedPreview.getByText("Photo preview unavailable.",{exact:true}).waitFor();
     await blockedPreview.getByRole("link",{name:"Open in Drive"}).waitFor();
@@ -240,13 +264,14 @@ async function verify(browser, width) {
 
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
-    console.log(`PASS ${width}px Orders photo previews, separate delivery controls, filters and pagination`);
+    console.log(`PASS ${browser.browserType().name()} ${width}px Orders photo containment, previews, delivery controls, filters and pagination`);
   } finally {
     await context.close();
   }
 }
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.STOCK_CHROMIUM_EXECUTABLE, headless: true });
+  const engine = process.env.STOCK_ORDERS_BROWSER === "webkit" ? webkit : chromium;
+  const browser = await engine.launch({ executablePath: engine === chromium ? process.env.STOCK_CHROMIUM_EXECUTABLE : undefined, headless: true });
   try { for (const width of [320, 390, 820, 1280]) await verify(browser, width); }
   finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
