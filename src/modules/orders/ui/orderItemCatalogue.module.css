@@ -41,6 +41,35 @@
   overflow-wrap: anywhere;
 }
 
+.photoSearch,
+.photoMatches {
+  display: grid;
+  gap: 6px;
+}
+
+.photoSearch {
+  justify-items: start;
+}
+
+.photoMatches {
+  width: 100%;
+}
+
+.photoMatch {
+  justify-content: flex-start;
+  min-width: 0;
+  height: auto;
+  padding-block: 5px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.photoMatch img {
+  object-fit: cover;
+  border-radius: 4px;
+}
+
 .aiName {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

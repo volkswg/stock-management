@@ -11,11 +11,13 @@ import {
  readItemCatalogue,retryItemCatalogue,saveItemCatalogue,searchCatalogue,
 } from './catalogue-api';
 import {AiProductNameField} from './AiProductNameField';
+import {OrderPhotoSearch,type OrderPhotoMatch} from './OrderPhotoSearch';
 import styles from './orderItemCatalogue.module.css';
 
 const empty:ProductInput={productCode:'',productName:'',variant:''};
 type View='choose'|'create'|'review';
-const productLabel=(product:Product)=>[product.productCode,product.productName,product.variant].filter(Boolean).join(' · ')+(product.deletedAt?' (archived)':'');
+type SelectableProduct=OrderPhotoMatch & Pick<Product,'deletedAt'>;
+const productLabel=(product:SelectableProduct)=>[product.productCode,product.productName,product.variant].filter(Boolean).join(' · ')+(product.deletedAt?' (archived)':'');
 
 type Props={orderId:string;itemId:string;productCode:string;onSaved:()=>Promise<void>;reloadVersion?:number};
 export function OrderItemCatalogue({orderId,itemId,onSaved,reloadVersion=0}:Props){
@@ -23,7 +25,7 @@ export function OrderItemCatalogue({orderId,itemId,onSaved,reloadVersion=0}:Prop
  // Background card refreshes must never advance an open selector's revision snapshot.
  const [item,setItem]=useState<Item>();
  const [open,setOpen]=useState(false),[view,setView]=useState<View>('choose');
- const [fields,setFields]=useState<ProductInput>(empty),[selected,setSelected]=useState<Product>();
+ const [fields,setFields]=useState<ProductInput>(empty),[selected,setSelected]=useState<SelectableProduct>();
  const [products,setProducts]=useState<Product[]>([]),[useImage,setUseImage]=useState(true),[confirm,setConfirm]=useState(false);
  const [error,setError]=useState(''),[readError,setReadError]=useState('');
  const [pending,setPending]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
@@ -145,6 +147,9 @@ export function OrderItemCatalogue({orderId,itemId,onSaved,reloadVersion=0}:Prop
        optionRender={option=><span className={styles.option}>{option.label}</span>}
        onChange={id=>setSelected(available.find(product=>product.id===id))}
        notFoundContent={searching?'Searching products…':'No matching products. Try another code or name.'}/>
+      {item.imageUrl?<OrderPhotoSearch key={JSON.stringify([orderId,itemId,item.revision])}
+       orderId={orderId} itemId={itemId} revision={item.revision} selectedId={selected?.id}
+       disabled={blocked} onSelect={product=>setSelected({...product,deletedAt:null})}/>:null}
       <Typography.Text type="secondary">Search by code or name. Only this order item’s link will change. Edit product details in <Link href="/products">Product Master</Link>.</Typography.Text>
       {item.product?.deletedAt?<Alert type="info" title="The linked product is archived. Select an available product or unlink it."/>:null}
       <Button disabled={blocked} onClick={()=>{setFields({...empty,productCode:item.productCode});setView('create');setError('');setConfirm(false);setDuplicateReview(false);}}>Create new product</Button>

@@ -99,6 +99,18 @@ Run the local routing checks with
 synthetic photos to verify both feature responses and check that each path
 rejects the other feature's token before retiring the previous tunnels.
 
+## Find an order item’s product from its photo
+
+Open **Select linked product** for an order item with a saved photo and select
+**Find product from photo**. Inventra reads the saved image, looks for a product
+code and other clues, and searches the active Product Master. It can compare
+photos for up to five shortlisted products and offer up to three suggestions.
+Select a suggestion and use **Save link** to link it to the order item. The
+dialog still supports searching by code or name and creating a new product.
+
+Order photo search uses the existing Movement AI bridge and shares its model
+call limits. The same production enable setting controls both entry points.
+
 ## Movement identification preview
 
 Movement Detail offers **Suggest with AI** for synthetic movement and

@@ -5,6 +5,7 @@ import {dirname,resolve} from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 import './product-name-suggestion.test.mjs';
+import './order-photo-search.test.mjs';
 function load(file,{imports={},globals={},source=readFileSync(file,'utf8')}={}){
  const exports={};const code=ts.transpileModule(source,{fileName:file.replace(/\.mjs$/,'.ts'),compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
  new vm.Script(code).runInNewContext({exports,Error,Promise,AbortController,JSON,...globals,require(name){assert.ok(Object.hasOwn(imports,name),'Unexpected dependency '+name);return imports[name];}});return exports;
@@ -21,7 +22,7 @@ function setup(initial=original,overrides={},aiSuggestion=false){
  const api={CatalogueRequestError:RequestError,itemCataloguePath:()=>'/item-scope',pendingCatalogueRequest:()=>pending,readItemCatalogue:async()=>({item:structuredClone(current)}),searchCatalogue:async q=>{calls.push({type:'search',query:q});return{products:[structuredClone(product),structuredClone(other)]};},updateCatalogueProduct:async()=>{throw Error('Item selection must not edit a catalogue product');},saveItemCatalogue:async(o,id,input)=>{calls.push({type:'link',input:plain(input)});current={...current,product:input.mode==='create'?{...product,...input.product}:input.productId===other.id?other:input.productId?product:null,revision:'9'};},retryItemCatalogue:async()=>{calls.push({type:'retry',key:pending.key});pending=null;current={...current,product};},archiveCatalogueProduct:async()=>{throw Error('Item selection must not archive a catalogue product');},...overrides};
  const h=componentHarness('src/modules/orders/ui/OrderItemCatalogue.tsx',{load:(file,options)=>load(file,{
   ...options,
-  imports:{...options.imports,'./catalogue-api':api,'./AiProductNameField':{AiProductNameField:'AiProductNameField'}},
+  imports:{...options.imports,'./catalogue-api':api,'./AiProductNameField':{AiProductNameField:'AiProductNameField'},'./OrderPhotoSearch':{OrderPhotoSearch:'OrderPhotoSearch'}},
   globals:{...options.globals,fetch:async path=>{
    assert.equal(path,'/api/products/name-suggestion');return{ok:true,json:async()=>({enabled:aiSuggestion})};
   }},
@@ -50,6 +51,18 @@ test('the item pencil opens a dropdown with the current product selected, not a 
 test('selecting another product waits for Save link, changes only the item link and closes the popup',async()=>{
  const b=setup();await open(b);select(b).props.onChange('2');assert.equal(b.calls.some(c=>c.type==='link'),false);assert.equal(footer(b,'Save link').props.disabled,false);footer(b,'Save link').props.onClick();await b.ready();assert.equal(elements(b.tree,'Modal').length,0);assert.deepEqual(b.calls.find(c=>c.type==='link'),{type:'link',input:{mode:'link',productId:'2',expectedRevision:'8'}});assert.ok(elements(b.tree,'Button').some(x=>x.props['aria-label']==='Change linked product: Green chair'));
  assert.equal(productLink(b).props.href,'/products/2');
+});
+test('an AI suggestion outside the manual search results can be selected and saved through the normal link action',async()=>{
+ const b=setup();await open(b);
+ const picker=elements(b.tree,'OrderPhotoSearch')[0];
+ assert.equal(picker.props.revision,'8');
+ picker.props.onSelect({...other,id:'399',productCode:'OLD-399'});
+ assert.equal(select(b).props.value,'399');
+ assert.equal(b.calls.some(c=>c.type==='link'),false);
+ footer(b,'Save link').props.onClick();await b.ready();
+ assert.equal(b.calls.find(c=>c.type==='link').input.productId,'399');
+ const withoutPhoto=setup({...original,imageUrl:''});await open(withoutPhoto);
+ assert.equal(elements(withoutPhoto.tree,'OrderPhotoSearch').length,0);
 });
 test('Cancel discards a draft selection without writes and reopens with the saved link',async()=>{
  const b=setup();await open(b);select(b).props.onChange('2');footer(b,'Cancel').props.onClick();assert.equal(elements(b.tree,'Modal').length,0);await b.click('Change linked product: Blue chair');assert.equal(select(b).props.value,'1');assert.equal(b.calls.some(c=>c.type==='link'),false);
@@ -161,4 +174,36 @@ test('remote dropdown search ignores out-of-order results and keeps the selected
 });
 test('an archived current link remains visible but cannot be newly selected or silently saved',async()=>{
  const b=setup({...original,product:{...product,deletedAt:'2026-11-22T00:00:00Z'}});await open(b);assert.equal(select(b).props.value,'1');assert.ok(select(b).props.options.find(o=>o.value==='1').disabled);assert.ok(footer(b,'Save link').props.disabled);
+});
+
+test('the photo button loads suggestions, returns the selected product and aborts when the dialog closes',async()=>{
+ const product = {...other,imageUrl:'https://drive.google.com/file/d/SyntheticReference/view'};
+ const route = '/api/orders/ORDER-1/items/42/product-suggestion';
+ const photoHelper = load('src/shared/lib/drive-photo-preview.ts',{globals:{URL}});
+ const selected = [];
+ const requests = [];
+ const h = componentHarness('src/modules/orders/ui/OrderPhotoSearch.tsx',{
+  load:(file,options)=>load(file,{...options,imports:{...options.imports,'@/shared/lib/drive-photo-preview':photoHelper}}),
+  globals:{fetch(path,options) {
+   assert.equal(path,route);
+   if (!options.method) return Promise.resolve(Response.json({enabled:true}));
+   return new Promise(resolve=>requests.push({options,resolve}));
+  }},
+ });
+ h.mount(h.module.OrderPhotoSearch,{orderId:'ORDER-1',itemId:'42',revision:'8',disabled:false,onSelect:p=>selected.push(p)});
+ await flush();
+ const button=()=>elements(h.render(),'Button')[0];
+ assert.equal(button().props.children,'Find product from photo');
+ button().props.onClick();
+ assert.equal(requests[0].options.headers['If-Match'],'"8"');
+ assert.equal(requests[0].options.body,undefined);
+ assert.equal(button().props.loading,true);
+ requests[0].resolve(Response.json({suggestions:[product]}));
+ await flush();
+ assert.equal(elements(h.render(),'Image')[0].props.src,'https://drive.google.com/thumbnail?id=SyntheticReference&sz=w96');
+ elements(h.render(),'Button')[1].props.onClick();
+ assert.deepEqual(plain(selected),[product]);
+ button().props.onClick();
+ h.unmount();
+ assert.equal(requests[1].options.signal.aborted,true);
 });

@@ -5,12 +5,25 @@ import { readMovementAICandidates, readMovementAIPhoto } from "./infrastructure/
 import { movementAIConnection, movementPhotoForAI, rankMovementAICandidates, readMovementAIClues } from "./infrastructure/movement-ai-bridge";
 import type { MovementAIResult } from "./movement-ai-contracts";
 
-export { movementAIConnection, MovementAICapacityExceeded, MovementAIServiceError } from "./infrastructure/movement-ai-bridge";
+export { movementAIConnection, movementPhotoForAI, MovementAICapacityExceeded, MovementAIServiceError } from "./infrastructure/movement-ai-bridge";
 export class MovementAIUnavailable extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
 type Connection = NonNullable<ReturnType<typeof movementAIConnection>>;
+
+export async function matchProductsFromPhoto(connection: Connection, photo: string, signal: AbortSignal) {
+  return await suggestMovementProduct({
+    photo,
+    find: async clues => {
+      const rows = await transaction(false, () => readMovementAICandidates(clues, connection.environment));
+      return rows.map(row => ({ ...row, photo: movementPhotoForAI(row.imageUrl, 400, connection.environment) }));
+    },
+    extract: source => readMovementAIClues(connection, source, signal),
+    compare: (source, candidates) => rankMovementAICandidates(connection, source, candidates, signal),
+  });
+}
+
 const cache = new Map<string, { at: number; value: MovementAIResult }>();
 const pending = new Map<string, Promise<MovementAIResult>>();
 const cacheMs = 5 * 60_000;
@@ -35,12 +48,7 @@ export async function runMovementAI(connection: Connection, master: string, item
   // Do not hold a database transaction or a writer lock during model work.
   const signal = AbortSignal.timeout(41_000);
   const work = (async () => {
-    const result = await suggestMovementProduct({
-      photo,
-      find: async clues => (await transaction(false, () => readMovementAICandidates(clues, connection.environment))).map(row => ({ ...row, photo: movementPhotoForAI(row.imageUrl, 400, connection.environment) })),
-      extract: p => readMovementAIClues(connection, p, signal),
-      compare: (p, candidates) => rankMovementAICandidates(connection, p, candidates, signal),
-    });
+    const result = await matchProductsFromPhoto(connection, photo, signal);
     const latest = await read();
     if (!latest || latest.posted || latest.photoId !== source.photoId || latest.imageUrl !== source.imageUrl) {
       throw new MovementAIUnavailable("The movement photo or transfer changed. Refresh and try again.", 409);

@@ -105,6 +105,12 @@ Rules cover static/relative/alias imports, re-exports, erased types, import-type
 
 ## Actual public surfaces and directions
 
+The order-item photo search composition reads Orders through its product
+catalogue server and calls Inventory's server-side product photo matcher.
+The matcher uses the existing Product Master shortlist and AI bridge. The
+Orders picker receives only the suggested product details and keeps the
+existing order-item link command for saving.
+
 - Orders contracts/rules/server own all order business surfaces; detail requires its own Shipment projection port. No Orders→Shipments or Orders→LINE module dependency. Shipments may use Orders contracts, the registered projection port and OrderImageGallery.
 - Shipments has a single status enum, eight public DTOs, named server operations/error and public HTTP validation. Its browser client stays same-origin. Composition supplies the concrete Shipment detail projection outside Orders core.
 - Inventory server alone composes public HR directory and Sales dashboard readers. Inventory application/domain receives semantic own ports. Its quantity public leaf exposes pure original rules to LINE; LINE never reads Inventory private worksheets directly.

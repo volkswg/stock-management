@@ -1,0 +1,137 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "afterSha256": "712a4c0cf2a914bc1e71e2e58e6c5f52044a2a44dc48641f08df9069e8059d0a",
+      "beforeSha256": "b2d01191455617ef2b21dd3446a7b54317378f97ff28f60dbd83e69a0b16fcad",
+      "inverse": [
+        {
+          "start": 101,
+          "count": 12,
+          "before": ""
+        }
+      ]
+    },
+    "docs/architecture/rules.md": {
+      "afterSha256": "376966d032a6dc2dbc449db0b3b6d90c069584edc9961fd6cccafb8502f0cb00",
+      "beforeSha256": "e404311654f6e07f31e2aaa0daa088ef5ce328d6ca5f2d4fdbbba5fba556345b",
+      "inverse": [
+        {
+          "start": 107,
+          "count": 6,
+          "before": ""
+        }
+      ]
+    },
+    "eslint/product-catalogue-boundaries.mjs": {
+      "afterSha256": "49dab6fd87bb95e477bb8bbd6ca6309176db2b99d598ec44f42aa86b76ccc83a",
+      "beforeSha256": "a33d1d7184a5bed543f6093b1ecc130356f3f90e39c0a9fea1fab7b339d84eda",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 19,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/movement-ai-server.ts": {
+      "afterSha256": "ab886ca5d933836f272334ac2cdaedb8ea456bda39c2160ee3d754b236b6aa5a",
+      "beforeSha256": "d94f4783c60fac6100429a53714bf39c3bb761b273cd3ae2560e0a4188ae6e22",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 1,
+          "before": "export { movementAIConnection, MovementAICapacityExceeded, MovementAIServiceError } from \"./infrastructure/movement-ai-bridge\";\n"
+        },
+        {
+          "start": 13,
+          "count": 13,
+          "before": ""
+        },
+        {
+          "start": 50,
+          "count": 1,
+          "before": "    const result = await suggestMovementProduct({\n      photo,\n      find: async clues => (await transaction(false, () => readMovementAICandidates(clues, connection.environment))).map(row => ({ ...row, photo: movementPhotoForAI(row.imageUrl, 400, connection.environment) })),\n      extract: p => readMovementAIClues(connection, p, signal),\n      compare: (p, candidates) => rankMovementAICandidates(connection, p, candidates, signal),\n    });\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderItemCatalogue.tsx": {
+      "afterSha256": "638921511dbfe47e2a90eb7af2df5563002ff7b192028d8911a2b1a9ecaccb3a",
+      "beforeSha256": "6ba5202efaffb24ef46ef31a2d52186ab0acd37f7aab76bd18b87a56259bc93a",
+      "inverse": [
+        {
+          "start": 13,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 18,
+          "count": 2,
+          "before": "const productLabel=(product:Product)=>[product.productCode,product.productName,product.variant].filter(Boolean).join(' · ')+(product.deletedAt?' (archived)':'');\n"
+        },
+        {
+          "start": 27,
+          "count": 1,
+          "before": " const [fields,setFields]=useState<ProductInput>(empty),[selected,setSelected]=useState<Product>();\n"
+        },
+        {
+          "start": 149,
+          "count": 3,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/orderItemCatalogue.module.css": {
+      "afterSha256": "438f0501496f0e6a860258f480e30ebcce7b39709d5d7aed6baba8f420ebfd49",
+      "beforeSha256": "bdd98b0a31d2a235c9521ad0af21a2d43e073f23adced6305693b8dd094be9f6",
+      "inverse": [
+        {
+          "start": 43,
+          "count": 29,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/product-catalogue-ui.test.mjs": {
+      "afterSha256": "91fc504a55d2a8b1315b7734e9862fd258aec0a2fe24f0f8950019d7d16c9497",
+      "beforeSha256": "03220021464bde2376f9c3cae979f3f713ce7eac3889cba68d961a83cde8f186",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 24,
+          "count": 1,
+          "before": "  imports:{...options.imports,'./catalogue-api':api,'./AiProductNameField':{AiProductNameField:'AiProductNameField'}},\n"
+        },
+        {
+          "start": 53,
+          "count": 12,
+          "before": ""
+        },
+        {
+          "start": 177,
+          "count": 32,
+          "before": ""
+        }
+      ]
+    },
+    "tools/migration/verify-build.sh": {
+      "afterSha256": "9feabf5df7094f2d87a2deab045ec2b2ea27891c829d40709dc71cd87daf2fb2",
+      "beforeSha256": "334ce0a22d9d9808fdbf410af841d483302292864af86ae5a26fe608ea102793",
+      "inverse": [
+        {
+          "start": 27,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
