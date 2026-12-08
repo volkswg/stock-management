@@ -1,8 +1,8 @@
 "use client";
 
-import { Alert, Form, Modal, Select, Space, Spin, Typography } from "antd";
-import { useEffect, useRef, useState } from "react";
-import { movementPhotoAccept, webMovementItemId, type WebMovementItemOptions } from "../web-movement-item-contracts";
+import { Alert, Button, Form, Image, Input, Modal, Select, Space, Spin, Typography } from "antd";
+import { useEffect, useRef, useState, type ClipboardEvent } from "react";
+import { isMovementPhotoType, movementPhotoAccept, movementPhotoExtensions, webMovementItemId, type WebMovementItemOptions } from "../web-movement-item-contracts";
 import { clearWebMovementItem, pendingWebMovementItem, submitWebMovementItem, webMovementItemOptions, webMovementPhotoError } from "./web-movement-item-client";
 
 export function AddWebMovementItem({ movementId, currentShop, checkSaved, onSaved, onClose }: {
@@ -15,12 +15,18 @@ export function AddWebMovementItem({ movementId, currentShop, checkSaved, onSave
   const [options, setOptions] = useState<WebMovementItemOptions>();
   const [unavailable, setUnavailable] = useState("");
   const [shopId, setShopId] = useState(currentShop);
-  const [photo, setPhoto] = useState<File>();
+  const [photo, setPhoto] = useState<{ file: File; url: string }>();
   const [pending, setPending] = useState<ReturnType<typeof pendingWebMovementItem>>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const flight = useRef(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const previewUrl = useRef<string | undefined>(undefined);
+
+  useEffect(() => () => {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,6 +47,42 @@ export function AddWebMovementItem({ movementId, currentShop, checkSaved, onSave
   }, [movementId]);
 
   const validShop = options?.shops.some(shop => shop.id === shopId) ?? false;
+
+  function selectPhoto(file?: File) {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    const url = file ? URL.createObjectURL(file) : undefined;
+    previewUrl.current = url;
+    setPhoto(file && url ? { file, url } : undefined);
+    setError("");
+  }
+
+  function pastePhoto(event: ClipboardEvent<HTMLInputElement>) {
+    event.preventDefault();
+    if (flight.current || busy || !validShop) return;
+    const clipboard = event.clipboardData;
+    const files = clipboard.files.length ? Array.from(clipboard.files) : Array.from(clipboard.items)
+      .filter(item => item.kind === "file").map(item => item.getAsFile()).filter(file => file !== null);
+    if (files.length > 1) {
+      setError("Paste one photo at a time.");
+      return;
+    }
+    const file = files[0];
+    if (!file) {
+      setError("Copy the photo itself, then paste it here. Image links aren’t uploaded.");
+      return;
+    }
+    const invalid = webMovementPhotoError(file);
+    if (invalid || !isMovementPhotoType(file.type)) {
+      setError(invalid ?? "Select a JPEG, PNG or WebP photo.");
+      return;
+    }
+    // Clipboard filenames can differ on repeat pastes. Keep the original bytes
+    // and give them a stable filename so an identical paste can reuse its upload key.
+    const pasted = new File([file], `pasted-photo.${movementPhotoExtensions[file.type]}`, { type: file.type });
+    if (fileInput.current) fileInput.current.value = "";
+    selectPhoto(pasted);
+  }
+
   async function save() {
     if (flight.current) return;
     flight.current = true;
@@ -56,10 +98,10 @@ export function AddWebMovementItem({ movementId, currentShop, checkSaved, onSave
         }
       }
       if (!photo || !validShop) {
-        setError("This item is not visible yet. Reselect the same original photo to check the upload, or ask an operator if the destination is no longer available.");
+        setError("This item is not visible yet. Choose or paste the same original photo to check the upload, or ask an operator if the destination is no longer available.");
         return;
       }
-      const result = await submitWebMovementItem(movementId, shopId, photo);
+      const result = await submitWebMovementItem(movementId, shopId, photo.file);
       if (!result.error) {
         onSaved(shopId);
         return;
@@ -82,7 +124,7 @@ export function AddWebMovementItem({ movementId, currentShop, checkSaved, onSave
       closable={!busy} keyboard={!busy} mask={{ closable: !busy }} cancelButtonProps={{ disabled: busy }}>
       <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
         {pending ? <Alert showIcon type="warning" title="The previous upload has not been confirmed"
-          description="Check whether it was saved first. If needed, reselect the same original photo. Do not start another upload for this item." /> : null}
+          description="Check whether it was saved first. If needed, choose or paste the same photo the way you added it originally." /> : null}
         {loading ? <Spin /> : null}
         {unavailable ? <Alert showIcon type="error" title={unavailable} /> : null}
         {options ? <>
@@ -94,14 +136,26 @@ export function AddWebMovementItem({ movementId, currentShop, checkSaved, onSave
                 options={options.shops.map(shop => ({ value: shop.id, label: shop.name }))} onChange={setShopId} />
             </Form.Item>
             <Form.Item label="Product photo" htmlFor="web-movement-item-photo" required extra="One JPEG, PNG or WebP, up to 4 MB.">
-              <input id="web-movement-item-photo" type="file" accept={movementPhotoAccept} disabled={busy || !validShop}
-                style={{ maxWidth: "100%" }} onChange={event => {
-                  const file = event.target.files?.[0];
-                  const invalid = file ? webMovementPhotoError(file) : undefined;
-                  if (invalid) event.target.value = "";
-                  setPhoto(invalid ? undefined : file);
-                  setError(invalid ?? "");
-                }} />
+              <Space orientation="vertical" style={{ width: "100%" }}>
+                <input ref={fileInput} id="web-movement-item-photo" type="file" accept={movementPhotoAccept} disabled={busy || !validShop}
+                  style={{ maxWidth: "100%" }} onChange={event => {
+                    const file = event.currentTarget.files?.[0];
+                    const invalid = file ? webMovementPhotoError(file) : undefined;
+                    if (invalid) event.currentTarget.value = "";
+                    selectPhoto(invalid ? undefined : file);
+                    if (invalid) setError(invalid);
+                  }} />
+                <Input aria-label="Paste a product photo" placeholder="Or paste a photo here" value=""
+                  onChange={() => {}} onPaste={pastePhoto} disabled={busy || !validShop} />
+                {photo ? <Space orientation="vertical" size="small">
+                  <Image src={photo.url} alt="Selected product photo" width={160} height={128}
+                    style={{ objectFit: "contain" }} preview={false} />
+                  <Button type="text" size="small" disabled={busy} onClick={() => {
+                    if (fileInput.current) fileInput.current.value = "";
+                    selectPhoto();
+                  }}>Remove photo</Button>
+                </Space> : null}
+              </Space>
             </Form.Item>
           </Form>
         </> : null}

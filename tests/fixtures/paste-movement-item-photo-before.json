@@ -1,0 +1,106 @@
+{
+  "edits": {
+    "src/modules/inventory/ui/AddWebMovementItem.tsx": {
+      "afterSha256": "3a0a5dc880b0798ed03e86ebb273c36fb167ec647d19494635ec820e086ff393",
+      "beforeSha256": "568d594e404419ae1b3a8d69b224ebca7d2cba77f5779376ee01248f8568a5e1",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 3,
+          "before": "import { Alert, Form, Modal, Select, Space, Spin, Typography } from \"antd\";\nimport { useEffect, useRef, useState } from \"react\";\nimport { movementPhotoAccept, webMovementItemId, type WebMovementItemOptions } from \"../web-movement-item-contracts\";\n"
+        },
+        {
+          "start": 17,
+          "count": 1,
+          "before": "  const [photo, setPhoto] = useState<File>();\n"
+        },
+        {
+          "start": 23,
+          "count": 6,
+          "before": ""
+        },
+        {
+          "start": 49,
+          "count": 36,
+          "before": ""
+        },
+        {
+          "start": 100,
+          "count": 1,
+          "before": "        setError(\"This item is not visible yet. Reselect the same original photo to check the upload, or ask an operator if the destination is no longer available.\");\n"
+        },
+        {
+          "start": 103,
+          "count": 1,
+          "before": "      const result = await submitWebMovementItem(movementId, shopId, photo);\n"
+        },
+        {
+          "start": 126,
+          "count": 1,
+          "before": "          description=\"Check whether it was saved first. If needed, reselect the same original photo. Do not start another upload for this item.\" /> : null}\n"
+        },
+        {
+          "start": 138,
+          "count": 20,
+          "before": "              <input id=\"web-movement-item-photo\" type=\"file\" accept={movementPhotoAccept} disabled={busy || !validShop}\n                style={{ maxWidth: \"100%\" }} onChange={event => {\n                  const file = event.target.files?.[0];\n                  const invalid = file ? webMovementPhotoError(file) : undefined;\n                  if (invalid) event.target.value = \"\";\n                  setPhoto(invalid ? undefined : file);\n                  setError(invalid ?? \"\");\n                }} />\n"
+        }
+      ]
+    },
+    "tools/stock-transfers/web-item-browser.cjs": {
+      "afterSha256": "87e278dce9620c224e61d11749c221c61971b879042ddd65774c21cfe1dcd7f3",
+      "beforeSha256": "35bc7a2e45959fe9a8976bdcaddd14e3f02edf59aaae6222b9b1ac390367d2e6",
+      "inverse": [
+        {
+          "start": 1,
+          "count": 1,
+          "before": "const { chromium } = require('playwright');\n"
+        },
+        {
+          "start": 7,
+          "count": 14,
+          "before": "const jpeg = Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex');\nconst photo = { name: 'synthetic.jpg', mimeType: 'image/jpeg', buffer: jpeg };\n"
+        },
+        {
+          "start": 23,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 27,
+          "count": 13,
+          "before": ""
+        },
+        {
+          "start": 62,
+          "count": 6,
+          "before": "      assert.ok(request.postDataBuffer().includes(jpeg));\n"
+        },
+        {
+          "start": 93,
+          "count": 39,
+          "before": "    const photoInput = () => dialog.getByLabel('Product photo');\n    await photoInput().setInputFiles(photo);\n"
+        },
+        {
+          "start": 142,
+          "count": 1,
+          "before": "      await photoInput().setInputFiles({ ...photo, buffer: Buffer.concat([jpeg, Buffer.from([1])]) });\n"
+        },
+        {
+          "start": 146,
+          "count": 2,
+          "before": "      await photoInput().setInputFiles(photo);\n"
+        },
+        {
+          "start": 161,
+          "count": 2,
+          "before": "  const browser = await chromium.launch({ executablePath: process.env.STOCK_CHROMIUM_EXECUTABLE, headless: true });\n"
+        },
+        {
+          "start": 166,
+          "count": 1,
+          "before": "    console.log('Web movement item: mobile retry, desktop reconciliation and existing movement details passed.');\n"
+        }
+      ]
+    }
+  }
+}
