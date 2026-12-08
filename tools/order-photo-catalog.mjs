@@ -1,0 +1,189 @@
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { drivePhotoPreview } from "../src/shared/lib/drive-photo-preview.ts";
+import { movementAIPhotoPart, movementAIPhotoSource } from "./movement-ai-photos.mjs";
+
+const origin = "https://inventra-beta-one.vercel.app";
+const maxAge = 20 * 60_000;
+const retryDelay = 60_000;
+const refreshLimit = 5 * 60_000;
+const pageSize = 100;
+const tilesPerSheet = 42;
+export const orderCatalogSheetsPerCall = 7;
+const id = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const jpeg = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+function execute(file, args, input, timeout) {
+  return new Promise((resolve, reject) => {
+    const child = execFile(file, args, { timeout, maxBuffer: 16 * 1024 }, (error, stdout) => {
+      if (error) reject(new Error("The order photo catalog tool failed."));
+      else resolve(stdout);
+    });
+    child.stdin.on("error", () => {});
+    child.stdin.end(input);
+  });
+}
+
+async function readReferences(fetcher) {
+  const references = [];
+  const seenOrders = new Set();
+  let total;
+  for (let page = 1; total === undefined || seenOrders.size < total; page++) {
+    const response = await fetcher(`${origin}/api/orders?page=${page}&pageSize=${pageSize}`, {
+      redirect: "error", signal: AbortSignal.timeout(12_000), cache: "no-store",
+    });
+    if (!response.ok) throw new Error("The Orders list did not load.");
+    const result = await response.json();
+    if (result.page !== page || result.pageSize !== pageSize || !Number.isSafeInteger(result.total)
+        || result.total < 0 || (total !== undefined && result.total !== total) ||
+        !Array.isArray(result.orders) || result.orders.length !== Math.min(pageSize, result.total - seenOrders.size)) {
+      throw new Error("The Orders list changed during the index refresh.");
+    }
+    total = result.total;
+    for (const order of result.orders) {
+      if (typeof order?.id !== "string" || !id.test(order.id) || seenOrders.has(order.id) || !Array.isArray(order.productImages)) {
+        throw new Error("The Orders list returned an invalid photo reference.");
+      }
+      seenOrders.add(order.id);
+      if (/^UAT-/i.test(order.id)) continue;
+      for (const item of order.productImages) {
+        if (typeof item?.id !== "string" || !id.test(item.id) || item.orderId !== order.id || typeof item.imageUrl !== "string" || item.imageUrl.length > 2048) continue;
+        if (!drivePhotoPreview(item.imageUrl, 400).driveViewer) continue;
+        references.push({ orderId: order.id, itemId: item.id, imageUrl: item.imageUrl });
+      }
+    }
+  }
+  return references;
+}
+
+function photoReference(value) {
+  return typeof value?.orderId === "string" && id.test(value.orderId) && typeof value.itemId === "string" &&
+    id.test(value.itemId) && typeof value.imageUrl === "string" && value.imageUrl.length <= 2048 &&
+    Boolean(drivePhotoPreview(value.imageUrl).driveViewer);
+}
+
+async function loadCatalog(path) {
+  const catalog = JSON.parse(await readFile(path, "utf8"));
+  if (catalog?.version !== 1 || !Array.isArray(catalog.references) || !catalog.references.every(photoReference) ||
+      !Array.isArray(catalog.sheets)) throw Error("Invalid Orders photo catalog.");
+  const photos = new Set(catalog.references.map(row => row.imageUrl));
+  const used = new Set();
+  let minimumFirstId = 1;
+  for (const sheet of catalog.sheets) {
+    if (!Number.isSafeInteger(sheet?.firstId) || sheet.firstId < minimumFirstId || !Array.isArray(sheet.urls) || sheet.urls.length < 1 || sheet.urls.length > tilesPerSheet ||
+        typeof sheet.photo !== "string" || sheet.photo.length > 1_500_000 || !jpeg.test(sheet.photo)) {
+      throw Error("Invalid Orders photo sheet.");
+    }
+    minimumFirstId = sheet.firstId + sheet.urls.length;
+    for (const url of sheet.urls) {
+      if (url === null) continue;
+      if (!photos.has(url) || used.has(url)) throw Error("Invalid Orders photo reference.");
+      used.add(url);
+    }
+  }
+  if (photos.size && !used.size) throw Error("The Orders photo catalog has no readable images.");
+  return { ...catalog, unavailable: photos.size - used.size };
+}
+
+export async function refreshOrderPhotoCatalog(tool, path, fetcher = fetch) {
+  if (!isAbsolute(tool) || !isAbsolute(path)) throw Error("The photo catalog requires absolute paths.");
+  const references = await readReferences(fetcher);
+  const urls = [...new Set(references.map(row => row.imageUrl))].sort();
+  const work = await mkdtemp(join(dirname(path), ".order-photo-catalog-"));
+  try {
+    const previous = await loadCatalog(path).catch(() => undefined);
+    const previousUrls = previous && [...new Set(previous.references.map(row => row.imageUrl))].sort();
+    const sheets = previous && previous.unavailable === 0 && previousUrls.length === urls.length &&
+      previousUrls.every((url, index) => url === urls[index]) ? previous.sheets : await buildSheets(tool, work, urls, fetcher);
+    if (urls.length && !sheets.length) throw Error("The Orders photo catalog has no readable images.");
+    const draft = join(work, "catalog.json");
+    await writeFile(draft, JSON.stringify({ version: 1, references, sheets }), { mode: 0o600 });
+    await rename(draft, path);
+    return { photos: sheets.reduce((total, sheet) => total + sheet.urls.filter(Boolean).length, 0), sheets: sheets.length };
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
+async function buildSheets(tool, work, urls, fetcher) {
+  const sheets = [];
+  for (let offset = 0; offset < urls.length; offset += tilesPerSheet) {
+    const group = urls.slice(offset, offset + tilesPerSheet);
+    const files = Array(group.length).fill(null);
+    try {
+      for (let first = 0; first < group.length; first += 8) {
+        await Promise.all(group.slice(first, first + 8).map(async (url, index) => {
+          const tile = first + index;
+          const { preview } = drivePhotoPreview(url, 240);
+          const source = movementAIPhotoSource(preview, 240, "production");
+          const part = await movementAIPhotoPart(source, AbortSignal.timeout(10_000), fetcher).catch(() => undefined);
+          // A failed download stays eligible for the next refresh.
+          if (!part) return;
+          const path = join(work, String(tile));
+          await writeFile(path, Buffer.from(part.image_url.url.split(",")[1], "base64"), { mode: 0o600 });
+          files[tile] = path;
+        }));
+      }
+      const manifest = files.flatMap((file, index) => file ? [{ file, id: String(offset + index + 1) }] : []);
+      if (!manifest.length) continue;
+      const output = join(work, "sheet.jpg");
+      const labels = JSON.parse(await execute(tool, [output], JSON.stringify(manifest), 15_000));
+      const expected = new Set(manifest.map(tile => tile.id));
+      if (!Array.isArray(labels) || labels.some(label => !expected.has(label))) throw Error("Invalid order sheet labels.");
+      const rendered = new Set(labels);
+      if (!rendered.size) continue;
+      const firstId = offset + 1;
+      const photo = "data:image/jpeg;base64," + (await readFile(output)).toString("base64");
+      sheets.push({ firstId, urls: group.map((url, index) => rendered.has(String(firstId + index)) ? url : null), photo });
+    } finally {
+      await Promise.all(files.filter(Boolean).map(path => rm(path, { force: true })));
+    }
+  }
+  return sheets;
+}
+
+export function orderCatalogMatches(value, sheets) {
+  if (!Array.isArray(value?.ids) || value.ids.length > 12 ||
+      value.ids.some(id => typeof id !== "string" || !/^[1-9][0-9]{0,14}$/.test(id))) {
+    throw Error("Invalid OpenClaw order photo result.");
+  }
+  const photos = new Map(sheets.flatMap(sheet => sheet.urls.flatMap((url, index) =>
+    url ? [[String(sheet.firstId + index), url]] : [])));
+  return [...new Set(value.ids)].flatMap(id => photos.has(id) ? [photos.get(id)] : []);
+}
+
+export function createOrderPhotoCatalog(tool, path) {
+  if (!tool || !path || !isAbsolute(tool) || !isAbsolute(path) || !existsSync(tool)) return;
+  let refreshing = false;
+  let lastAttempt = 0;
+  let cached;
+  return async () => {
+    const current = await stat(path).catch(() => undefined);
+    if ((!current || Date.now() - current.mtimeMs > maxAge) && !refreshing && Date.now() - lastAttempt > retryDelay) {
+      refreshing = true;
+      lastAttempt = Date.now();
+      void execute(process.execPath, [fileURLToPath(import.meta.url), tool, path], "", refreshLimit).catch(() => {
+        console.warn("The Orders photo catalog could not refresh.");
+      }).finally(() => { refreshing = false; });
+    }
+    if (!current) throw Error("The Orders photo catalog is warming up.");
+    if (!cached || current.ino !== cached.inode || current.mtimeMs !== cached.mtime) {
+      cached = { inode: current.ino, mtime: current.mtimeMs, catalog: await loadCatalog(path) };
+    }
+    return cached.catalog;
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.umask(0o077);
+  try {
+    const result = await refreshOrderPhotoCatalog(process.argv[2] ?? "", process.argv[3] ?? "");
+    console.log(`Prepared ${result.photos} order photos in ${result.sheets} sheets.`);
+  } catch {
+    process.exitCode = 1;
+    console.error("Could not refresh the Orders photo catalog.");
+  }
+}

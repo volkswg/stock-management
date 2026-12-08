@@ -1,0 +1,370 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "afterSha256": "756a25c41056b85e94e9d2c2c910ee6633f7e7d0a0014026fc0bfb1f68aeb40f",
+      "beforeSha256": "85566383026b08ad468fd2409c5ce4e7e6f4c497cdaf328ed52dfb1277cad136",
+      "inverse": [
+        {
+          "start": 104,
+          "count": 5,
+          "before": "product image. Inventra reads the photo for codes and other clues, searches\nsaved order items, and compares up to five shortlisted item photos. A single\nexact product code skips comparison. Each suggested order lists the item that\nmatched. Clear the photo to return to the text search and its filters.\n"
+        },
+        {
+          "start": 110,
+          "count": 7,
+          "before": "Deploy the updated Mac router, Movement AI bridge and photo helper before\nenabling this feature with `STOCK_ORDER_IMAGE_SEARCH_ENABLED=true` in Vercel.\nThe app derives `/order-photo-search` from the configured Movement AI URL.\nBoth features share the existing tunnel, access token and call quota. The\nuser-selected image is sent in the search request for comparison.\n"
+        },
+        {
+          "start": 118,
+          "count": 1,
+          "before": "### Mac visual index\n\nWhen configured, Orders also compares the uploaded image against active saved\norder-item photos using Apple Vision on the Mac. It shows up to twelve distinct\norders as **Likely match**, with the item thumbnail to check. Products without\nnames or codes are eligible. An order found by both searches appears once, with\nthe model's result first. Visual comparisons use no OpenClaw calls.\n"
+        },
+        {
+          "start": 121,
+          "count": 1,
+          "before": "owner-only directory and build and seed the index before enabling the worker:\n"
+        },
+        {
+          "start": 124,
+          "count": 4,
+          "before": "index_dir=\"$HOME/Library/Application Support/Inventra/order-photo-index\"\ninstall -d -m 700 \"$index_dir\"\nswiftc -O -o \"$index_dir/order-photo-index\" tools/order-photo-index.swift\nnode tools/order-photo-index.mjs \"$index_dir/order-photo-index\" \"$index_dir/index.json\"\n"
+        },
+        {
+          "start": 130,
+          "count": 6,
+          "before": "Install the bridge and its photo and index helpers with their repository paths\nintact, including `src/shared/lib/drive-photo-preview.ts`. Set\n`STOCK_ORDER_PHOTO_INDEX_TOOL` (the compiled executable) and\n`STOCK_ORDER_PHOTO_INDEX_PATH` (the index JSON) to their absolute paths on the\nproduction Mac worker. Restart only that worker using its existing port and\ncredentials. The same authenticated Orders route works over the existing\ntunnel. The Vercel app checks returned references against current orders and\nphotos before displaying them. Preview continues to use its synthetic\ntext and comparison flow.\n"
+        },
+        {
+          "start": 137,
+          "count": 6,
+          "before": "Search requests refresh an index older than twenty minutes in the background.\nThe Mac keeps the latest complete index of available photos and retries\nunreadable Drive thumbnails on a later refresh. The index contains compact\nimage features and order/item references. Temporary thumbnails are removed\nafter each refresh, and uploads are passed to Vision from memory. If the index\nis unavailable, the existing model search continues.\n"
+        }
+      ]
+    },
+    "src/app/api/orders/photo-search/route.ts": {
+      "afterSha256": "f6f3b930c700e471a36f14e8538989d0e5dc2262cf86b7c12c3b72df3a4d6993",
+      "beforeSha256": "10c629652eb50ba5c8a27b11968eaf3e66c95614399e2861bf572eec331faa0d",
+      "inverse": [
+        {
+          "start": 59,
+          "count": 3,
+          "before": "    if (error instanceof MovementAIServiceError) return fail(unavailable, error.status);\n"
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/movement-ai-bridge.ts": {
+      "afterSha256": "f19f783ddfd4cfc9810440327be647bf67d47666f1ba153ffd5450e0769150c4",
+      "beforeSha256": "958acd952237f2629e725664c6c6f8bfd0bde24c6b77cfea7abaf7465bbfdff7",
+      "inverse": [
+        {
+          "start": 62,
+          "count": 1,
+          "before": "type BridgeInput = { phase: \"clues\" | \"visual\"; photo: string } | {\n"
+        },
+        {
+          "start": 106,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 170,
+          "count": 3,
+          "before": "export async function readOrderVisualCandidates(connection: Connection, photo: string, signal: AbortSignal) {\n  const deadline = AbortSignal.any([signal, AbortSignal.timeout(8_000)]);\n  const { value } = await request(connection, { phase: \"visual\", photo }, deadline);\n"
+        },
+        {
+          "start": 174,
+          "count": 1,
+          "before": "  if (!Array.isArray(value) || value.length > 12 || !value.every(row => validId(row?.orderId) &&\n"
+        },
+        {
+          "start": 176,
+          "count": 6,
+          "before": "      row.imageUrl.length <= 2048)) throw bridgeFailure({}, \"visual\");\n  return value.map(({ orderId, itemId, imageUrl }): OrderPhotoReference => ({ orderId, itemId, imageUrl }));\n"
+        }
+      ]
+    },
+    "src/modules/inventory/movement-ai-server.ts": {
+      "afterSha256": "ce0f8abc9e33a321a007e5d9d4781d017a437636e7ac2130b475098cee563267",
+      "beforeSha256": "1e1484ea7cccb19aa95a65f0478ea39ea932924acaf4b10f285fa6a9e777617c",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 1,
+          "before": "export { orderImageSearchConnection, movementPhotoForAI, rankMovementAICandidates, readMovementAIClues, readOrderVisualCandidates } from \"./infrastructure/movement-ai-bridge\";\n"
+        }
+      ]
+    },
+    "src/modules/orders/order-image-search-server.ts": {
+      "afterSha256": "3c864e695765ee1f208ea743fdfb337e406f622123c0a62ea99f4bc3b4f0be63",
+      "beforeSha256": "352913348733775ac1021123d21d1674e6ca69574f33323fb0c1a657cf6ece0f",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": "  movementPhotoForAI, orderImageSearchConnection, rankMovementAICandidates, readMovementAIClues, readOrderVisualCandidates, suggestMovementProduct,\n"
+        },
+        {
+          "start": 13,
+          "count": 6,
+          "before": ""
+        },
+        {
+          "start": 20,
+          "count": 1,
+          "before": "  const visual = connection.environment === \"production\"\n    ? readOrderVisualCandidates(connection, photo, signal)\n      .catch(() => [])\n      .then(references => references.length === 0 ? [] : transaction(false, () => readIndexedOrderImageCandidates(references)))\n    : Promise.resolve([]);\n  const model = suggestMovementProduct({\n"
+        },
+        {
+          "start": 39,
+          "count": 0,
+          "before": "  const [modelResult, visualResult] = await Promise.allSettled([model, visual]);\n"
+        },
+        {
+          "start": 40,
+          "count": 3,
+          "before": "  if (modelResult.status === \"fulfilled\") {\n    for (const match of modelResult.value.suggestions) {\n      const item = shortlist.get(match.id);\n      if (item && !byOrder.has(item.orderId)) byOrder.set(item.orderId, item);\n    }\n"
+        },
+        {
+          "start": 44,
+          "count": 0,
+          "before": "  if (visualResult.status === \"fulfilled\") {\n    for (const item of visualResult.value) {\n      if (!byOrder.has(item.orderId)) byOrder.set(item.orderId, { ...item, matchKind: \"likely\" });\n    }\n  }\n  if (byOrder.size === 0 && modelResult.status === \"rejected\") throw modelResult.reason;\n  if (byOrder.size === 0 && visualResult.status === \"rejected\") throw visualResult.reason;\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderListImageSearch.tsx": {
+      "afterSha256": "d61ba690b5bb71207ec778444e870b4082a6eb814c3cee87bc97c731c0310b07",
+      "beforeSha256": "718bb58b6ba90ee55ba12f57f3ba99e2793334081b5afec7624cf57ff1474e5e",
+      "inverse": [
+        {
+          "start": 40,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 67,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 88,
+          "count": 4,
+          "before": "      if (!request.signal.aborted) setOrders(data.orders);\n"
+        },
+        {
+          "start": 101,
+          "count": 1,
+          "before": "  return {enabled, photo, orders, busy, error, search, clear};\n"
+        },
+        {
+          "start": 120,
+          "count": 1,
+          "before": "  const {photo, orders, busy, error, clear} = lookup;\n"
+        },
+        {
+          "start": 135,
+          "count": 3,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/order-image-search.test.mjs": {
+      "afterSha256": "cbd2662307e2f58190774115d3fa79ce01a4d9161e6fd3bf32d1cf2d9448be34",
+      "beforeSha256": "53e6e8b55f55d5592f01fdad12b3cae5792491e4692da7c717cdf97747c1fb85",
+      "inverse": [
+        {
+          "start": 30,
+          "count": 4,
+          "before": "class EngineError extends Error {}\n"
+        },
+        {
+          "start": 35,
+          "count": 1,
+          "before": "function setup({exact=false, enabled=true, visual=[], noText=false, modelFails=false, visualFails=false}={}) {\n"
+        },
+        {
+          "start": 44,
+          "count": 2,
+          "before": "    ...application,orderImageSearchConnection:()=>enabled ? {origin,environment:\"production\"} : undefined,\n    MovementAICapacityExceeded:EngineError,MovementAIServiceError:EngineError,\n"
+        },
+        {
+          "start": 47,
+          "count": 1,
+          "before": "    async readOrderVisualCandidates(connection, photo) {\n"
+        },
+        {
+          "start": 51,
+          "count": 3,
+          "before": "      if (visualFails) throw new Error(\"Index unavailable\");\n      return visual.map(({orderId,itemId,imageUrl}) => ({orderId,itemId,imageUrl}));\n"
+        },
+        {
+          "start": 56,
+          "count": 1,
+          "before": "      assert.equal(connection.environment,\"production\");\n"
+        },
+        {
+          "start": 60,
+          "count": 0,
+          "before": "      if (modelFails) throw new Error(\"Model unavailable\");\n"
+        },
+        {
+          "start": 63,
+          "count": 1,
+          "before": "      assert.equal(connection.environment,\"production\");\n"
+        },
+        {
+          "start": 77,
+          "count": 1,
+          "before": "      assert.equal(preview,false);\n"
+        },
+        {
+          "start": 79,
+          "count": 0,
+          "before": "      if (noText) return [];\n"
+        },
+        {
+          "start": 85,
+          "count": 3,
+          "before": "      assert.deepEqual(plain(references), visual.map(({orderId,itemId,imageUrl})=>({orderId,itemId,imageUrl})));\n      return visual.filter(row=>row.orderId!==\"ORDER-REMOVED\");\n"
+        },
+        {
+          "start": 132,
+          "count": 2,
+          "before": "test(\"Orders returns likely photo matches when the text search misses or the model is unavailable\",async()=>{\n  const likely = {...item,orderId:\"ORDER-VISUAL\",productName:\"\"};\n"
+        },
+        {
+          "start": 135,
+          "count": 5,
+          "before": "  for (const modelFails of [false,true]) {\n    const api = setup({noText:true,modelFails,visual:[removed,likely]});\n    const response = await api.send();\n    assert.equal(response.status,200);\n    assert.deepEqual((await response.json()).orders,[{...likely,matchKind:\"likely\"}]);\n  }\n"
+        },
+        {
+          "start": 142,
+          "count": 9,
+          "before": "test(\"Orders keeps the model match when it and the image index find the same order\",async()=>{\n  const likely = {...item,orderId:\"ORDER-VISUAL\"};\n  const api = setup({exact:true,visual:[{...item,itemId:\"different-item\"},likely]});\n  assert.deepEqual((await (await api.send()).json()).orders,[item,{...likely,matchKind:\"likely\"}]);\n  const fallback = setup({exact:true,visualFails:true});\n  assert.deepEqual((await (await fallback.send()).json()).orders,[item]);\n"
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.mjs": {
+      "afterSha256": "1a6fedd447c112db9850d9b22cb99a3032052a4d286dfebc94fc0fcc31655ec6",
+      "beforeSha256": "f991addb9734024bc7924549077b01921d771b9f7c405fddb1a970132d499e61",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 1,
+          "before": "import { createOrderPhotoLookup } from \"./order-photo-index.mjs\";\n"
+        },
+        {
+          "start": 36,
+          "count": 2,
+          "before": "const visualLookup = environment === \"production\"\n  ? createOrderPhotoLookup(process.env.STOCK_ORDER_PHOTO_INDEX_TOOL, process.env.STOCK_ORDER_PHOTO_INDEX_PATH)\n"
+        },
+        {
+          "start": 39,
+          "count": 1,
+          "before": "let visualRunning = false;\n"
+        },
+        {
+          "start": 49,
+          "count": 1,
+          "before": "  let input, photos, visualImage;\n"
+        },
+        {
+          "start": 59,
+          "count": 1,
+          "before": "    if (orderSearch && input?.phase === \"visual\") {\n"
+        },
+        {
+          "start": 61,
+          "count": 1,
+          "before": "      visualImage = orderSearchUploadSource(input.photo).upload;\n"
+        },
+        {
+          "start": 63,
+          "count": 1,
+          "before": "    if (!visualImage) {\n"
+        },
+        {
+          "start": 84,
+          "count": 0,
+          "before": "  if (visualImage) {\n    if (!visualLookup) return fail(404, \"visual_unavailable\");\n    if (visualRunning) return fail(429, \"capacity_reached\");\n    visualRunning = true;\n    const lifecycle = new AbortController();\n    res.once(\"close\", () => lifecycle.abort());\n    try {\n      const value = await visualLookup(visualImage, lifecycle.signal);\n      if (!lifecycle.signal.aborted) return reply(res, 200, { ...context, value });\n    } catch {\n      if (!lifecycle.signal.aborted) return fail(503, \"visual_unavailable\");\n    } finally {\n      visualRunning = false;\n    }\n    return;\n  }\n"
+        },
+        {
+          "start": 89,
+          "count": 32,
+          "before": "    // Avoid unnecessary Drive traffic if this sidecar has already exhausted its quota.\n    const before = quota.get(), now = Date.now();\n    if (before && ((Math.floor(now / 86_400_000) <= before.day && before.calls >= daily) ||\n        (Math.floor(now / 60_000) <= before.minute && before.recent >= minute))) return fail(429, \"quota_reached\");\n"
+        },
+        {
+          "start": 138,
+          "count": 8,
+          "before": "    lifecycle.signal.throwIfAborted();\n    const started = Date.now();\n    // Count model attempts, not image downloads. Never repeat an engine call.\n    if (reserve.run(Math.floor(started / 86_400_000), Math.floor(started / 60_000), daily, minute).changes !== 1) {\n      return fail(429, \"quota_reached\");\n    }\n    const timeout = AbortSignal.timeout(22_000);\n    let r;\n    try {\n      r = await fetch(`http://127.0.0.1:${gatewayPort}/v1/chat/completions`, {\n        method: \"POST\",\n        headers: { Authorization: gatewayToken.toString(), \"Content-Type\": \"application/json\" },\n        body: JSON.stringify({\n          model: \"openclaw\", max_tokens: 400,\n          messages: [{ role: \"system\", content: prompts[input.phase] }, { role: \"user\", content: images }],\n        }),\n        redirect: \"error\", signal: AbortSignal.any([lifecycle.signal, timeout]),\n      });\n    } catch {\n      if (lifecycle.signal.aborted) return;\n      const code = timeout.aborted ? \"engine_timeout\" : \"engine_unreachable\";\n      console.warn(JSON.stringify({ event: \"movement_ai_engine_error\", phase: input.phase, code }));\n      return fail(timeout.aborted ? 504 : 502, code);\n    }\n    if (!r.ok) {\n      void r.body?.cancel().catch(() => {});\n      const code = r.status === 429 ? \"engine_rate_limit\" : [408, 504].includes(r.status) ? \"engine_timeout\" : \"engine_rejected\";\n      console.warn(JSON.stringify({ event: \"movement_ai_gateway_error\", phase: input.phase, status: r.status }));\n      return fail(code === \"engine_rate_limit\" ? 429 : code === \"engine_timeout\" ? 504 : 502, code, { engineHttpStatus: r.status });\n    }\n    try {\n      const rj = await r.json(), content = rj?.choices?.[0]?.message?.content;\n      if (typeof content !== \"string\" || content.length > 2048) throw new Error();\n      const value = output(JSON.parse(content.trim().replace(/^```(?:json)?\\s*|\\s*```$/gi, \"\")), input);\n      return reply(res, 200, { ...context, value, usage: usage(rj.usage) });\n    } catch {\n      if (lifecycle.signal.aborted) return;\n      const code = timeout.aborted ? \"engine_timeout\" : \"engine_response_invalid\";\n      console.warn(JSON.stringify({ event: \"movement_ai_engine_error\", phase: input.phase, code }));\n      return fail(timeout.aborted ? 504 : 502, code);\n    }\n  } catch {\n    if (!lifecycle.signal.aborted) return fail(502, \"bridge_unavailable\");\n"
+        },
+        {
+          "start": 151,
+          "count": 59,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.test.mjs": {
+      "afterSha256": "733f0749e00238850900afec2f919a3b8eb8e4c62632fabed6091c1795720f60",
+      "beforeSha256": "17aa18a58fd6d50a2d39a87ceecbeb2629cfb3d09da11eb253e3295f60dd0ab5",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 1,
+          "before": "import { mkdtemp, rm, writeFile } from \"node:fs/promises\";\n"
+        },
+        {
+          "start": 9,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 46,
+          "count": 7,
+          "before": "      const content = upstreamCalls.length === 1\n        ? JSON.stringify({ code: \"\", terms: [\"chair\"] })\n        : JSON.stringify({ ids: [\"13\", \"999\", \"13\"] });\n"
+        },
+        {
+          "start": 141,
+          "count": 13,
+          "before": "    const nativeTool = join(temp, \"fake-native-index\");\n    const index = join(temp, \"fake-index\");\n    const likely = { orderId: \"ORDER-VISUAL\", itemId: \"51\", imageUrl: \"https://drive.google.com/file/d/Synthetic/view\", distance: 0.7 };\n    await writeFile(index, \"\");\n    await writeFile(nativeTool,\n      `#!${process.execPath}\nprocess.stdin.resume();\nprocess.stdin.on(\"end\", () => console.log(${JSON.stringify(JSON.stringify([likely]))}));\n`,\n      { mode: 0o700 });\n    proc = await start({\n      STOCK_MOVEMENT_AI_ENVIRONMENT: \"production\", STOCK_MOVEMENT_AI_QUOTA_DB: join(temp, \"order-search-quota.sqlite\"),\n      STOCK_ORDER_PHOTO_INDEX_TOOL: nativeTool, STOCK_ORDER_PHOTO_INDEX_PATH: index,\n"
+        },
+        {
+          "start": 155,
+          "count": 3,
+          "before": "    const upload = {phase:\"clues\",photo:\"data:image/jpeg;base64,\"+Buffer.from([255,216,255,224,255,217]).toString(\"base64\")};\n    assert.equal((await post(upload, \"wrong\", \"/order-photo-search\")).status, 401);\n    assert.equal((await post(upload)).status, 400);\n"
+        },
+        {
+          "start": 159,
+          "count": 23,
+          "before": "    assert.equal(orderClues.status, 200);\n    assert.deepEqual((await orderClues.json()).value, {code:\"\",terms:[\"chair\"]});\n    assert.equal(upstreamCalls[0].messages[1].content[1].image_url.url, upload.photo);\n    const visual = { ...upload, phase: \"visual\" };\n    assert.equal((await post(visual, \"wrong\", \"/order-photo-search\")).status, 401);\n    assert.equal((await post(visual)).status, 400);\n    assert.equal((await post({ ...visual, arbitrary: true }, bridgeKey, \"/order-photo-search\")).status, 400);\n    const similar = await post(visual, bridgeKey, \"/order-photo-search\");\n    assert.equal(similar.status, 200);\n    assert.deepEqual(await similar.json(), { value: [likely], phase: \"visual\", challenge, source: \"stock-movement-bridge\" });\n    assert.equal(upstreamCalls.length, 1, \"Visual search does not use the model\");\n    const orderQuota = new DatabaseSync(join(temp, \"order-search-quota.sqlite\"), { readOnly: true });\n    try { assert.equal(orderQuota.prepare(\"SELECT calls FROM movement_ai_quota\").get().calls, 1); }\n"
+        },
+        {
+          "start": 189,
+          "count": 44,
+          "before": ""
+        }
+      ]
+    },
+    "tools/order-photo-index.mjs": {
+      "afterSha256": null,
+      "beforeSha256": "bc75518115cdb9c019423c00c62b23b6c40f8aaf85fd7634fc240f6a92e69a57",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 0,
+          "before": "import { execFile } from \"node:child_process\";\nimport { existsSync } from \"node:fs\";\nimport { mkdtemp, readFile, rm, stat, writeFile } from \"node:fs/promises\";\nimport { dirname, isAbsolute, join } from \"node:path\";\nimport { fileURLToPath, pathToFileURL } from \"node:url\";\nimport { drivePhotoPreview } from \"../src/shared/lib/drive-photo-preview.ts\";\nimport { movementAIPhotoPart, movementAIPhotoSource } from \"./movement-ai-photos.mjs\";\n\nconst origin = \"https://inventra-beta-one.vercel.app\";\nconst ageLimit = 20 * 60_000;\nconst refreshBackoff = 60_000;\nconst buildLimit = 5 * 60_000;\nconst searchLimit = 7_000;\nconst pageSize = 100;\nconst id = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;\n\nfunction execute(file, args, input, timeout, signal) {\n  return new Promise((resolve, reject) => {\n    const child = execFile(file, args, { timeout, signal, maxBuffer: 256 * 1024 }, (error, stdout) => {\n      if (error) reject(new Error(\"The Mac photo index command failed.\"));\n      else resolve(stdout);\n    });\n    child.stdin.on(\"error\", () => {});\n    child.stdin.end(input);\n  });\n}\n\nasync function readReferences(fetcher) {\n  const references = [];\n  const seenOrders = new Set();\n  let total;\n  for (let page = 1; total === undefined || seenOrders.size < total; page++) {\n    const response = await fetcher(`${origin}/api/orders?page=${page}&pageSize=${pageSize}`, {\n      redirect: \"error\", signal: AbortSignal.timeout(12_000), cache: \"no-store\",\n    });\n    if (!response.ok) throw new Error(\"The Orders list did not load.\");\n    const result = await response.json();\n    if (result.page !== page || result.pageSize !== pageSize || !Number.isSafeInteger(result.total)\n        || result.total < 0 || (total !== undefined && result.total !== total) ||\n        !Array.isArray(result.orders) || result.orders.length !== Math.min(pageSize, result.total - seenOrders.size)) {\n      throw new Error(\"The Orders list changed during the index refresh.\");\n    }\n    total = result.total;\n    for (const order of result.orders) {\n      if (typeof order?.id !== \"string\" || !id.test(order.id) || seenOrders.has(order.id) || !Array.isArray(order.productImages)) {\n        throw new Error(\"The Orders list returned an invalid photo reference.\");\n      }\n      seenOrders.add(order.id);\n      if (/^UAT-/i.test(order.id)) continue;\n      for (const item of order.productImages) {\n        if (typeof item?.id !== \"string\" || !id.test(item.id) || item.orderId !== order.id || typeof item.imageUrl !== \"string\" || item.imageUrl.length > 2048) continue;\n        if (!drivePhotoPreview(item.imageUrl, 400).driveViewer) continue;\n        references.push({ orderId: order.id, itemId: item.id, imageUrl: item.imageUrl });\n      }\n    }\n  }\n  return references;\n}\n\nexport async function refreshOrderPhotoIndex(tool, path, fetcher = fetch) {\n  if (!isAbsolute(tool) || !isAbsolute(path)) throw new Error(\"The order photo index requires absolute paths.\");\n  const references = await readReferences(fetcher);\n  let previous = {};\n  const format = (await execute(tool, [\"revision\", path], \"\", searchLimit)).trim();\n  try {\n    const snapshot = JSON.parse(await readFile(path, \"utf8\"));\n    if ([snapshot.version, snapshot.revision].join(\":\") === format) previous = snapshot.photos ?? {};\n  } catch {\n    // An absent or unreadable snapshot is rebuilt from the active references.\n  }\n  const missing = [...new Set(references.map(row => row.imageUrl))].filter(url => !Object.hasOwn(previous, url));\n  const work = await mkdtemp(join(dirname(path), \".order-photo-refresh-\"));\n  const photos = Object.create(null);\n  try {\n    for (let offset = 0; offset < missing.length; offset += 8) {\n      await Promise.all(missing.slice(offset, offset + 8).map(async (url, index) => {\n        const { preview } = drivePhotoPreview(url, 240);\n        try {\n          const source = movementAIPhotoSource(preview, 240, \"production\");\n          const part = await movementAIPhotoPart(source, AbortSignal.timeout(10_000), fetcher);\n          const bytes = Buffer.from(part.image_url.url.split(\",\")[1], \"base64\");\n          const file = join(work, String(offset + index));\n          await writeFile(file, bytes, { mode: 0o600 });\n          photos[url] = file;\n        } catch {\n          // An unreadable image stays eligible for the next refresh.\n        }\n      }));\n    }\n    return await execute(tool, [\"build\", path], JSON.stringify({ references, photos }), buildLimit);\n  } finally {\n    await rm(work, { recursive: true, force: true });\n  }\n}\n\nexport function createOrderPhotoLookup(tool, path) {\n  if (!tool || !path || !isAbsolute(tool) || !isAbsolute(path) || !existsSync(tool)) return;\n  let refreshing = false;\n  let lastAttempt = 0;\n  return async (image, signal) => {\n    const current = await stat(path).catch(() => undefined);\n    if ((!current || Date.now() - current.mtimeMs > ageLimit) && !refreshing &&\n        Date.now() - lastAttempt > refreshBackoff) {\n      refreshing = true;\n      lastAttempt = Date.now();\n      const script = fileURLToPath(import.meta.url);\n      void execute(process.execPath, [script, tool, path], \"\", buildLimit).catch(() => {\n        console.warn(\"The Mac order photo index could not refresh.\");\n      }).finally(() => { refreshing = false; });\n    }\n    if (!current) return [];\n    const response = JSON.parse(await execute(tool, [\"search\", path], image, searchLimit, signal));\n    if (!Array.isArray(response) || response.length > 12 || response.some(row => typeof row?.orderId !== \"string\" || !id.test(row.orderId) ||\n        typeof row.itemId !== \"string\" || !id.test(row.itemId) || typeof row.imageUrl !== \"string\" || row.imageUrl.length > 2048 ||\n        !Number.isFinite(row.distance) || row.distance < 0)) throw new Error(\"Invalid order photo index result.\");\n    return response;\n  };\n}\n\nif (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {\n  process.umask(0o077);\n  try {\n    const count = await refreshOrderPhotoIndex(process.argv[2] ?? \"\", process.argv[3] ?? \"\");\n    console.log(`Indexed ${count.trim()} distinct order photos.`);\n  } catch {\n    process.exitCode = 1;\n    console.error(\"Could not refresh the order photo index.\");\n  }\n}\n"
+        }
+      ]
+    },
+    "tools/order-photo-index.swift": {
+      "afterSha256": null,
+      "beforeSha256": "2b29ed62939f2c9d7d9a17a55521cb6727cc9ddee460de731af6c8d077ffb6fe",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 0,
+          "before": "import Foundation\nimport ImageIO\nimport Vision\n\nstruct Reference: Codable {\n    let orderId: String\n    let itemId: String\n    let imageUrl: String\n}\n\nstruct BuildRequest: Decodable {\n    let references: [Reference]\n    let photos: [String: String]\n}\n\nstruct Snapshot: Codable {\n    let version: Int\n    let revision: Int\n    let refreshedAt: Date\n    let references: [Reference]\n    let photos: [String: [Data]]\n}\n\nstruct Match: Encodable {\n    let orderId: String\n    let itemId: String\n    let imageUrl: String\n    let distance: Float\n}\n\nenum IndexError: Error {\n    case arguments\n    case invalidImage\n    case invalidIndex\n}\n\nlet revision = VNGenerateImageFeaturePrintRequest().revision\nlet crops: [VNImageCropAndScaleOption] = [.centerCrop, .scaleFit]\nlet snapshotVersion = 2\n\nfunc features(_ bytes: Data) throws -> [VNFeaturePrintObservation] {\n    guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),\n          let details = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],\n          let width = details[kCGImagePropertyPixelWidth] as? Int,\n          let height = details[kCGImagePropertyPixelHeight] as? Int,\n          width > 0, height > 0, width <= 8_000, height <= 8_000,\n          width * height <= 32_000_000 else { throw IndexError.invalidImage }\n    return try crops.map { crop in\n        let request = VNGenerateImageFeaturePrintRequest()\n        request.revision = revision\n        request.imageCropAndScaleOption = crop\n        try VNImageRequestHandler(data: bytes).perform([request])\n        guard let feature = request.results?.first else { throw IndexError.invalidImage }\n        return feature\n    }\n}\n\nfunc archive(_ feature: VNFeaturePrintObservation) throws -> Data {\n    try NSKeyedArchiver.archivedData(withRootObject: feature, requiringSecureCoding: true)\n}\n\nfunc unarchive(_ bytes: Data) throws -> VNFeaturePrintObservation {\n    guard let print = try NSKeyedUnarchiver.unarchivedObject(ofClass: VNFeaturePrintObservation.self, from: bytes)\n    else { throw IndexError.invalidIndex }\n    return print\n}\n\nfunc snapshot(_ path: URL) throws -> Snapshot {\n    let value = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: path))\n    guard value.version == snapshotVersion, value.revision == revision else { throw IndexError.invalidIndex }\n    return value\n}\n\nfunc build(_ path: URL) throws {\n    let request = try JSONDecoder().decode(BuildRequest.self, from: FileHandle.standardInput.readDataToEndOfFile())\n    let previous = try? snapshot(path)\n    let active = Set(request.references.map(\\.imageUrl))\n    var photos = (previous?.photos ?? [:]).filter { active.contains($0.key) }\n    for (source, file) in request.photos where active.contains(source) {\n        autoreleasepool {\n            guard let bytes = try? Data(contentsOf: URL(fileURLWithPath: file)),\n                  let observations = try? features(bytes),\n                  let prints = try? observations.map(archive) else { return }\n            photos[source] = prints\n        }\n    }\n    // An unavailable Drive account must not replace the previous index with an empty one.\n    if !active.isEmpty && photos.isEmpty { throw IndexError.invalidIndex }\n    let index = Snapshot(version: snapshotVersion, revision: revision, refreshedAt: Date(),\n                         references: request.references, photos: photos)\n    try JSONEncoder().encode(index).write(to: path, options: .atomic)\n    print(photos.count)\n}\n\nfunc search(_ path: URL) throws {\n    let index = try snapshot(path)\n    let upload = FileHandle.standardInput.readDataToEndOfFile()\n    guard upload.count <= 512 * 1024 else { throw IndexError.invalidImage }\n    let query = try features(upload)\n    var distances: [String: Float] = [:]\n    for (source, photos) in index.photos {\n        autoreleasepool {\n            let scores = zip(query, photos).compactMap { (provided, saved) -> Float? in\n                guard let candidate = try? unarchive(saved) else { return nil }\n                var distance: Float = 0\n                guard (try? provided.computeDistance(&distance, to: candidate)) != nil,\n                      distance.isFinite else { return nil }\n                return distance\n            }\n            distances[source] = scores.min()\n        }\n    }\n    let ranked = index.references.compactMap { reference -> Match? in\n        guard let distance = distances[reference.imageUrl] else { return nil }\n        return Match(orderId: reference.orderId, itemId: reference.itemId,\n                     imageUrl: reference.imageUrl, distance: distance)\n    }.sorted {\n        if $0.distance != $1.distance { return $0.distance < $1.distance }\n        if $0.orderId != $1.orderId { return $0.orderId < $1.orderId }\n        return $0.itemId < $1.itemId\n    }\n    var orders: Set<String> = []\n    var shortlist: [Match] = []\n    for match in ranked where orders.insert(match.orderId).inserted {\n        shortlist.append(match)\n        if shortlist.count == 12 { break }\n    }\n    FileHandle.standardOutput.write(try JSONEncoder().encode(shortlist))\n}\n\nguard CommandLine.arguments.count == 3 else { throw IndexError.arguments }\nlet command = CommandLine.arguments[1]\nlet indexPath = URL(fileURLWithPath: CommandLine.arguments[2])\ndo {\n    switch command {\n    case \"build\": try build(indexPath)\n    case \"search\": try search(indexPath)\n    case \"revision\": print(\"\\(snapshotVersion):\\(revision)\")\n    default: throw IndexError.arguments\n    }\n} catch {\n    FileHandle.standardError.write(Data(\"Order photo index command failed.\\n\".utf8))\n    exit(EXIT_FAILURE)\n}\n"
+        }
+      ]
+    }
+  }
+}

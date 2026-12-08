@@ -6,7 +6,7 @@ import { movementAIConnection, movementPhotoForAI, rankMovementAICandidates, rea
 import type { MovementAIResult } from "./movement-ai-contracts";
 
 export { movementAIConnection, MovementAICapacityExceeded, MovementAIServiceError } from "./infrastructure/movement-ai-bridge";
-export { orderImageSearchConnection, movementPhotoForAI, rankMovementAICandidates, readMovementAIClues, readOrderVisualCandidates } from "./infrastructure/movement-ai-bridge";
+export { orderImageSearchConnection, movementPhotoForAI, rankMovementAICandidates, readMovementAIClues, searchOrderPhotoCatalog } from "./infrastructure/movement-ai-bridge";
 export type { OrderPhotoReference } from "./infrastructure/movement-ai-bridge";
 export { suggestMovementProduct } from "./application/suggest-movement-product";
 export class MovementAIUnavailable extends Error {

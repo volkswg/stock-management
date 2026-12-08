@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { MovementAIPhotoError, movementAIPhotoPart, movementAIPhotoSource, orderSearchUploadSource } from "./movement-ai-photos.mjs";
-import { createOrderPhotoLookup } from "./order-photo-index.mjs";
+import { createOrderPhotoCatalog, orderCatalogMatches, orderCatalogSheetsPerCall } from "./order-photo-catalog.mjs";
 const tokenText = /^[a-f0-9]{64}$/;
 const id = /^[1-9][0-9]{0,18}$/;
 const port = setting("STOCK_MOVEMENT_AI_PORT", 8792, 65535);
@@ -34,10 +34,10 @@ const prompts = {
   clues: common + ' Return {"code":"","terms":[]} with an exact visible SKU only if clearly readable, otherwise empty code, and up to eight short identifying terms in Thai or English. If the photo is poor, do not guess.',
   rank: common + ' Compare the first image (staff request) against each labeled candidate photo. Return {"ids":[]} containing at most three supplied IDs in best-first order. Keep only plausible matches. If none match or variants are indistinguishable, return an empty list. Never invent IDs.',
 };
-const visualLookup = environment === "production"
-  ? createOrderPhotoLookup(process.env.STOCK_ORDER_PHOTO_INDEX_TOOL, process.env.STOCK_ORDER_PHOTO_INDEX_PATH)
+const readOrderCatalog = environment === "production"
+  ? createOrderPhotoCatalog(process.env.STOCK_ORDER_PHOTO_SHEET_TOOL, process.env.STOCK_ORDER_PHOTO_CATALOG_PATH)
   : undefined;
-let visualRunning = false;
+const orderCatalogPrompt = common + ' The first image is the uploaded order photo. Each remaining image is a sheet of saved item photos with a numeric ID printed below each tile. Examine every tile. Compare garment type, cut, pattern, trim, and details. Allow differences in lighting, crop, color variants, and partial occlusion when distinctive features agree. Return {"ids":[]} with up to 12 plausible tile IDs as strings in best-first order. Use only IDs printed below the sheet photos. Return an empty list if nothing is plausible.';
 let running = false;
 createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsCheckingInterval: 1000 }, async (req, res) => {
   const orderSearch = req.url === "/order-photo-search";
@@ -47,7 +47,7 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
   const challenge = req.headers["x-stock-movement-ai-challenge"];
   if (typeof challenge !== "string" || !/^[a-f0-9]{32}$/.test(challenge)) return reply(res, 400, { error: "invalid_challenge" });
   if (req.headers["content-type"] !== "application/json") return reply(res, 415, { error: "expected_json" });
-  let input, photos, visualImage;
+  let input, photos, catalogUpload;
   try {
     const chunks = [];
     let bytes = 0;
@@ -57,11 +57,11 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
       chunks.push(chunk);
     }
     input = JSON.parse(Buffer.concat(chunks, bytes).toString("utf8"));
-    if (orderSearch && input?.phase === "visual") {
+    if (orderSearch && input?.phase === "catalog") {
       if (Object.keys(input).length !== 2) throw new Error();
-      visualImage = orderSearchUploadSource(input.photo).upload;
+      catalogUpload = orderSearchUploadSource(input.photo);
     } else if (input?.phase !== "clues" && input?.phase !== "rank") throw new Error();
-    if (!visualImage) {
+    if (!catalogUpload) {
       const photo = orderSearch ? orderSearchUploadSource(input.photo) : movementAIPhotoSource(input.photo, 800, environment);
       photos = [{ source: photo, text: orderSearch ? "Uploaded product photo" : "Staff request photo", photoKind: "movement" }];
       if (input.phase === "clues") {
@@ -82,31 +82,43 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
 
   const context = { phase: input.phase, challenge, source: "stock-movement-bridge" };
   const fail = (status, error, detail = {}) => reply(res, status, { ...context, error, ...detail });
-  if (visualImage) {
-    if (!visualLookup) return fail(404, "visual_unavailable");
-    if (visualRunning) return fail(429, "capacity_reached");
-    visualRunning = true;
-    const lifecycle = new AbortController();
-    res.once("close", () => lifecycle.abort());
-    try {
-      const value = await visualLookup(visualImage, lifecycle.signal);
-      if (!lifecycle.signal.aborted) return reply(res, 200, { ...context, value });
-    } catch {
-      if (!lifecycle.signal.aborted) return fail(503, "visual_unavailable");
-    } finally {
-      visualRunning = false;
-    }
-    return;
-  }
   if (running) return fail(429, "capacity_reached");
   running = true;
   const lifecycle = new AbortController();
   res.once("close", () => lifecycle.abort());
   try {
-    // Avoid unnecessary Drive traffic if this sidecar has already exhausted its quota.
-    const before = quota.get(), now = Date.now();
-    if (before && ((Math.floor(now / 86_400_000) <= before.day && before.calls >= daily) ||
-        (Math.floor(now / 60_000) <= before.minute && before.recent >= minute))) return fail(429, "quota_reached");
+    if (catalogUpload) {
+      const catalog = await readOrderCatalog?.().catch(() => undefined);
+      if (!catalog) return fail(503, "catalog_unavailable");
+      if (!catalog.sheets.length) return reply(res, 200, { ...context, value: { references: [], unavailablePhotos: 0 } });
+      const batches = [];
+      for (let first = 0; first < catalog.sheets.length; first += orderCatalogSheetsPerCall) {
+        batches.push(catalog.sheets.slice(first, first + orderCatalogSheetsPerCall));
+      }
+      if (batches.length > availableCalls()) return fail(429, "quota_reached");
+      const upload = await movementAIPhotoPart(catalogUpload, lifecycle.signal);
+      const results = await Promise.all(batches.map(async sheets => {
+        const images = [{ type: "text", text: "Uploaded order item photo" }, upload];
+        for (const sheet of sheets) images.push({ type: "image_url", image_url: { url: sheet.photo } });
+        const result = await askOpenClaw(images, orderCatalogPrompt, "catalog", lifecycle.signal);
+        return orderCatalogMatches(result.content, sheets);
+      }));
+      const references = new Map();
+      const byUrl = new Map();
+      for (const reference of catalog.references) {
+        if (!byUrl.has(reference.imageUrl)) byUrl.set(reference.imageUrl, []);
+        byUrl.get(reference.imageUrl).push(reference);
+      }
+      const ranked = results.flatMap(urls => urls.map((url, rank) => ({ url, rank }))).sort((a, b) => a.rank - b.rank);
+      for (const { url } of ranked) {
+        for (const reference of byUrl.get(url) ?? []) {
+          if (!references.has(reference.orderId) && references.size < 12) references.set(reference.orderId, reference);
+        }
+      }
+      return reply(res, 200, { ...context, value: { references: [...references.values()], unavailablePhotos: catalog.unavailable } });
+    }
+    // Avoid Drive traffic if the worker has already exhausted its quota.
+    if (availableCalls() === 0) return fail(429, "quota_reached");
 
     let images;
     try {
@@ -124,54 +136,78 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
       return fail(code === "photo_download_timeout" ? 504 : code === "photo_download_failed" ? 502 : 422, code, { photoKind });
     }
 
-    lifecycle.signal.throwIfAborted();
-    const started = Date.now();
-    // Count model attempts, not image downloads. Never repeat an engine call.
-    if (reserve.run(Math.floor(started / 86_400_000), Math.floor(started / 60_000), daily, minute).changes !== 1) {
-      return fail(429, "quota_reached");
-    }
-    const timeout = AbortSignal.timeout(22_000);
-    let r;
-    try {
-      r = await fetch(`http://127.0.0.1:${gatewayPort}/v1/chat/completions`, {
-        method: "POST",
-        headers: { Authorization: gatewayToken.toString(), "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "openclaw", max_tokens: 400,
-          messages: [{ role: "system", content: prompts[input.phase] }, { role: "user", content: images }],
-        }),
-        redirect: "error", signal: AbortSignal.any([lifecycle.signal, timeout]),
-      });
-    } catch {
-      if (lifecycle.signal.aborted) return;
-      const code = timeout.aborted ? "engine_timeout" : "engine_unreachable";
-      console.warn(JSON.stringify({ event: "movement_ai_engine_error", phase: input.phase, code }));
-      return fail(timeout.aborted ? 504 : 502, code);
-    }
-    if (!r.ok) {
-      void r.body?.cancel().catch(() => {});
-      const code = r.status === 429 ? "engine_rate_limit" : [408, 504].includes(r.status) ? "engine_timeout" : "engine_rejected";
-      console.warn(JSON.stringify({ event: "movement_ai_gateway_error", phase: input.phase, status: r.status }));
-      return fail(code === "engine_rate_limit" ? 429 : code === "engine_timeout" ? 504 : 502, code, { engineHttpStatus: r.status });
-    }
-    try {
-      const rj = await r.json(), content = rj?.choices?.[0]?.message?.content;
-      if (typeof content !== "string" || content.length > 2048) throw new Error();
-      const value = output(JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "")), input);
-      return reply(res, 200, { ...context, value, usage: usage(rj.usage) });
-    } catch {
-      if (lifecycle.signal.aborted) return;
-      const code = timeout.aborted ? "engine_timeout" : "engine_response_invalid";
-      console.warn(JSON.stringify({ event: "movement_ai_engine_error", phase: input.phase, code }));
-      return fail(timeout.aborted ? 504 : 502, code);
-    }
-  } catch {
-    if (!lifecycle.signal.aborted) return fail(502, "bridge_unavailable");
+    const result = await askOpenClaw(images, prompts[input.phase], input.phase, lifecycle.signal);
+    const value = output(result.content, input);
+    return reply(res, 200, { ...context, value, usage: result.usage });
+  } catch (error) {
+    if (lifecycle.signal.aborted) return;
+    if (error instanceof GatewayFailure) return fail(error.status, error.code, error.detail);
+    console.warn(JSON.stringify({ event: "movement_ai_engine_error", phase: input.phase, code: "engine_response_invalid" }));
+    return fail(502, "engine_response_invalid");
   } finally {
     lifecycle.abort(); // Cancel sibling image requests and release the worker on failure.
     running = false;
   }
 }).listen(port, "127.0.0.1", () => console.log(JSON.stringify({ event: "movement_ai_bridge_listening", port, dailyModelCalls: daily })));
+
+class GatewayFailure extends Error {
+  constructor(status, code, detail = {}) {
+    super(code);
+    this.status = status;
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+function availableCalls(now = Date.now()) {
+  const state = quota.get();
+  if (!state) return Math.min(daily, minute);
+  const dayRemaining = Math.floor(now / 86_400_000) > state.day ? daily : daily - state.calls;
+  const minuteRemaining = Math.floor(now / 60_000) > state.minute ? minute : minute - state.recent;
+  return Math.max(0, Math.min(dayRemaining, minuteRemaining));
+}
+
+async function askOpenClaw(images, prompt, phase, signal) {
+  signal.throwIfAborted();
+  const started = Date.now();
+  // A model attempt consumes a slot. Downloads and refused requests do not.
+  if (reserve.run(Math.floor(started / 86_400_000), Math.floor(started / 60_000), daily, minute).changes !== 1) {
+    throw new GatewayFailure(429, "quota_reached");
+  }
+  const timeout = AbortSignal.timeout(22_000);
+  let response;
+  try {
+    response = await fetch(`http://127.0.0.1:${gatewayPort}/v1/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: gatewayToken.toString(), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "openclaw", max_tokens: 400,
+        messages: [{ role: "system", content: prompt }, { role: "user", content: images }],
+      }),
+      redirect: "error", signal: AbortSignal.any([signal, timeout]),
+    });
+  } catch {
+    signal.throwIfAborted();
+    const code = timeout.aborted ? "engine_timeout" : "engine_unreachable";
+    console.warn(JSON.stringify({ event: "movement_ai_engine_error", phase, code }));
+    throw new GatewayFailure(timeout.aborted ? 504 : 502, code);
+  }
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => {});
+    const code = response.status === 429 ? "engine_rate_limit" : [408, 504].includes(response.status) ? "engine_timeout" : "engine_rejected";
+    console.warn(JSON.stringify({ event: "movement_ai_gateway_error", phase, status: response.status }));
+    throw new GatewayFailure(code === "engine_rate_limit" ? 429 : code === "engine_timeout" ? 504 : 502, code,
+      { engineHttpStatus: response.status });
+  }
+  try {
+    const body = await response.json(), content = body?.choices?.[0]?.message?.content;
+    if (typeof content !== "string" || content.length > 2048) throw new Error();
+    return { content: JSON.parse(content.trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi, "")), usage: usage(body.usage) };
+  } catch {
+    signal.throwIfAborted();
+    throw new GatewayFailure(timeout.aborted ? 504 : 502, timeout.aborted ? "engine_timeout" : "engine_response_invalid");
+  }
+}
 
 function output(value, input) {
   if (input.phase === "clues") {
