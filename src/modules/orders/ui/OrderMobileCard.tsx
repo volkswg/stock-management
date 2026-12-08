@@ -30,12 +30,14 @@ function ProductThumbnail({ source, title, onPreview }: { source: string; title:
   const [failed, setFailed] = useState(false);
   const photo = drivePhotoPreview(source, 640).preview;
   if (!photo) return <span className={styles.thumbnail}>No photo</span>;
-  return <button type="button" className={`${styles.thumbnail} ${styles.photoButton}`}
-    aria-label={`Preview photo for ${title}`} aria-haspopup="dialog" onClick={onPreview}>
-    {failed ? <span>Photo unavailable</span> :
-      <img src={photo} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />}
-    <span className={styles.photoZoom} aria-hidden="true"><ZoomInOutlined /></span>
-  </button>;
+  return <div className={styles.thumbnail}>
+    <button type="button" className={styles.photoButton}
+      aria-label={`Preview photo for ${title}`} aria-haspopup="dialog" onClick={onPreview}>
+      {failed ? <span>Photo unavailable</span> :
+        <img src={photo} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />}
+      <span className={styles.photoZoom} aria-hidden="true"><ZoomInOutlined /></span>
+    </button>
+  </div>;
 }
 
 type ProductPhoto = { title: string; source: string; open: boolean };

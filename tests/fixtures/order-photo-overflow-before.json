@@ -1,0 +1,97 @@
+{
+  "edits": {
+    "src/modules/orders/ui/OrderMobileCard.tsx": {
+      "afterSha256": "14e6f5ff5a2f83965411e4f06fb938b27ca6d8d21f5ca63f268dc1c526ca163f",
+      "beforeSha256": "0bf44580747d049446b9a0d9a07268526b8e0adbd661bff546040ee8a4a15dae",
+      "inverse": [
+        {
+          "start": 32,
+          "count": 8,
+          "before": "  return <button type=\"button\" className={`${styles.thumbnail} ${styles.photoButton}`}\n    aria-label={`Preview photo for ${title}`} aria-haspopup=\"dialog\" onClick={onPreview}>\n    {failed ? <span>Photo unavailable</span> :\n      <img src={photo} alt=\"\" loading=\"lazy\" decoding=\"async\" onError={() => setFailed(true)} />}\n    <span className={styles.photoZoom} aria-hidden=\"true\"><ZoomInOutlined /></span>\n  </button>;\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/ordersMobile.module.css": {
+      "afterSha256": "feb59ebc5ca0adf651521da4d48c285f53c6876153dfdb79a3b4c710aa2b6650",
+      "beforeSha256": "1d20c225fee48a0bfdd2c49f7f7e800950e93066dedf6ed78813dc73444c0dcd",
+      "inverse": [
+        {
+          "start": 397,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 399,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 408,
+          "count": 7,
+          "before": "  min-height: 44px;\n"
+        },
+        {
+          "start": 417,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 436,
+          "count": 4,
+          "before": ".thumbnail img {\n"
+        }
+      ]
+    },
+    "tools/order-list/responsive-browser.cjs": {
+      "afterSha256": "5ee0ce23827d20918eb560fdc11a2bb65f10c13463d921aecd25b51981d5aa94",
+      "beforeSha256": "bcf47ecc2707a82dae12511f8e44ced31a467a5342e81f7e7343ccac7e2b9516",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 2,
+          "before": "/* eslint-disable @typescript-eslint/no-require-imports -- Standalone Chrome smoke with synthetic orders. */\nconst { chromium } = require(\"playwright\");\n"
+        },
+        {
+          "start": 24,
+          "count": 3,
+          "before": "const svg = id => '<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"66\" height=\"66\" viewBox=\"0 0 66 66\"><rect width=\"66\" height=\"66\" fill=\"#ebe2d1\"/>' +\n"
+        },
+        {
+          "start": 29,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 70,
+          "count": 1,
+          "before": "      return route.fulfill({ contentType: \"image/svg+xml\", body: svg(id) });\n"
+        },
+        {
+          "start": 110,
+          "count": 2,
+          "before": "    assert.ok((await size.boundingBox()).height >= 44);\n"
+        },
+        {
+          "start": 131,
+          "count": 24,
+          "before": "    const tile = await bagPhoto.boundingBox();\n    assert.ok(tile.width >= (width === 320 ? 120 : 145) && Math.abs(tile.width - tile.height) <= 1,\n      `Product thumbnails have a larger square frame at ${width}px: ${JSON.stringify(tile)}`);\n    assert.equal(await bagPhoto.locator(\"img\").evaluate(img=>getComputedStyle(img).objectFit),\"contain\");\n"
+        },
+        {
+          "start": 189,
+          "count": 1,
+          "before": "    await products.getByRole(\"button\",{name:\"Preview photo for CERAMIC-VASE\",exact:true}).click();\n"
+        },
+        {
+          "start": 266,
+          "count": 1,
+          "before": "    console.log(`PASS ${width}px Orders photo previews, separate delivery controls, filters and pagination`);\n"
+        },
+        {
+          "start": 272,
+          "count": 2,
+          "before": "  const browser = await chromium.launch({ executablePath: process.env.STOCK_CHROMIUM_EXECUTABLE, headless: true });\n"
+        }
+      ]
+    }
+  }
+}
