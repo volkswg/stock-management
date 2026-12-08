@@ -1,0 +1,225 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "afterSha256": "85566383026b08ad468fd2409c5ce4e7e6f4c497cdaf328ed52dfb1277cad136",
+      "beforeSha256": "2673aa2480ef8f3b2e0837cb4eb68dd172dafc2b1497ff0ae3209b191efb2aca",
+      "inverse": [
+        {
+          "start": 115,
+          "count": 35,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/movement-ai-bridge.ts": {
+      "afterSha256": "958acd952237f2629e725664c6c6f8bfd0bde24c6b77cfea7abaf7465bbfdff7",
+      "beforeSha256": "e8f3fc701ed0ede08df17f6b8b957a4f380e819c608223efca7ddcee6c30eeac",
+      "inverse": [
+        {
+          "start": 57,
+          "count": 1,
+          "before": "    readonly phase: \"clues\" | \"rank\",\n"
+        },
+        {
+          "start": 62,
+          "count": 1,
+          "before": "type BridgeInput = { phase: \"clues\"; photo: string } | {\n"
+        },
+        {
+          "start": 165,
+          "count": 12,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/movement-ai-server.ts": {
+      "afterSha256": "1e1484ea7cccb19aa95a65f0478ea39ea932924acaf4b10f285fa6a9e777617c",
+      "beforeSha256": "251250ba16029a61774a381d287e306f2718f199d9839710386e9206f3cd5816",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 2,
+          "before": "export { orderImageSearchConnection, movementPhotoForAI, rankMovementAICandidates, readMovementAIClues } from \"./infrastructure/movement-ai-bridge\";\n"
+        }
+      ]
+    },
+    "src/modules/orders/infrastructure/postgres/order-image-candidates.ts": {
+      "afterSha256": "c1cae03494735e65e48033ad22fc82e86b4f5d7a6da6c31c93875357dbdf789f",
+      "beforeSha256": "8befee59766ec89e6b007769c8b7e7ed3cfc7ca2c1ad93e5359a409efd8efe10",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 33,
+          "count": 19,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/order-image-search-server.ts": {
+      "afterSha256": "352913348733775ac1021123d21d1674e6ca69574f33323fb0c1a657cf6ece0f",
+      "beforeSha256": "ea8378032ca2d79f5341dbc492ec78afc64d927ad0ef7efcc9894e38d62f745c",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": "  movementPhotoForAI, orderImageSearchConnection, rankMovementAICandidates, readMovementAIClues, suggestMovementProduct,\n"
+        },
+        {
+          "start": 6,
+          "count": 1,
+          "before": "import { readOrderImageCandidates } from \"./infrastructure/postgres/order-image-candidates\";\n"
+        },
+        {
+          "start": 14,
+          "count": 6,
+          "before": "  const result = await suggestMovementProduct({\n"
+        },
+        {
+          "start": 38,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 40,
+          "count": 5,
+          "before": "  for (const match of result.suggestions) {\n    const item = shortlist.get(match.id);\n    if (item && !byOrder.has(item.orderId)) byOrder.set(item.orderId, item);\n"
+        },
+        {
+          "start": 46,
+          "count": 7,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/order-image-search-contract.ts": {
+      "afterSha256": "8777b9789ef03e384bbd55878140b3bad3e7ad32ad36fec738cf03109cff1389",
+      "beforeSha256": "b1cfbed72eee0d3402ecbe8f55bd0c8fb224d889b00a5f83d3bd64446c357737",
+      "inverse": [
+        {
+          "start": 11,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderListImageSearch.tsx": {
+      "afterSha256": "718bb58b6ba90ee55ba12f57f3ba99e2793334081b5afec7624cf57ff1474e5e",
+      "beforeSha256": "693ca4ea36b45cc6815e982603a574ea2c270e990c538fcbb91a0351c549e746",
+      "inverse": [
+        {
+          "start": 124,
+          "count": 1,
+          "before": "            `${orders.length} matching ${orders.length === 1 ? \"order\" : \"orders\"}`}\n"
+        },
+        {
+          "start": 143,
+          "count": 1,
+          "before": "            <Typography.Text type=\"secondary\">Item {order.itemId}</Typography.Text>\n"
+        }
+      ]
+    },
+    "tests/native-postgres/order-image-search.test.mjs": {
+      "afterSha256": "53e6e8b55f55d5592f01fdad12b3cae5792491e4692da7c717cdf97747c1fb85",
+      "beforeSha256": "3d47126ecf81ad6753df9f37a1167f9539fbac6a83ffe16583ce9b5aab31dd6a",
+      "inverse": [
+        {
+          "start": 32,
+          "count": 1,
+          "before": "function setup({exact=false, enabled=true}={}) {\n"
+        },
+        {
+          "start": 44,
+          "count": 7,
+          "before": ""
+        },
+        {
+          "start": 56,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 76,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 80,
+          "count": 5,
+          "before": ""
+        },
+        {
+          "start": 128,
+          "count": 19,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.mjs": {
+      "afterSha256": "f991addb9734024bc7924549077b01921d771b9f7c405fddb1a970132d499e61",
+      "beforeSha256": "5a57880e46d2d6d625978f039bc1e01277bb1a8fc36ec9c856f501c2b14d339a",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 36,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 49,
+          "count": 1,
+          "before": "  let input, photos;\n"
+        },
+        {
+          "start": 59,
+          "count": 1,
+          "before": "    if (input?.phase !== \"clues\" && input?.phase !== \"rank\") throw new Error();\n    const photo = orderSearch ? orderSearchUploadSource(input.photo) : movementAIPhotoSource(input.photo, 800, environment);\n    photos = [{ source: photo, text: orderSearch ? \"Uploaded product photo\" : \"Staff request photo\", photoKind: \"movement\" }];\n    if (input.phase === \"clues\") {\n"
+        },
+        {
+          "start": 61,
+          "count": 17,
+          "before": "    } else {\n      if (Object.keys(input).length !== 3 || !Array.isArray(input.candidates) || input.candidates.length < 1 || input.candidates.length > 5) throw new Error();\n      const seen = new Set();\n      for (const c of input.candidates) {\n        if (!c || Object.keys(c).length !== 3 || typeof c.id !== \"string\" || !id.test(c.id) || seen.has(c.id) ||\n            typeof c.label !== \"string\" || c.label.length > 180) throw new Error();\n        seen.add(c.id);\n        photos.push({ source: movementAIPhotoSource(c.photo, 400, environment),\n          text: JSON.stringify({ id: c.id, label: c.label }), photoKind: \"reference\" });\n"
+        },
+        {
+          "start": 84,
+          "count": 16,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai-photos.mjs": {
+      "afterSha256": "fc258f666af58d5bde169739ca8cfb880d2062daf3af88559a2909bcf6124a4c",
+      "beforeSha256": "6da92161c8342b443a258445ffc3a44bd7c2eeb4686cb2d5ed1e41f08ce248bf",
+      "inverse": [
+        {
+          "start": 18,
+          "count": 1,
+          "before": "  if (typeof raw !== \"string\" || raw.length > 2048 || ![400, 800].includes(width)) throw new Error(\"Invalid photo\");\n"
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.test.mjs": {
+      "afterSha256": "17aa18a58fd6d50a2d39a87ceecbeb2629cfb3d09da11eb253e3295f60dd0ab5",
+      "beforeSha256": "f985110e797295197288e25064e311766802767ecbf7fa9347dba80df8e949e5",
+      "inverse": [
+        {
+          "start": 136,
+          "count": 14,
+          "before": "    proc = await start({ STOCK_MOVEMENT_AI_ENVIRONMENT: \"production\", STOCK_MOVEMENT_AI_QUOTA_DB: join(temp, \"order-search-quota.sqlite\") });\n"
+        },
+        {
+          "start": 157,
+          "count": 11,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

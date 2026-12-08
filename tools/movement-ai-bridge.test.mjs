@@ -134,7 +134,20 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     await stop(proc);
     engineStatus = 200;
     upstreamCalls.length = 0;
-    proc = await start({ STOCK_MOVEMENT_AI_ENVIRONMENT: "production", STOCK_MOVEMENT_AI_QUOTA_DB: join(temp, "order-search-quota.sqlite") });
+    const nativeTool = join(temp, "fake-native-index");
+    const index = join(temp, "fake-index");
+    const likely = { orderId: "ORDER-VISUAL", itemId: "51", imageUrl: "https://drive.google.com/file/d/Synthetic/view", distance: 0.7 };
+    await writeFile(index, "");
+    await writeFile(nativeTool,
+      `#!${process.execPath}
+process.stdin.resume();
+process.stdin.on("end", () => console.log(${JSON.stringify(JSON.stringify([likely]))}));
+`,
+      { mode: 0o700 });
+    proc = await start({
+      STOCK_MOVEMENT_AI_ENVIRONMENT: "production", STOCK_MOVEMENT_AI_QUOTA_DB: join(temp, "order-search-quota.sqlite"),
+      STOCK_ORDER_PHOTO_INDEX_TOOL: nativeTool, STOCK_ORDER_PHOTO_INDEX_PATH: index,
+    });
     const upload = {phase:"clues",photo:"data:image/jpeg;base64,"+Buffer.from([255,216,255,224,255,217]).toString("base64")};
     assert.equal((await post(upload, "wrong", "/order-photo-search")).status, 401);
     assert.equal((await post(upload)).status, 400);
@@ -142,6 +155,17 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     assert.equal(orderClues.status, 200);
     assert.deepEqual((await orderClues.json()).value, {code:"",terms:["chair"]});
     assert.equal(upstreamCalls[0].messages[1].content[1].image_url.url, upload.photo);
+    const visual = { ...upload, phase: "visual" };
+    assert.equal((await post(visual, "wrong", "/order-photo-search")).status, 401);
+    assert.equal((await post(visual)).status, 400);
+    assert.equal((await post({ ...visual, arbitrary: true }, bridgeKey, "/order-photo-search")).status, 400);
+    const similar = await post(visual, bridgeKey, "/order-photo-search");
+    assert.equal(similar.status, 200);
+    assert.deepEqual(await similar.json(), { value: [likely], phase: "visual", challenge, source: "stock-movement-bridge" });
+    assert.equal(upstreamCalls.length, 1, "Visual search does not use the model");
+    const orderQuota = new DatabaseSync(join(temp, "order-search-quota.sqlite"), { readOnly: true });
+    try { assert.equal(orderQuota.prepare("SELECT calls FROM movement_ai_quota").get().calls, 1); }
+    finally { orderQuota.close(); }
   } finally {
     if (proc) await stop(proc);
     await new Promise(resolve => upstream.close(resolve));

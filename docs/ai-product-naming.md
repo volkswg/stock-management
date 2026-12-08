@@ -113,6 +113,41 @@ The app derives `/order-photo-search` from the configured Movement AI URL.
 Both features share the existing tunnel, access token and call quota. The
 user-selected image is sent in the search request for comparison.
 
+### Mac visual index
+
+When configured, Orders also compares the uploaded image against active saved
+order-item photos using Apple Vision on the Mac. It shows up to twelve distinct
+orders as **Likely match**, with the item thumbnail to check. Products without
+names or codes are eligible. An order found by both searches appears once, with
+the model's result first. Visual comparisons use no OpenClaw calls.
+
+Use the reviewed source on the Mac with Swift and Node.js 24. Create an
+owner-only directory and build and seed the index before enabling the worker:
+
+```sh
+index_dir="$HOME/Library/Application Support/Inventra/order-photo-index"
+install -d -m 700 "$index_dir"
+swiftc -O -o "$index_dir/order-photo-index" tools/order-photo-index.swift
+node tools/order-photo-index.mjs "$index_dir/order-photo-index" "$index_dir/index.json"
+```
+
+Install the bridge and its photo and index helpers with their repository paths
+intact, including `src/shared/lib/drive-photo-preview.ts`. Set
+`STOCK_ORDER_PHOTO_INDEX_TOOL` (the compiled executable) and
+`STOCK_ORDER_PHOTO_INDEX_PATH` (the index JSON) to their absolute paths on the
+production Mac worker. Restart only that worker using its existing port and
+credentials. The same authenticated Orders route works over the existing
+tunnel. The Vercel app checks returned references against current orders and
+photos before displaying them. Preview continues to use its synthetic
+text and comparison flow.
+
+Search requests refresh an index older than twenty minutes in the background.
+The Mac keeps the latest complete index of available photos and retries
+unreadable Drive thumbnails on a later refresh. The index contains compact
+image features and order/item references. Temporary thumbnails are removed
+after each refresh, and uploads are passed to Vision from memory. If the index
+is unavailable, the existing model search continues.
+
 ## Movement identification preview
 
 Movement Detail offers **Suggest with AI** for synthetic movement and

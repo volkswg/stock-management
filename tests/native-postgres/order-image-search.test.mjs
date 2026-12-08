@@ -30,7 +30,7 @@ const item = {
 class PersistenceFailure extends Error { status = 401; }
 class EngineError extends Error {}
 
-function setup({exact=false, enabled=true}={}) {
+function setup({exact=false, enabled=true, visual=[], noText=false, modelFails=false, visualFails=false}={}) {
   const calls = [];
   let inTransaction = false;
   const db = {PersistenceFailure, async transaction(write,operation) {
@@ -42,11 +42,19 @@ function setup({exact=false, enabled=true}={}) {
     ...application,orderImageSearchConnection:()=>enabled ? {origin,environment:"production"} : undefined,
     MovementAICapacityExceeded:EngineError,MovementAIServiceError:EngineError,
     movementPhotoForAI:()=> "https://drive.google.com/thumbnail?id=Sample&sz=w400",
+    async readOrderVisualCandidates(connection, photo) {
+      assert.equal(connection.environment,"production");
+      assert.equal(photo,dataUrl);
+      assert.equal(inTransaction,false);
+      if (visualFails) throw new Error("Index unavailable");
+      return visual.map(({orderId,itemId,imageUrl}) => ({orderId,itemId,imageUrl}));
+    },
     async readMovementAIClues(connection, photo) {
       assert.equal(connection.environment,"production");
       assert.equal(photo,dataUrl);
       assert.equal(inTransaction,false);
       calls.push("clues");
+      if (modelFails) throw new Error("Model unavailable");
       return {value:{code:exact?"CHAIR-R":"",terms:["red chair"]},usage:null};
     },
     async rankMovementAICandidates(connection,photo,candidates) {
@@ -66,9 +74,15 @@ function setup({exact=false, enabled=true}={}) {
       assert.deepEqual(plain(terms),["red chair"]);
       assert.equal(preview,false);
       calls.push("catalogue");
+      if (noText) return [];
       return exact ? [{...item,exact}] : [
         {...item,exact},{...item,itemId:"second-item",exact},{...item,orderId:"ORDER-2",exact},
       ];
+    }, async readIndexedOrderImageCandidates(references) {
+      assert.equal(inTransaction,true);
+      // The database rechecks active items and the current image before returning a match.
+      assert.deepEqual(plain(references), visual.map(({orderId,itemId,imageUrl})=>({orderId,itemId,imageUrl})));
+      return visual.filter(row=>row.orderId!=="ORDER-REMOVED");
     }},
   });
   const route = load("app/api/orders/photo-search/route.ts",{
@@ -111,4 +125,23 @@ test("the Mac order route can read a bounded JPEG upload while the Movement inpu
   const source=orderSearchUploadSource(dataUrl);
   const result=await movementAIPhotoPart(source,new AbortController().signal,()=>assert.fail("Upload must not be fetched"));
   assert.equal(result.image_url.url,dataUrl);
+});
+
+test("Orders returns likely photo matches when the text search misses or the model is unavailable",async()=>{
+  const likely = {...item,orderId:"ORDER-VISUAL",productName:""};
+  const removed = {...item,orderId:"ORDER-REMOVED"};
+  for (const modelFails of [false,true]) {
+    const api = setup({noText:true,modelFails,visual:[removed,likely]});
+    const response = await api.send();
+    assert.equal(response.status,200);
+    assert.deepEqual((await response.json()).orders,[{...likely,matchKind:"likely"}]);
+  }
+});
+
+test("Orders keeps the model match when it and the image index find the same order",async()=>{
+  const likely = {...item,orderId:"ORDER-VISUAL"};
+  const api = setup({exact:true,visual:[{...item,itemId:"different-item"},likely]});
+  assert.deepEqual((await (await api.send()).json()).orders,[item,{...likely,matchKind:"likely"}]);
+  const fallback = setup({exact:true,visualFails:true});
+  assert.deepEqual((await (await fallback.send()).json()).orders,[item]);
 });

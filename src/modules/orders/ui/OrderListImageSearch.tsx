@@ -122,7 +122,7 @@ export function OrderImageSearchResults({lookup}: {lookup:Lookup}) {
         <Typography.Text strong>{photo.name}</Typography.Text>
         <Typography.Text type="secondary" aria-live="polite">
           {busy ? <Space><Spin size="small"/>Searching orders…</Space> : error ? "Search couldn’t finish" :
-            `${orders.length} matching ${orders.length === 1 ? "order" : "orders"}`}
+            `${orders.length} ${orders.length === 1 ? "order" : "orders"} to review`}
         </Typography.Text>
       </div>
       <Button type="text" onClick={clear}>Clear photo</Button>
@@ -141,7 +141,7 @@ export function OrderImageSearchResults({lookup}: {lookup:Lookup}) {
           {photo && <Image width={44} height={44} src={photo} preview={false} alt="Matched item"/>}
           <div className={styles.details}>
             <Typography.Text strong>{item || "Matched order item"}</Typography.Text>
-            <Typography.Text type="secondary">Item {order.itemId}</Typography.Text>
+            <Typography.Text type="secondary">{order.matchKind === "likely" && "Likely match · "}Item {order.itemId}</Typography.Text>
           </div>
         </div>
         <Typography.Text type="secondary" className={styles.status}>{order.orderStatus.replaceAll("_", " ")}</Typography.Text>

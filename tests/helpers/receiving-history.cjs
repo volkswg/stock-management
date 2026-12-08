@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'orders-visual-index-before.json');
   data = restore(name, data, 'orders-photo-readonly-before.json');
   data = restore(name, data, 'legacy-sheets-ci-before.json');
   data = restore(name, data, 'orders-image-lookup-before.json');
