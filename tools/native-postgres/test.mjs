@@ -1,7 +1,12 @@
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,readdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {selectHistoricalTests} from '../ci/historical-sheets-scope.mjs';
+const args=process.argv.slice(2);
+const scope=args.length===0?'all':args.length===1&&args[0]==='--postgres-release'?'postgres-release':
+ args.length===1&&args[0]==='--sheets-history'?'sheets-history':null;
+if(!scope)throw Error('Expected no arguments, --postgres-release, or --sheets-history');
 const owned=mkdtempSync(join(tmpdir(),'stock-pre-native-'));
 function run(command,args,cwd){
  const result=spawnSync(command,args,{cwd,env:{PATH:process.env.PATH,CI:'1'},stdio:'inherit'});
@@ -10,7 +15,13 @@ function run(command,args,cwd){
 try {
  run('python3',['tools/native-postgres/history-copy.py',owned]);
  console.log('Historical regression and type witnesses: pinned pre-native source (not current acceptance)');
- run('npm',['test'],owned);run('npm',['run','typecheck'],owned);
+ if(scope==='all')run('npm',['test'],owned);
+ else run('node',['--test','--test-isolation=none',...selectHistoricalTests(readdirSync(join(owned,'tests')),scope)],owned);
+ if(scope!=='sheets-history')run('npm',['run','typecheck'],owned);
+ if(scope!=='sheets-history')currentChecks();
+} finally {rmSync(owned,{recursive:true,force:true});}
+
+function currentChecks(){
  console.log('Current native PostgreSQL source checks');
  run('node',['--test','tests/native-postgres/movement-ai.test.cjs','tools/movement-ai-bridge.test.mjs','tools/movement-ai-photos.test.mjs']);
  run('node',['--test','tests/native-postgres/receiving.test.cjs']);
@@ -40,4 +51,4 @@ try {
  run('node',['--test','tests/item-identity.test.cjs']);
  run('node',['--test','tests/movement-reference-retirement.test.cjs']);
  run('python3',['-m','unittest','discover','-s','tools/migration','-p','test_loyverse_accounts.py']);
-} finally {rmSync(owned,{recursive:true,force:true});}
+}

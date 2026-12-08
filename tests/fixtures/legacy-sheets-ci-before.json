@@ -1,0 +1,73 @@
+{
+  "edits": {
+    ".github/workflows/migration-acceptance.yml": {
+      "afterSha256": "138f3cbac0c00ba477b8c0eaf1bccdba3940fb139280842dcc4ecd40bd6d1cb0",
+      "beforeSha256": "abecbf3d4777e2da22761ee9fb601c4d1b7638e60eff39e593951ad4a0c38cfd",
+      "inverse": [
+        {
+          "start": 51,
+          "count": 1,
+          "before": "          npm test 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/regression.log\"\n"
+        },
+        {
+          "start": 59,
+          "count": 1,
+          "before": "          python3 -m unittest discover -s tools/migration -p 'test_*.py' -v 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/python.log\"\n"
+        },
+        {
+          "start": 67,
+          "count": 0,
+          "before": "          bash tools/migration/verify-postgres.sh 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/archive-postgres.log\"\n          env -i PATH=\"$PATH\" node --test --test-isolation=none tools/migration/application-parity.test.cjs 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/application-parity.log\"\n"
+        }
+      ]
+    },
+    "docs/refactoring/verification.md": {
+      "afterSha256": "4cbd27ba14e037de16c6685141fadadde7160a04406c8793c267b2a6f3cc69f7",
+      "beforeSha256": "4096b4f89be949da0217d6923826d9b59fee5ddaf2163edcc5a428a5b0f84e56",
+      "inverse": [
+        {
+          "start": 41,
+          "count": 24,
+          "before": "A manual run of Migration acceptance still runs the entire suite for the\nsupplied SHA. A green app-only PR check is not full acceptance evidence for\nthe existing [production release procedure](../database-migration.md#cloud-application-only-release).\n"
+        }
+      ]
+    },
+    "tools/native-postgres/test.mjs": {
+      "afterSha256": "2946e0775bb160d063d3c273d09f48ab772f7e87a63dd58322aa72dbd10e3d4a",
+      "beforeSha256": "b55c7c458da9e37a8ad11a5503a2c2a7bd7bd194f772fc04c624bbf726e7f40d",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 1,
+          "before": "import {mkdtempSync,rmSync} from 'node:fs';\n"
+        },
+        {
+          "start": 4,
+          "count": 5,
+          "before": ""
+        },
+        {
+          "start": 17,
+          "count": 7,
+          "before": " run('npm',['test'],owned);run('npm',['run','typecheck'],owned);\n"
+        },
+        {
+          "start": 53,
+          "count": 1,
+          "before": "} finally {rmSync(owned,{recursive:true,force:true});}\n"
+        }
+      ]
+    },
+    "tools/cloud/workflow.test.mjs": {
+      "afterSha256": "4e5694fe9ff53142563389da70489082d5ded553eb0c211b9bbc5f969f72dc3e",
+      "beforeSha256": "b1aaf2877caf896b8ace34b6fab11ffba50638f602b991af77b62f67f9cc298c",
+      "inverse": [
+        {
+          "start": 35,
+          "count": 5,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

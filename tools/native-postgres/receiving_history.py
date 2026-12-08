@@ -14,6 +14,7 @@ def edits():
 
 def before_receiving(name, data):
     from unused_compatibility_history import edits as historical_edits, restore
+    data = restore(name, data, historical_edits("legacy-sheets-ci-before.json").get(name))
     data = restore(name, data, historical_edits("orders-centered-thumbnails-before.json").get(name))
     data = restore(name, data, historical_edits("order-photo-overflow-before.json").get(name))
     data = restore(name, data, historical_edits("confirmed-unused-code-before.json").get(name))

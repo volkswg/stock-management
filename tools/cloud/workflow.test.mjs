@@ -33,6 +33,11 @@ test('wrong target, pending CI, unmerged source, schema changes and secret-beari
   const f=fixture();change(f);assert.throws(()=>stagePacket(f));
  }
 });
+test('a successful manual Sheets history run is not production CI evidence',()=>{
+ const f=fixture();
+ f.ci.workflowPath='.github/workflows/legacy-sheets-acceptance.yml';
+ assert.throws(()=>stagePacket(f),/Exact source\/tree CI evidence is required/);
+});
 function ready(){const f=fixture(),p=stagePacket(f);return {f:{...f,binding:p.manifest.afterBinding,protectedDeploymentVerified:true,staged:{id:'dpl_NEW',projectId:TARGET.project,target:'production',readyState:'READY',autoAssignCustomDomains:false,regions:['hnd1'],meta:{githubCommitSha:B,stockReleasePreviousDeployment:'dpl_OLD'}}},p};}
 test('ready packet requires exact protected build and current baseline; keeps approval separate from preparation',()=>{
  const {f,p}=ready(),result=readyPacket(f,p.manifest);
