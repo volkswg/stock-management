@@ -1,10 +1,10 @@
 import "server-only";
 import { transaction } from "@/infrastructure/persistence/postgres/database";
 import {
-  movementPhotoForAI, orderImageSearchConnection, rankMovementAICandidates, readMovementAIClues, suggestMovementProduct,
+  movementPhotoForAI, orderImageSearchConnection, rankMovementAICandidates, readMovementAIClues, readOrderVisualCandidates, suggestMovementProduct,
 } from "@/modules/inventory/movement-ai-server";
 import type { OrderImageMatch } from "./order-image-search-contract";
-import { readOrderImageCandidates } from "./infrastructure/postgres/order-image-candidates";
+import { readIndexedOrderImageCandidates, readOrderImageCandidates } from "./infrastructure/postgres/order-image-candidates";
 
 type Connection = NonNullable<ReturnType<typeof orderImageSearchConnection>>;
 
@@ -12,7 +12,12 @@ export async function searchOrdersByImage(connection: Connection, image: Buffer,
   const photo = `data:image/jpeg;base64,${image.toString("base64")}`;
   const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(41_000)]);
   const shortlist = new Map<string, OrderImageMatch>();
-  const result = await suggestMovementProduct({
+  const visual = connection.environment === "production"
+    ? readOrderVisualCandidates(connection, photo, signal)
+      .catch(() => [])
+      .then(references => references.length === 0 ? [] : transaction(false, () => readIndexedOrderImageCandidates(references)))
+    : Promise.resolve([]);
+  const model = suggestMovementProduct({
     photo,
     extract: source => readMovementAIClues(connection, source, signal),
     find: async ({code,terms}) => {
@@ -31,10 +36,20 @@ export async function searchOrdersByImage(connection: Connection, image: Buffer,
     },
     compare: (source, candidates) => rankMovementAICandidates(connection, source, candidates, signal),
   });
+  const [modelResult, visualResult] = await Promise.allSettled([model, visual]);
   const byOrder = new Map<string, OrderImageMatch>();
-  for (const match of result.suggestions) {
-    const item = shortlist.get(match.id);
-    if (item && !byOrder.has(item.orderId)) byOrder.set(item.orderId, item);
+  if (modelResult.status === "fulfilled") {
+    for (const match of modelResult.value.suggestions) {
+      const item = shortlist.get(match.id);
+      if (item && !byOrder.has(item.orderId)) byOrder.set(item.orderId, item);
+    }
   }
+  if (visualResult.status === "fulfilled") {
+    for (const item of visualResult.value) {
+      if (!byOrder.has(item.orderId)) byOrder.set(item.orderId, { ...item, matchKind: "likely" });
+    }
+  }
+  if (byOrder.size === 0 && modelResult.status === "rejected") throw modelResult.reason;
+  if (byOrder.size === 0 && visualResult.status === "rejected") throw visualResult.reason;
   return { orders: [...byOrder.values()] };
 }

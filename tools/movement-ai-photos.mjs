@@ -16,7 +16,7 @@ export class MovementAIPhotoError extends Error {
 }
 
 export function movementAIPhotoSource(raw, width, environment) {
-  if (typeof raw !== "string" || raw.length > 2048 || ![400, 800].includes(width)) throw new Error("Invalid photo");
+  if (typeof raw !== "string" || raw.length > 2048 || ![240, 400, 800].includes(width)) throw new Error("Invalid photo");
   const fixture = raw.match(fixtures)?.[1];
   if (fixture && environment === "preview") return { fixture };
   const submitted = new URL(raw);

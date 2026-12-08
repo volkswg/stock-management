@@ -55,12 +55,12 @@ export class MovementAIServiceError extends Error {
     readonly status: number,
     readonly code: string,
     readonly errorSource: "photo_download" | "ai_engine" | "ai_bridge",
-    readonly phase: "clues" | "rank",
+    readonly phase: BridgeInput["phase"],
     readonly engineHttpStatus?: number,
   ) { super(message); }
 }
 
-type BridgeInput = { phase: "clues"; photo: string } | {
+type BridgeInput = { phase: "clues" | "visual"; photo: string } | {
   phase: "rank";
   photo: string;
   candidates: { id: string; label: string; photo: string }[];
@@ -162,4 +162,16 @@ export async function rankMovementAICandidates(connection: Connection, photo: st
   }, signal);
   if (!Array.isArray(reply.value) || reply.value.some(id => typeof id !== "string")) throw bridgeFailure({ error: "engine_response_invalid" }, "rank");
   return { usage: reply.usage, value: reply.value as string[] };
+}
+
+export type OrderPhotoReference = { orderId: string; itemId: string; imageUrl: string };
+
+export async function readOrderVisualCandidates(connection: Connection, photo: string, signal: AbortSignal) {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(8_000)]);
+  const { value } = await request(connection, { phase: "visual", photo }, deadline);
+  const validId = (id: unknown): id is string => typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id);
+  if (!Array.isArray(value) || value.length > 12 || !value.every(row => validId(row?.orderId) &&
+      validId(row?.itemId) && typeof row.imageUrl === "string" && row.imageUrl.length > 0 &&
+      row.imageUrl.length <= 2048)) throw bridgeFailure({}, "visual");
+  return value.map(({ orderId, itemId, imageUrl }): OrderPhotoReference => ({ orderId, itemId, imageUrl }));
 }

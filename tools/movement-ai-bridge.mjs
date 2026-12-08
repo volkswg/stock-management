@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { MovementAIPhotoError, movementAIPhotoPart, movementAIPhotoSource, orderSearchUploadSource } from "./movement-ai-photos.mjs";
+import { createOrderPhotoLookup } from "./order-photo-index.mjs";
 const tokenText = /^[a-f0-9]{64}$/;
 const id = /^[1-9][0-9]{0,18}$/;
 const port = setting("STOCK_MOVEMENT_AI_PORT", 8792, 65535);
@@ -33,6 +34,10 @@ const prompts = {
   clues: common + ' Return {"code":"","terms":[]} with an exact visible SKU only if clearly readable, otherwise empty code, and up to eight short identifying terms in Thai or English. If the photo is poor, do not guess.',
   rank: common + ' Compare the first image (staff request) against each labeled candidate photo. Return {"ids":[]} containing at most three supplied IDs in best-first order. Keep only plausible matches. If none match or variants are indistinguishable, return an empty list. Never invent IDs.',
 };
+const visualLookup = environment === "production"
+  ? createOrderPhotoLookup(process.env.STOCK_ORDER_PHOTO_INDEX_TOOL, process.env.STOCK_ORDER_PHOTO_INDEX_PATH)
+  : undefined;
+let visualRunning = false;
 let running = false;
 createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsCheckingInterval: 1000 }, async (req, res) => {
   const orderSearch = req.url === "/order-photo-search";
@@ -42,7 +47,7 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
   const challenge = req.headers["x-stock-movement-ai-challenge"];
   if (typeof challenge !== "string" || !/^[a-f0-9]{32}$/.test(challenge)) return reply(res, 400, { error: "invalid_challenge" });
   if (req.headers["content-type"] !== "application/json") return reply(res, 415, { error: "expected_json" });
-  let input, photos;
+  let input, photos, visualImage;
   try {
     const chunks = [];
     let bytes = 0;
@@ -52,26 +57,47 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
       chunks.push(chunk);
     }
     input = JSON.parse(Buffer.concat(chunks, bytes).toString("utf8"));
-    if (input?.phase !== "clues" && input?.phase !== "rank") throw new Error();
-    const photo = orderSearch ? orderSearchUploadSource(input.photo) : movementAIPhotoSource(input.photo, 800, environment);
-    photos = [{ source: photo, text: orderSearch ? "Uploaded product photo" : "Staff request photo", photoKind: "movement" }];
-    if (input.phase === "clues") {
+    if (orderSearch && input?.phase === "visual") {
       if (Object.keys(input).length !== 2) throw new Error();
-    } else {
-      if (Object.keys(input).length !== 3 || !Array.isArray(input.candidates) || input.candidates.length < 1 || input.candidates.length > 5) throw new Error();
-      const seen = new Set();
-      for (const c of input.candidates) {
-        if (!c || Object.keys(c).length !== 3 || typeof c.id !== "string" || !id.test(c.id) || seen.has(c.id) ||
-            typeof c.label !== "string" || c.label.length > 180) throw new Error();
-        seen.add(c.id);
-        photos.push({ source: movementAIPhotoSource(c.photo, 400, environment),
-          text: JSON.stringify({ id: c.id, label: c.label }), photoKind: "reference" });
+      visualImage = orderSearchUploadSource(input.photo).upload;
+    } else if (input?.phase !== "clues" && input?.phase !== "rank") throw new Error();
+    if (!visualImage) {
+      const photo = orderSearch ? orderSearchUploadSource(input.photo) : movementAIPhotoSource(input.photo, 800, environment);
+      photos = [{ source: photo, text: orderSearch ? "Uploaded product photo" : "Staff request photo", photoKind: "movement" }];
+      if (input.phase === "clues") {
+        if (Object.keys(input).length !== 2) throw new Error();
+      } else {
+        if (Object.keys(input).length !== 3 || !Array.isArray(input.candidates) || input.candidates.length < 1 || input.candidates.length > 5) throw new Error();
+        const seen = new Set();
+        for (const c of input.candidates) {
+          if (!c || Object.keys(c).length !== 3 || typeof c.id !== "string" || !id.test(c.id) || seen.has(c.id) ||
+              typeof c.label !== "string" || c.label.length > 180) throw new Error();
+          seen.add(c.id);
+          photos.push({ source: movementAIPhotoSource(c.photo, 400, environment),
+            text: JSON.stringify({ id: c.id, label: c.label }), photoKind: "reference" });
+        }
       }
     }
   } catch { return reply(res, 400, { error: "invalid_input" }); }
 
   const context = { phase: input.phase, challenge, source: "stock-movement-bridge" };
   const fail = (status, error, detail = {}) => reply(res, status, { ...context, error, ...detail });
+  if (visualImage) {
+    if (!visualLookup) return fail(404, "visual_unavailable");
+    if (visualRunning) return fail(429, "capacity_reached");
+    visualRunning = true;
+    const lifecycle = new AbortController();
+    res.once("close", () => lifecycle.abort());
+    try {
+      const value = await visualLookup(visualImage, lifecycle.signal);
+      if (!lifecycle.signal.aborted) return reply(res, 200, { ...context, value });
+    } catch {
+      if (!lifecycle.signal.aborted) return fail(503, "visual_unavailable");
+    } finally {
+      visualRunning = false;
+    }
+    return;
+  }
   if (running) return fail(429, "capacity_reached");
   running = true;
   const lifecycle = new AbortController();

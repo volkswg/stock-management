@@ -9,4 +9,5 @@ export type OrderImageMatch = {
   productName: string;
   variant: string;
   imageUrl: string;
+  matchKind?: "likely";
 };
