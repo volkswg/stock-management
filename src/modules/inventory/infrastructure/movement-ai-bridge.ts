@@ -60,7 +60,7 @@ export class MovementAIServiceError extends Error {
   ) { super(message); }
 }
 
-type BridgeInput = { phase: "clues" | "visual"; photo: string } | {
+type BridgeInput = { phase: "clues" | "catalog"; photo: string } | {
   phase: "rank";
   photo: string;
   candidates: { id: string; label: string; photo: string }[];
@@ -104,6 +104,8 @@ function bridgeFailure(data: BridgeError, phase: BridgeInput["phase"]) {
       return fromEngine(`The AI engine returned an unreadable result while ${step}. Nothing was linked.`, 502, data.error);
     case "quota_reached":
       return fromBridge("The movement AI call limit was reached. Search manually or try again later.", 429, data.error);
+    case "catalog_unavailable":
+      return fromBridge("The saved order photos are being prepared. Try again in a moment.", 503, data.error);
     case "capacity_reached":
       return fromBridge("The movement AI bridge is processing another suggestion. Try again in a moment or search manually.", 429, data.error);
     default:
@@ -166,12 +168,16 @@ export async function rankMovementAICandidates(connection: Connection, photo: st
 
 export type OrderPhotoReference = { orderId: string; itemId: string; imageUrl: string };
 
-export async function readOrderVisualCandidates(connection: Connection, photo: string, signal: AbortSignal) {
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(8_000)]);
-  const { value } = await request(connection, { phase: "visual", photo }, deadline);
+export async function searchOrderPhotoCatalog(connection: Connection, photo: string, signal: AbortSignal) {
+  const { value } = await request(connection, { phase: "catalog", photo }, signal);
+  const result = value as { references?: unknown; unavailablePhotos?: unknown } | null;
   const validId = (id: unknown): id is string => typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id);
-  if (!Array.isArray(value) || value.length > 12 || !value.every(row => validId(row?.orderId) &&
+  if (!Array.isArray(result?.references) || result.references.length > 12 || !result.references.every(row => validId(row?.orderId) &&
       validId(row?.itemId) && typeof row.imageUrl === "string" && row.imageUrl.length > 0 &&
-      row.imageUrl.length <= 2048)) throw bridgeFailure({}, "visual");
-  return value.map(({ orderId, itemId, imageUrl }): OrderPhotoReference => ({ orderId, itemId, imageUrl }));
+      row.imageUrl.length <= 2048) || typeof result.unavailablePhotos !== "number" ||
+      !Number.isSafeInteger(result.unavailablePhotos) || result.unavailablePhotos < 0) throw bridgeFailure({}, "catalog");
+  return {
+    references: result.references.map(({ orderId, itemId, imageUrl }): OrderPhotoReference => ({ orderId, itemId, imageUrl })),
+    unavailablePhotos: result.unavailablePhotos,
+  };
 }

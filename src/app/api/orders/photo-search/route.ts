@@ -57,7 +57,9 @@ export async function POST(request: Request) {
     if (error instanceof MovementAICapacityExceeded || (error instanceof MovementAIServiceError && error.status === 429)) {
       return fail("Photo search is busy or has reached its limit. Try again later or search by text.", 429);
     }
-    if (error instanceof MovementAIServiceError) return fail(unavailable, error.status);
+    if (error instanceof MovementAIServiceError) {
+      return fail(error.code === "catalog_unavailable" ? error.message : unavailable, error.status);
+    }
     return fail(unavailable, 502);
   }
 }

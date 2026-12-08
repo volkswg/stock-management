@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
+import { refreshOrderPhotoCatalog } from "./order-photo-catalog.mjs";
 
 const listen = async server => {
   server.listen(0, "127.0.0.1");
@@ -43,9 +44,13 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
         res.end("Raw private provider content must not be forwarded");
         return;
       }
-      const content = upstreamCalls.length === 1
-        ? JSON.stringify({ code: "", terms: ["chair"] })
-        : JSON.stringify({ ids: ["13", "999", "13"] });
+      const catalog = request.messages[0].content.includes("Examine every tile");
+      const partsCount = request.messages[1].content.filter(part => part.type === "image_url").length;
+      const content = catalog
+        ? JSON.stringify({ ids: partsCount === 8 ? ["1", "999"] : ["8", "8"] })
+        : upstreamCalls.length === 1
+          ? JSON.stringify({ code: "", terms: ["chair"] })
+          : JSON.stringify({ ids: ["13", "999", "13"] });
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 150, completion_tokens: 20 } }));
     } catch { res.writeHead(500); res.end(); }
@@ -134,41 +139,95 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     await stop(proc);
     engineStatus = 200;
     upstreamCalls.length = 0;
-    const nativeTool = join(temp, "fake-native-index");
-    const index = join(temp, "fake-index");
-    const likely = { orderId: "ORDER-VISUAL", itemId: "51", imageUrl: "https://drive.google.com/file/d/Synthetic/view", distance: 0.7 };
-    await writeFile(index, "");
-    await writeFile(nativeTool,
-      `#!${process.execPath}
-process.stdin.resume();
-process.stdin.on("end", () => console.log(${JSON.stringify(JSON.stringify([likely]))}));
-`,
-      { mode: 0o700 });
-    proc = await start({
-      STOCK_MOVEMENT_AI_ENVIRONMENT: "production", STOCK_MOVEMENT_AI_QUOTA_DB: join(temp, "order-search-quota.sqlite"),
-      STOCK_ORDER_PHOTO_INDEX_TOOL: nativeTool, STOCK_ORDER_PHOTO_INDEX_PATH: index,
-    });
+    const nativeTool = join(temp, "fake-sheet-tool");
+    const catalog = join(temp, "catalog.json");
     const upload = {phase:"clues",photo:"data:image/jpeg;base64,"+Buffer.from([255,216,255,224,255,217]).toString("base64")};
-    assert.equal((await post(upload, "wrong", "/order-photo-search")).status, 401);
-    assert.equal((await post(upload)).status, 400);
+    const refs = Array.from({length:9}, (_, i) => ({
+      orderId:"ORDER-" + (i+1), itemId:String(i+1), imageUrl:"https://drive.google.com/file/d/Synthetic" + (i+1) + "/view",
+    }));
+    await writeFile(nativeTool, "", {mode:0o700});
+    await writeFile(catalog, JSON.stringify({ version:1, references:refs,
+      sheets:refs.slice(0,8).map((item,i)=>({firstId:i+1,urls:[item.imageUrl],photo:upload.photo})),
+    }));
+    const launch = quotaName => start({
+      STOCK_MOVEMENT_AI_ENVIRONMENT:"production", STOCK_MOVEMENT_AI_QUOTA_DB:join(temp,quotaName),
+      STOCK_ORDER_PHOTO_SHEET_TOOL:nativeTool, STOCK_ORDER_PHOTO_CATALOG_PATH:catalog,
+    });
+    proc = await launch("order-clues-quota.sqlite");
+    assert.equal((await post(upload, "wrong", "/order-photo-search")).status,401);
+    assert.equal((await post(upload)).status,400);
     const orderClues = await post(upload, bridgeKey, "/order-photo-search");
-    assert.equal(orderClues.status, 200);
-    assert.deepEqual((await orderClues.json()).value, {code:"",terms:["chair"]});
-    assert.equal(upstreamCalls[0].messages[1].content[1].image_url.url, upload.photo);
-    const visual = { ...upload, phase: "visual" };
-    assert.equal((await post(visual, "wrong", "/order-photo-search")).status, 401);
-    assert.equal((await post(visual)).status, 400);
-    assert.equal((await post({ ...visual, arbitrary: true }, bridgeKey, "/order-photo-search")).status, 400);
-    const similar = await post(visual, bridgeKey, "/order-photo-search");
-    assert.equal(similar.status, 200);
-    assert.deepEqual(await similar.json(), { value: [likely], phase: "visual", challenge, source: "stock-movement-bridge" });
-    assert.equal(upstreamCalls.length, 1, "Visual search does not use the model");
-    const orderQuota = new DatabaseSync(join(temp, "order-search-quota.sqlite"), { readOnly: true });
-    try { assert.equal(orderQuota.prepare("SELECT calls FROM movement_ai_quota").get().calls, 1); }
+    assert.equal(orderClues.status,200);
+    assert.deepEqual((await orderClues.json()).value,{code:"",terms:["chair"]});
+    assert.equal(upstreamCalls[0].messages[1].content[1].image_url.url,upload.photo);
+    const query = {...upload, phase:"catalog"};
+    assert.equal((await post(query, bridgeKey, "/order-photo-search")).status,429,
+      "The entire catalog must fit the remaining quota before any of it is searched");
+    assert.equal(upstreamCalls.length,1);
+    await stop(proc);
+
+    upstreamCalls.length = 0;
+    proc = await launch("order-catalog-quota.sqlite");
+    assert.equal((await post(query,"wrong","/order-photo-search")).status,401);
+    assert.equal((await post(query)).status,400);
+    assert.equal((await post({...query,arbitrary:true},bridgeKey,"/order-photo-search")).status,400);
+    assert.equal((await post({...query,phase:"visual"},bridgeKey,"/order-photo-search")).status,400);
+    const result = await post(query,bridgeKey,"/order-photo-search");
+    assert.equal(result.status,200);
+    assert.deepEqual(await result.json(),{
+      value:{references:[refs[0],refs[7]],unavailablePhotos:1},phase:"catalog",challenge,source:"stock-movement-bridge",
+    });
+    assert.deepEqual(upstreamCalls.map(call=>call.messages[1].content.filter(part=>part.type==="image_url").length).sort(),[2,8]);
+    const orderQuota = new DatabaseSync(join(temp,"order-catalog-quota.sqlite"),{readOnly:true});
+    try { assert.equal(orderQuota.prepare("SELECT calls FROM movement_ai_quota").get().calls,2); }
     finally { orderQuota.close(); }
   } finally {
     if (proc) await stop(proc);
     await new Promise(resolve => upstream.close(resolve));
     await rm(temp, { recursive: true, force: true });
+  }
+});
+
+test("Photo catalog reads every page, preserves active references, and reuses complete sheets", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "stock-photo-catalog-"));
+  try {
+    const tool = join(temp, "compose"), path = join(temp, "catalog.json");
+    const jpeg = Buffer.from([255,216,255,224,255,217]);
+    const order = (id, photo) => ({ id, productImages: [
+      { id:"1", orderId:id, imageUrl:"https://drive.google.com/file/d/"+photo+"/view" },
+    ] });
+    const pages = [
+      [...Array.from({length:99}, (_, i) => ({id:"Order-"+i, productImages:[]})), order("Order-last-first","First")],
+      [order("Order-second","Second"),order("UAT-excluded","Ignore")],
+    ];
+    const downloads = [];
+    const reads = [];
+    const fetcher = async location => {
+      const url = new URL(location);
+      if (url.origin === "https://inventra-beta-one.vercel.app") {
+        const page = Number(url.searchParams.get("page"));
+        reads.push(page);
+        return Response.json({ page, pageSize:100, total:102, orders:pages[page-1] });
+      }
+      assert.equal(url.origin,"https://drive.google.com");
+      downloads.push(url.searchParams.get("id"));
+      return new Response(jpeg,{headers:{"Content-Type":"image/jpeg"}});
+    };
+    await writeFile(tool,`#!${process.execPath}
+const fs = require("node:fs");
+const tiles = JSON.parse(fs.readFileSync(0, "utf8"));
+fs.copyFileSync(tiles[0].file, process.argv[2]);
+console.log(JSON.stringify(tiles.map(tile => tile.id)));
+`,{mode:0o700});
+    assert.deepEqual(await refreshOrderPhotoCatalog(tool,path,fetcher),{photos:2,sheets:1});
+    const first = JSON.parse(await readFile(path,"utf8"));
+    assert.deepEqual(first.references.map(row=>row.orderId),["Order-last-first","Order-second"]);
+    assert.equal(first.sheets[0].firstId,1);
+    assert.deepEqual(await readdir(temp),["catalog.json","compose"]);
+    assert.deepEqual(await refreshOrderPhotoCatalog(tool,path,fetcher),{photos:2,sheets:1});
+    assert.deepEqual(reads,[1,2,1,2]);
+    assert.deepEqual(downloads.sort(),["First","Second"]);
+  } finally {
+    await rm(temp,{recursive:true,force:true});
   }
 });

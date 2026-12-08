@@ -38,6 +38,7 @@ export function useOrderImageSearch() {
   const [enabled, setEnabled] = useState(false);
   const [photo, setPhoto] = useState<{name: string; url: string}>();
   const [orders, setOrders] = useState<OrderImageMatch[]>([]);
+  const [unavailablePhotos, setUnavailablePhotos] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef<AbortController | null>(null);
@@ -64,6 +65,7 @@ export function useOrderImageSearch() {
     setPhoto(undefined);
     setBusy(false);
     setOrders([]);
+    setUnavailablePhotos(0);
     setError("");
   };
 
@@ -84,7 +86,10 @@ export function useOrderImageSearch() {
       });
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.orders)) throw new Error(typeof data.error === "string" ? data.error : unavailable);
-      if (!request.signal.aborted) setOrders(data.orders);
+      if (!request.signal.aborted) {
+        setOrders(data.orders);
+        setUnavailablePhotos(data.unavailablePhotos ?? 0);
+      }
     } catch (cause) {
       if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : unavailable);
     } finally {
@@ -94,7 +99,7 @@ export function useOrderImageSearch() {
       }
     }
   };
-  return {enabled, photo, orders, busy, error, search, clear};
+  return {enabled, photo, orders, unavailablePhotos, busy, error, search, clear};
 }
 
 type Lookup = ReturnType<typeof useOrderImageSearch>;
@@ -113,7 +118,7 @@ export function OrderImageSearchButton({lookup}: {lookup:Lookup}) {
 }
 
 export function OrderImageSearchResults({lookup}: {lookup:Lookup}) {
-  const {photo, orders, busy, error, clear} = lookup;
+  const {photo, orders, unavailablePhotos, busy, error, clear} = lookup;
   if (!photo) return null;
   return <section className={styles.results} aria-label="Orders matching the uploaded photo">
     <div className={styles.photo}>
@@ -128,6 +133,9 @@ export function OrderImageSearchResults({lookup}: {lookup:Lookup}) {
       <Button type="text" onClick={clear}>Clear photo</Button>
     </div>
     {error && <Alert showIcon type="warning" title={error}/>}
+    {!busy && !error && unavailablePhotos > 0 && <Typography.Text type="secondary">
+      Could not check {unavailablePhotos} saved {unavailablePhotos === 1 ? "photo" : "photos"}.
+    </Typography.Text>}
     {!busy && !error && orders.length === 0 && <Typography.Text>No order item matched this photo.</Typography.Text>}
     {orders.map(order => {
       const photo = drivePhotoPreview(order.imageUrl, 96).preview;

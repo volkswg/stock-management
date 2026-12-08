@@ -28,9 +28,12 @@ const item = {
   itemCode:"CHAIR-R",productName:"Red chair",variant:"",imageUrl:"https://drive.google.com/file/d/Sample/view",
 };
 class PersistenceFailure extends Error { status = 401; }
-class EngineError extends Error {}
+class CapacityError extends Error {}
+class EngineError extends Error {
+  constructor(message,status,code) { super(message); this.status=status; this.code=code; }
+}
 
-function setup({exact=false, enabled=true, visual=[], noText=false, modelFails=false, visualFails=false}={}) {
+function setup({exact=false, enabled=true, environment="preview", photos=[], unavailablePhotos=0, catalogError}={}) {
   const calls = [];
   let inTransaction = false;
   const db = {PersistenceFailure, async transaction(write,operation) {
@@ -39,26 +42,26 @@ function setup({exact=false, enabled=true, visual=[], noText=false, modelFails=f
     try { return await operation(); } finally { inTransaction = false; }
   }};
   const matcher = {
-    ...application,orderImageSearchConnection:()=>enabled ? {origin,environment:"production"} : undefined,
-    MovementAICapacityExceeded:EngineError,MovementAIServiceError:EngineError,
+    ...application,orderImageSearchConnection:()=>enabled ? {origin,environment} : undefined,
+    MovementAICapacityExceeded:CapacityError,MovementAIServiceError:EngineError,
     movementPhotoForAI:()=> "https://drive.google.com/thumbnail?id=Sample&sz=w400",
-    async readOrderVisualCandidates(connection, photo) {
+    async searchOrderPhotoCatalog(connection, photo) {
       assert.equal(connection.environment,"production");
       assert.equal(photo,dataUrl);
       assert.equal(inTransaction,false);
-      if (visualFails) throw new Error("Index unavailable");
-      return visual.map(({orderId,itemId,imageUrl}) => ({orderId,itemId,imageUrl}));
+      calls.push("openclaw-photo-catalog");
+      if (catalogError) throw catalogError;
+      return {references:photos.map(({orderId,itemId,imageUrl}) => ({orderId,itemId,imageUrl})),unavailablePhotos};
     },
     async readMovementAIClues(connection, photo) {
-      assert.equal(connection.environment,"production");
+      assert.equal(connection.environment,"preview");
       assert.equal(photo,dataUrl);
       assert.equal(inTransaction,false);
       calls.push("clues");
-      if (modelFails) throw new Error("Model unavailable");
       return {value:{code:exact?"CHAIR-R":"",terms:["red chair"]},usage:null};
     },
     async rankMovementAICandidates(connection,photo,candidates) {
-      assert.equal(connection.environment,"production");
+      assert.equal(connection.environment,"preview");
       assert.equal(photo,dataUrl);
       assert.equal(inTransaction,false);
       assert.deepEqual(plain(candidates.map(c=>c.id)),["1","2","3"]);
@@ -72,17 +75,17 @@ function setup({exact=false, enabled=true, visual=[], noText=false, modelFails=f
       assert.equal(inTransaction,true);
       assert.equal(code,exact?"CHAIR-R":"");
       assert.deepEqual(plain(terms),["red chair"]);
-      assert.equal(preview,false);
+      assert.equal(preview,true);
       calls.push("catalogue");
-      if (noText) return [];
       return exact ? [{...item,exact}] : [
         {...item,exact},{...item,itemId:"second-item",exact},{...item,orderId:"ORDER-2",exact},
       ];
     }, async readIndexedOrderImageCandidates(references) {
       assert.equal(inTransaction,true);
       // The database rechecks active items and the current image before returning a match.
-      assert.deepEqual(plain(references), visual.map(({orderId,itemId,imageUrl})=>({orderId,itemId,imageUrl})));
-      return visual.filter(row=>row.orderId!=="ORDER-REMOVED");
+      calls.push("active-photos");
+      assert.deepEqual(plain(references), photos.map(({orderId,itemId,imageUrl})=>({orderId,itemId,imageUrl})));
+      return photos.filter(row=>row.orderId!=="ORDER-REMOVED");
     }},
   });
   const route = load("app/api/orders/photo-search/route.ts",{
@@ -127,21 +130,23 @@ test("the Mac order route can read a bounded JPEG upload while the Movement inpu
   assert.equal(result.image_url.url,dataUrl);
 });
 
-test("Orders returns likely photo matches when the text search misses or the model is unavailable",async()=>{
-  const likely = {...item,orderId:"ORDER-VISUAL",productName:""};
+test("Production sends the photo to OpenClaw and resolves active orders even if item text is empty",async()=>{
+  const likely = {...item,orderId:"ORDER-VISUAL",productName:"",itemCode:""};
   const removed = {...item,orderId:"ORDER-REMOVED"};
-  for (const modelFails of [false,true]) {
-    const api = setup({noText:true,modelFails,visual:[removed,likely]});
-    const response = await api.send();
-    assert.equal(response.status,200);
-    assert.deepEqual((await response.json()).orders,[{...likely,matchKind:"likely"}]);
-  }
+  const api = setup({environment:"production",photos:[removed,likely],unavailablePhotos:1});
+  const response = await api.send();
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{orders:[{...likely,matchKind:"likely"}],unavailablePhotos:1});
+  assert.deepEqual(api.calls,["openclaw-photo-catalog","active-photos"]);
 });
 
-test("Orders keeps the model match when it and the image index find the same order",async()=>{
-  const likely = {...item,orderId:"ORDER-VISUAL"};
-  const api = setup({exact:true,visual:[{...item,itemId:"different-item"},likely]});
-  assert.deepEqual((await (await api.send()).json()).orders,[item,{...likely,matchKind:"likely"}]);
-  const fallback = setup({exact:true,visualFails:true});
-  assert.deepEqual((await (await fallback.send()).json()).orders,[item]);
+test("Production distinguishes an unavailable photo catalog from OpenClaw finding no matches",async()=>{
+  const empty = setup({environment:"production"});
+  assert.deepEqual(await (await empty.send()).json(),{orders:[],unavailablePhotos:0});
+  assert.deepEqual(empty.calls,["openclaw-photo-catalog"]);
+  const error = new EngineError("The saved order photos are being prepared.",503,"catalog_unavailable");
+  const warming = setup({environment:"production",catalogError:error});
+  const response = await warming.send();
+  assert.equal(response.status,503);
+  assert.deepEqual(await response.json(),{error:error.message});
 });
