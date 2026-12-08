@@ -101,16 +101,6 @@
   .tableCard .editButton:global(.ant-btn) { min-width: 44px; min-height: 44px; }
 }
 
-.completedIcon {
-  color: #157347;
-  font-size: 18px;
-}
-
-.leaveIcon {
-  color: #ad6800;
-  font-size: 18px;
-}
-
 @media (max-width: 767px) {
   .content {
     padding: 20px 16px;

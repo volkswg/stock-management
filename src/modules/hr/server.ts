@@ -3,11 +3,10 @@ import type { Storage } from "./infrastructure/postgres/storage";
 import type { EmployeeDirectoryEntry } from "./contracts";
 import { PostgresEmployeeDirectoryReader } from "./infrastructure/postgres/employee-directory-reader";
 
-export function readEmployeeDirectory({ storage, unavailableError }: {
+export function readEmployeeDirectory({ storage }: {
   storage: Pick<Storage, "employees">;
-  unavailableError: () => Error;
 }): Promise<EmployeeDirectoryEntry[]> {
-  return new PostgresEmployeeDirectoryReader(storage, unavailableError).listEmployees();
+  return new PostgresEmployeeDirectoryReader(storage).listEmployees();
 }
 
 import type { EmployeeInput, EmployeeTimesheetStatus as TimesheetStatus, EmployeeWorkdayType } from "./contracts";

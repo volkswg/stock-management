@@ -6,13 +6,12 @@ import { readEmployeeDirectory } from "@/modules/hr/server";
 import { listAdjustmentEmployees as executeListAdjustmentEmployees } from "./application/list-adjustment-employees";
 import { createAdjustmentStore } from "./infrastructure/postgres/adjustments";
 import * as adjustments from "./application/adjustments";
-import { StockAdjustmentError } from "./domain/adjustment-rules";
 export { StockAdjustmentError, validStockMonth } from "./domain/adjustment-rules";
 export { stockAdjustmentTotals } from "./application/adjustments";
 export const stockToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const runtime = { now: () => new Date().toISOString(), today: stockToday };
 export function listAdjustmentEmployees(service: Storage): Promise<AdjustmentEmployee[]> {
-    return executeListAdjustmentEmployees({ listEmployees: () => readEmployeeDirectory({ storage: service, unavailableError: () => new StockAdjustmentError("Employee storage headers do not match.", 503) }) });
+    return executeListAdjustmentEmployees({ listEmployees: () => readEmployeeDirectory({ storage: service }) });
 }
 export async function listStockAdjustments(service: Storage) { return adjustments.listStockAdjustments(createAdjustmentStore(service)); }
 export async function createStockAdjustment(service: Storage, accounts: StockCountAccount[], value: unknown) {

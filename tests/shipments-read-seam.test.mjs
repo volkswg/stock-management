@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
-import { shipmentServices, fakeShipmentSheets, shipmentRow, shipmentRoutes, shipmentParams } from "./helpers/shipments.mjs";
+import { shipmentServices, fakeShipmentSheets, shipmentRoutes, shipmentParams } from "./helpers/shipments.mjs";
 import { plain, loadSource } from "./helpers/load-source.mjs";
 import { deferred } from "./helpers/component-harness.mjs";
 import { shipmentReadBefore as before, migratedReadFunctions, assertShipmentReadHistory } from "./helpers/shipments-read-history.mjs";
