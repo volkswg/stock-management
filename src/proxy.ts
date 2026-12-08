@@ -16,12 +16,15 @@ export function proxy(request:NextRequest){
   return NextResponse.json({error:'UAT target is unavailable.'},{status:503});
  }
  const path=request.nextUrl.pathname,method=request.method;
+ const orderImageSearch=movementAI&&process.env.STOCK_ORDER_IMAGE_SEARCH_ENABLED==='true';
+ const orderImagePath=orderImageSearch&&path==='/api/orders/photo-search';
+ const orderImageReads=orderImageSearch&&(orderImagePath||path==='/api/orders'||/^\/api\/orders\/UAT-[A-Z0-9-]+$/.test(path));
  // Only synthetic movement fixtures can post from this UAT preview.
  const transferPath=/^\/api\/movements\/UAT-TRANSFER-[A-Z0-9-]+\/items\/UAT-TRANSFER-[A-Z0-9-]+\/stock-transfer$/.test(path);
  const movementAIPath=/^\/api\/movements\/UAT-TRANSFER-AI-[A-Z0-9-]+\/items\/UAT-TRANSFER-AI-[A-Z0-9-]+\/product-suggestion$/.test(path);
  const aiTransfer=/^\/api\/movements\/UAT-TRANSFER-AI-[A-Z0-9-]+\/items\/UAT-TRANSFER-AI-[A-Z0-9-]+\/stock-transfer$/.test(path);
- const read=['GET','HEAD'].includes(method)&&(movementAI?movementAIPath||aiTransfer||path==='/api/products'||/^\/api\/movements\/UAT-TRANSFER-AI-[A-Z0-9-]+$/.test(path):transferPath||/^(\/api\/orders(?:\/[^/]+)?|\/api\/shipments(?:\/[^/]+)?|\/api\/movements(?:\/[^/]+)?|\/api\/products(?:\/[1-9][0-9]*(?:\/(?:stock|inventory))?)?|\/api\/orders\/[^/]+\/items\/[^/]+\/product|\/api\/orders\/[^/]+\/receiving|\/api\/stock\/locations)$/.test(path));
- const write=movementAI?method==='POST'&&(movementAIPath||aiTransfer):(method==='PATCH'&&path==='/api/movements/UAT-TRANSFER-DRAFT')||(method==='POST'&&transferPath)||(method==='POST'&&/^\/api\/orders\/[^/]+\/items\/[^/]+\/product$/.test(path))||(['PATCH','DELETE'].includes(method)&&/^\/api\/products\/[1-9][0-9]*$/.test(path))||
+ const read=['GET','HEAD'].includes(method)&&(movementAI?movementAIPath||aiTransfer||orderImageReads||path==='/api/products'||/^\/api\/movements\/UAT-TRANSFER-AI-[A-Z0-9-]+$/.test(path):transferPath||/^(\/api\/orders(?:\/[^/]+)?|\/api\/shipments(?:\/[^/]+)?|\/api\/movements(?:\/[^/]+)?|\/api\/products(?:\/[1-9][0-9]*(?:\/(?:stock|inventory))?)?|\/api\/orders\/[^/]+\/items\/[^/]+\/product|\/api\/orders\/[^/]+\/receiving|\/api\/stock\/locations)$/.test(path));
+ const write=movementAI?method==='POST'&&(movementAIPath||aiTransfer||orderImagePath):(method==='PATCH'&&path==='/api/movements/UAT-TRANSFER-DRAFT')||(method==='POST'&&transferPath)||(method==='POST'&&/^\/api\/orders\/[^/]+\/items\/[^/]+\/product$/.test(path))||(['PATCH','DELETE'].includes(method)&&/^\/api\/products\/[1-9][0-9]*$/.test(path))||
   (method==='PATCH'&&/^\/api\/orders\/[^/]+\/items(?:\/[^/]+)?$/.test(path))||
   (method==='POST'&&/^(\/api\/orders\/[^/]+\/receiving|\/api\/stock\/locations)$/.test(path));
  if(!read&&!write)return NextResponse.json({error:'External integrations and unrelated operations are disabled in product UAT.'},{status:405});

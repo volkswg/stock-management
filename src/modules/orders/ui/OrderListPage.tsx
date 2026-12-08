@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from "react";
 import type { OrderListQuery, OrderListItem, OrderListPageResult } from "@/modules/orders/contracts";
 import { getOrderPage } from "./api";
 import { OrderMobileCard } from "./OrderMobileCard";
+import { OrderImageSearchButton, OrderImageSearchResults, useOrderImageSearch } from "./OrderListImageSearch";
 import styles from "./orders.module.css";
 import mobile from "./ordersMobile.module.css";
 
@@ -84,6 +85,7 @@ const STATUS_FILTERS = [
 ];
 
 export function OrderListPage() {
+  const imageSearch = useOrderImageSearch();
   const [result, setResult] = useState<OrderListPageResult & {requestKey: string; error?: string}>();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<OrderListQuery["status"]>("all");
@@ -248,11 +250,14 @@ export function OrderListPage() {
                 prefix={<SearchOutlined />}
                 placeholder="Seller, user or order ref"
                 value={query}
+                disabled={!!imageSearch.photo}
                 onChange={(event) => {
                   setQuery(event.target.value);
                   changePage(1);
                 }}
               />
+              <OrderImageSearchButton lookup={imageSearch}/>
+              {!imageSearch.photo && <>
               <Select<ShipmentLinkFilter>
                 aria-label="Filter orders by shipment link"
                 className={styles.shipmentFilter + " " + mobile.desktopOnly}
@@ -300,8 +305,10 @@ export function OrderListPage() {
                   </select>
                 </label>
               </Modal>}
+              </>}
             </div>
 
+            {imageSearch.photo ? <OrderImageSearchResults lookup={imageSearch}/> : <>
             <Tabs
               activeKey={status}
               className={styles.filterTabs + " " + mobile.tabs}
@@ -369,6 +376,7 @@ export function OrderListPage() {
             ) : null}
 
             {renderPager(true)}
+            </>}
           </Card>
         </main>
       </div>

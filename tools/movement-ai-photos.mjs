@@ -4,6 +4,7 @@ const fixtures = /^\/assets\/movement-ai-uat\/(chair-red|chair-blue|desk|red-lab
 const googleImageHosts = new Set(["drive.google.com", "lh3.googleusercontent.com"]);
 const types = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 export const maxMovementPhotoBytes = 2 * 1024 * 1024;
+const maxOrderSearchUploadBytes = 512 * 1024;
 const downloadTimeout = 5_000;
 
 export class MovementAIPhotoError extends Error {
@@ -28,6 +29,16 @@ export function movementAIPhotoSource(raw, width, environment) {
   if (key) canonical.searchParams.set("resourcekey", key);
   if (canonical.href !== raw) throw new Error("Invalid photo");
   return { url: canonical };
+}
+
+export function orderSearchUploadSource(value) {
+  const match = typeof value === "string" && /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match || match[1].length > Math.ceil(maxOrderSearchUploadBytes / 3) * 4) throw new Error("Invalid upload");
+  const bytes = Buffer.from(match[1], "base64");
+  if (!matchesType(bytes, "image/jpeg") || bytes.length > maxOrderSearchUploadBytes ||
+      bytes[bytes.length - 2] !== 255 || bytes[bytes.length - 1] !== 217 ||
+      bytes.toString("base64") !== match[1]) throw new Error("Invalid upload");
+  return { upload: bytes };
 }
 
 function allowedRedirect(url) {
@@ -92,6 +103,7 @@ async function download(url, signal, fetcher) {
 
 export async function movementAIPhotoPart(source, signal, fetcher = fetch) {
   signal.throwIfAborted();
+  if (source.upload) return dataPart(source.upload, "image/jpeg");
   if (source.fixture) {
     const bytes = readFileSync(new URL(`../public/assets/movement-ai-uat/${source.fixture}.png`, import.meta.url));
     if (bytes.length > 225_000) throw new MovementAIPhotoError("photo_too_large");

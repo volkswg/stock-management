@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {dirname,resolve} from 'node:path';
+import './order-image-search.test.mjs';
 function load(file,{imports={},globals={},source=readFileSync(file,'utf8')}={}){
  const exports={};new vm.Script(ts.transpileModule(source,{fileName:file.replace(/\.mjs$/,'.ts'),compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText).runInNewContext({exports,URL,URLSearchParams,Error,AbortController,Promise,setTimeout,clearTimeout,...globals,require(name){assert.ok(Object.hasOwn(imports,name),name);return imports[name];}});return exports;
 }
@@ -18,7 +19,7 @@ function result(q){
 function setup(href='https://example.invalid/orders',request=async q=>result(q)){
  let url=new URL(href);const listeners=new Map(),calls=[],historyState={keep:true};
  const window={get location(){return{href:url.href};},history:{state:historyState,replaceState(state,_title,next){assert.equal(state,historyState);url=new URL(next);}},addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:(n)=>listeners.delete(n)};
- const h=componentHarness('src/modules/orders/ui/OrderListPage.tsx',{load,globals:{window},api:{getOrderPage:(q,signal)=>{calls.push({query:plain(q),signal});return request(q,signal);}}});h.mount(h.module.OrderListPage);
+ const h=componentHarness('src/modules/orders/ui/OrderListPage.tsx',{load:(file,options)=>load(file,{...options,imports:{...options.imports,'./OrderListImageSearch':{useOrderImageSearch:()=>({}),OrderImageSearchButton:'OrderImageSearchButton',OrderImageSearchResults:'OrderImageSearchResults'}}}),globals:{window},api:{getOrderPage:(q,signal)=>{calls.push({query:plain(q),signal});return request(q,signal);}}});h.mount(h.module.OrderListPage);
  const tree=()=>h.render(),controls=()=>elements(tree(),'Pagination'),rows=()=>plain(elements(tree(),'OrderMobileCard').map(card=>card.props.order));
  const size=()=>elements(tree(),'select').find(e=>e.props.id==='orders-page-size');
  return{h,tree,controls,rows,size,calls,listeners,get href(){return url.href;},navigate(href){url=new URL(href);listeners.get('popstate')();},async settle(){for(let i=0;i<5;i++){tree();await new Promise(resolve=>setImmediate(resolve));}}};
