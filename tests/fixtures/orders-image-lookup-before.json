@@ -1,0 +1,205 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "beforeSha256": "b2d01191455617ef2b21dd3446a7b54317378f97ff28f60dbd83e69a0b16fcad",
+      "afterSha256": "2673aa2480ef8f3b2e0837cb4eb68dd172dafc2b1497ff0ae3209b191efb2aca",
+      "inverse": [
+        {
+          "start": 86,
+          "count": 1,
+          "before": "The router forwards only the two exact POST paths. Each bridge checks its own\n"
+        },
+        {
+          "start": 100,
+          "count": 14,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/movement-ai-bridge.ts": {
+      "beforeSha256": "a713d2ec7308301d80557f74bf4962e1b4f6af987aed4fc1058db7e1dff99664",
+      "afterSha256": "e8f3fc701ed0ede08df17f6b8b957a4f380e819c608223efca7ddcee6c30eeac",
+      "inverse": [
+        {
+          "start": 42,
+          "count": 6,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/movement-ai-server.ts": {
+      "beforeSha256": "d94f4783c60fac6100429a53714bf39c3bb761b273cd3ae2560e0a4188ae6e22",
+      "afterSha256": "251250ba16029a61774a381d287e306f2718f199d9839710386e9206f3cd5816",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 2,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderListPage.tsx": {
+      "beforeSha256": "ceef9eaaf57f8a030495b6b0753825567a4a6fd9834af2e6e482751e97333383",
+      "afterSha256": "4b50b18e1a050ac5d9d40e64ec387333eea7ceea3823ef2b78e6884f14f5dbfc",
+      "inverse": [
+        {
+          "start": 30,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 87,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 252,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 258,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 307,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 310,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 378,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/scoped-order-pagination.test.mjs": {
+      "beforeSha256": "dd8c5db65eb939832c9fe11125b3f4c04108b064f45ca594d326920b159347b3",
+      "afterSha256": "9efc886e50cf8f8bf79934e9d3f17a4ef8d5c2509785d9560bd1532877e4e06c",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 21,
+          "count": 1,
+          "before": " const h=componentHarness('src/modules/orders/ui/OrderListPage.tsx',{load,globals:{window},api:{getOrderPage:(q,signal)=>{calls.push({query:plain(q),signal});return request(q,signal);}}});h.mount(h.module.OrderListPage);\n"
+        }
+      ]
+    },
+    "tools/migration/verify-build.sh": {
+      "beforeSha256": "334ce0a22d9d9808fdbf410af841d483302292864af86ae5a26fe608ea102793",
+      "afterSha256": "4392aae90f9496dbcaa46cfeb72ab54b323c647eeee72396a4c25b1e59ceaf9e",
+      "inverse": [
+        {
+          "start": 27,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.mjs": {
+      "beforeSha256": "05be7e30ed66453f19052b8bc810eac2adc6c4a98f614edc0bc0b77753eed791",
+      "afterSha256": "5a57880e46d2d6d625978f039bc1e01277bb1a8fc36ec9c856f501c2b14d339a",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": "import { MovementAIPhotoError, movementAIPhotoPart, movementAIPhotoSource } from \"./movement-ai-photos.mjs\";\n"
+        },
+        {
+          "start": 37,
+          "count": 2,
+          "before": "  if (req.method !== \"POST\" || req.url !== \"/movement-suggestions\") return reply(res, 404, { error: \"not_found\" });\n"
+        },
+        {
+          "start": 50,
+          "count": 1,
+          "before": "      if (bytes > 16_384) return reply(res, 413, { error: \"too_large\" }, { Connection: \"close\" });\n"
+        },
+        {
+          "start": 55,
+          "count": 2,
+          "before": "    photos = [{ source: movementAIPhotoSource(input.photo, 800, environment), text: \"Staff request photo\", photoKind: \"movement\" }];\n"
+        }
+      ]
+    },
+    "tools/movement-ai-photos.mjs": {
+      "beforeSha256": "11cf30d94efdce703fe5a5677529bf6e1ef230cce63902a2a16316476c6bb9ce",
+      "afterSha256": "6da92161c8342b443a258445ffc3a44bd7c2eeb4686cb2d5ed1e41f08ce248bf",
+      "inverse": [
+        {
+          "start": 6,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 31,
+          "count": 10,
+          "before": ""
+        },
+        {
+          "start": 105,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "tools/shared-ai-tunnel-router.mjs": {
+      "beforeSha256": "8f62bd6a834a6a08d33a9bae11d6c7b882592c4a432ff7363a86eb0a2c97b0b1",
+      "afterSha256": "058b65d935237671dd60b35b8cdf39178c311e92d36f1a22012a4ff459c577e0",
+      "inverse": [
+        {
+          "start": 16,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/proxy.ts": {
+      "beforeSha256": "2e58eae1827194604c3df87bdec4b76118038ce730c8a5b6a196561865d9d895",
+      "afterSha256": "1cb0e2716a68115f24cf4de98d649f95404f76732ffa6d8ee07fbd4dd1a8dce8",
+      "inverse": [
+        {
+          "start": 18,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 25,
+          "count": 2,
+          "before": " const read=['GET','HEAD'].includes(method)&&(movementAI?movementAIPath||aiTransfer||path==='/api/products'||/^\\/api\\/movements\\/UAT-TRANSFER-AI-[A-Z0-9-]+$/.test(path):transferPath||/^(\\/api\\/orders(?:\\/[^/]+)?|\\/api\\/shipments(?:\\/[^/]+)?|\\/api\\/movements(?:\\/[^/]+)?|\\/api\\/products(?:\\/[1-9][0-9]*(?:\\/(?:stock|inventory))?)?|\\/api\\/orders\\/[^/]+\\/items\\/[^/]+\\/product|\\/api\\/orders\\/[^/]+\\/receiving|\\/api\\/stock\\/locations)$/.test(path));\n const write=movementAI?method==='POST'&&(movementAIPath||aiTransfer):(method==='PATCH'&&path==='/api/movements/UAT-TRANSFER-DRAFT')||(method==='POST'&&transferPath)||(method==='POST'&&/^\\/api\\/orders\\/[^/]+\\/items\\/[^/]+\\/product$/.test(path))||(['PATCH','DELETE'].includes(method)&&/^\\/api\\/products\\/[1-9][0-9]*$/.test(path))||\n"
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.test.mjs": {
+      "beforeSha256": "ceef5b398910bb351c2c66f3aba9546459e73b02220e97a099e440b648bb75b4",
+      "afterSha256": "f985110e797295197288e25064e311766802767ecbf7fa9347dba80df8e949e5",
+      "inverse": [
+        {
+          "start": 37,
+          "count": 1,
+          "before": "      assert.ok(origin.startsWith(\"data:image/png;base64,\"));\n"
+        },
+        {
+          "start": 69,
+          "count": 1,
+          "before": "  const post = (body, bearer = bridgeKey) => fetch(`http://127.0.0.1:${port}/movement-suggestions`, {\n"
+        },
+        {
+          "start": 133,
+          "count": 11,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

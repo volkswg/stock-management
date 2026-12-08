@@ -14,6 +14,7 @@ export function createSharedAiRouter({ namingPort = 8791, movementPort = 8793 } 
   const routes = new Map([
     ["/product-drafts/live", { port: namingPort, limit: 4096, challenge: "x-stock-name-challenge" }],
     ["/movement-suggestions", { port: movementPort, limit: 16384, challenge: "x-stock-movement-ai-challenge" }],
+    ["/order-photo-search", { port: movementPort, limit: 720000, challenge: "x-stock-movement-ai-challenge" }],
   ]);
 
   return createServer({

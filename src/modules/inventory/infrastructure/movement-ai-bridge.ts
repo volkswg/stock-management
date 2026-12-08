@@ -42,6 +42,12 @@ export function movementPhotoForAI(source: string, width: 400 | 800, environment
   return driveViewer ? preview : "";
 }
 
+export function orderImageSearchConnection() {
+  if (process.env.STOCK_ORDER_IMAGE_SEARCH_ENABLED !== "true") return;
+  const connection = movementAIConnection();
+  if (connection) return { ...connection, endpoint: new URL("/order-photo-search", connection.endpoint) };
+}
+
 export class MovementAICapacityExceeded extends Error {}
 export class MovementAIServiceError extends Error {
   constructor(

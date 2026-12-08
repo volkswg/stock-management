@@ -35,7 +35,7 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
       for await (const part of req) parts.push(part);
       const request = JSON.parse(Buffer.concat(parts));
       const origin = request.messages[1].content[1].image_url.url;
-      assert.ok(origin.startsWith("data:image/png;base64,"));
+      assert.match(origin, /^data:image\/(png|jpeg);base64,/);
       assert.ok(request.max_tokens <= 400);
       upstreamCalls.push(request);
       if (engineStatus !== 200) {
@@ -67,7 +67,7 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     return child;
   };
   const challenge = "c".repeat(32);
-  const post = (body, bearer = bridgeKey) => fetch(`http://127.0.0.1:${port}/movement-suggestions`, {
+  const post = (body, bearer = bridgeKey, route = "/movement-suggestions") => fetch(`http://127.0.0.1:${port}${route}`, {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + bearer, "X-Stock-Movement-AI-Challenge": challenge },
     body: JSON.stringify(body),
   });
@@ -131,6 +131,17 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     assert.equal(rejected.status, 502);
     assert.deepEqual(await rejected.json(), { phase: "clues", challenge, source: "stock-movement-bridge", error: "engine_rejected", engineHttpStatus: 400 });
     assert.equal(upstreamCalls.length, 4, "Do not retry a rejected engine call");
+    await stop(proc);
+    engineStatus = 200;
+    upstreamCalls.length = 0;
+    proc = await start({ STOCK_MOVEMENT_AI_ENVIRONMENT: "production", STOCK_MOVEMENT_AI_QUOTA_DB: join(temp, "order-search-quota.sqlite") });
+    const upload = {phase:"clues",photo:"data:image/jpeg;base64,"+Buffer.from([255,216,255,224,255,217]).toString("base64")};
+    assert.equal((await post(upload, "wrong", "/order-photo-search")).status, 401);
+    assert.equal((await post(upload)).status, 400);
+    const orderClues = await post(upload, bridgeKey, "/order-photo-search");
+    assert.equal(orderClues.status, 200);
+    assert.deepEqual((await orderClues.json()).value, {code:"",terms:["chair"]});
+    assert.equal(upstreamCalls[0].messages[1].content[1].image_url.url, upload.photo);
   } finally {
     if (proc) await stop(proc);
     await new Promise(resolve => upstream.close(resolve));

@@ -84,7 +84,7 @@ cloudflared tunnel --url http://127.0.0.1:8794
 ```
 
 Run each command in its own terminal or under the Mac's process supervisor.
-The router forwards only the two exact POST paths. Each bridge checks its own
+The router forwards the named AI POST paths. Each bridge checks its own
 token. Set both Vercel Production URLs to the issued hostname and keep the two
 production tokens in their existing secret settings. Make both URL updates
 before redeploying so the app switches them together.
@@ -98,6 +98,20 @@ Run the local routing checks with
 `node --test tools/shared-ai-tunnel-router.test.mjs`. During a cutover, use
 synthetic photos to verify both feature responses and check that each path
 rejects the other feature's token before retiring the previous tunnels.
+
+## Search Orders by photo
+
+Select **Search by photo** beside the Orders list search field and upload a
+product image. Inventra reads the photo for codes and other clues, searches
+saved order items, and compares up to five shortlisted item photos. A single
+exact product code skips comparison. Each suggested order lists the item that
+matched. Clear the photo to return to the text search and its filters.
+
+Deploy the updated Mac router, Movement AI bridge and photo helper before
+enabling this feature with `STOCK_ORDER_IMAGE_SEARCH_ENABLED=true` in Vercel.
+The app derives `/order-photo-search` from the configured Movement AI URL.
+Both features share the existing tunnel, access token and call quota. The
+user-selected image is sent in the search request for comparison.
 
 ## Movement identification preview
 

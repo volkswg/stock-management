@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { MovementAIPhotoError, movementAIPhotoPart, movementAIPhotoSource } from "./movement-ai-photos.mjs";
+import { MovementAIPhotoError, movementAIPhotoPart, movementAIPhotoSource, orderSearchUploadSource } from "./movement-ai-photos.mjs";
 const tokenText = /^[a-f0-9]{64}$/;
 const id = /^[1-9][0-9]{0,18}$/;
 const port = setting("STOCK_MOVEMENT_AI_PORT", 8792, 65535);
@@ -35,7 +35,8 @@ const prompts = {
 };
 let running = false;
 createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsCheckingInterval: 1000 }, async (req, res) => {
-  if (req.method !== "POST" || req.url !== "/movement-suggestions") return reply(res, 404, { error: "not_found" });
+  const orderSearch = req.url === "/order-photo-search";
+  if (req.method !== "POST" || (!orderSearch && req.url !== "/movement-suggestions")) return reply(res, 404, { error: "not_found" });
   const bearer = Buffer.from(req.headers.authorization ?? "");
   if (bearer.length !== bridgeToken.length || !timingSafeEqual(bearer, bridgeToken)) return reply(res, 401, { error: "unauthorized" });
   const challenge = req.headers["x-stock-movement-ai-challenge"];
@@ -47,12 +48,13 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
     let bytes = 0;
     for await (const chunk of req.iterator({ destroyOnReturn: false })) {
       bytes += chunk.length;
-      if (bytes > 16_384) return reply(res, 413, { error: "too_large" }, { Connection: "close" });
+      if (bytes > (orderSearch ? 720_000 : 16_384)) return reply(res, 413, { error: "too_large" }, { Connection: "close" });
       chunks.push(chunk);
     }
     input = JSON.parse(Buffer.concat(chunks, bytes).toString("utf8"));
     if (input?.phase !== "clues" && input?.phase !== "rank") throw new Error();
-    photos = [{ source: movementAIPhotoSource(input.photo, 800, environment), text: "Staff request photo", photoKind: "movement" }];
+    const photo = orderSearch ? orderSearchUploadSource(input.photo) : movementAIPhotoSource(input.photo, 800, environment);
+    photos = [{ source: photo, text: orderSearch ? "Uploaded product photo" : "Staff request photo", photoKind: "movement" }];
     if (input.phase === "clues") {
       if (Object.keys(input).length !== 2) throw new Error();
     } else {
