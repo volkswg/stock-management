@@ -23,7 +23,7 @@ const data = Array.from({ length: 35 }, (_, n) => {
   };
 });
 const svg = (id, size) => {
-  const [width, height] = size === "w1600" ? [1600, 1600] : id.endsWith("BAG") ? [320, 640] : [640, 320];
+  const [width, height] = size === "w1600" ? [800, 1600] : id.endsWith("BAG") ? [320, 640] : [640, 320];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 66 66" preserveAspectRatio="none"><rect width="66" height="66" fill="#ebe2d1"/>` +
   (id.endsWith("BAG") ? '<path fill="#a97946" d="M20 27h25l4 25H16z"/><path fill="none" stroke="#77502d" stroke-width="2.5" d="M26 29v-8a6 6 0 0 1 12 0v8"/>' :
     '<path fill="#a98463" d="M28 13h10v9c0 4 9 8 9 19a15 15 0 1 1-30 0c0-11 9-15 9-19z"/>') + '</svg>';
@@ -138,10 +138,11 @@ async function verify(browser, width) {
         return {
           frame: button.getBoundingClientRect().toJSON(), photo: image.getBoundingClientRect().toJSON(),
           card: card.getBoundingClientRect().toJSON(), editor: card.lastElementChild.getBoundingClientRect().toJSON(),
-          fit: getComputedStyle(image).objectFit, ratio: image.naturalWidth / image.naturalHeight,
+          fit: getComputedStyle(image).objectFit, position: getComputedStyle(image).objectPosition,
+          ratio: image.naturalWidth / image.naturalHeight,
         };
       });
-      const { frame, photo: image, card, editor, fit, ratio } = boxes;
+      const { frame, photo: image, card, editor, fit, position, ratio } = boxes;
       const label = `${orientation} thumbnail at ${width}px in ${browser.browserType().name()}`;
       assert.equal(ratio, orientation === "portrait" ? .5 : 2);
       assert.ok(frame.width >= (width === 320 ? 120 : 145) && Math.abs(frame.width - frame.height) <= 1,
@@ -149,9 +150,12 @@ async function verify(browser, width) {
       assert.ok(image.left >= frame.left - 1 && image.right <= frame.right + 1 &&
         image.top >= frame.top - 1 && image.bottom <= frame.bottom + 1,
         `${label} stays inside its frame: ${JSON.stringify(boxes)}`);
+      assert.ok(Math.abs(image.width - frame.width) <= 1 && Math.abs(image.height - frame.height) <= 1,
+        `${label} fills the square frame: ${JSON.stringify(boxes)}`);
       assert.ok(editor.top >= frame.bottom - 1 && editor.height >= 44 && editor.bottom <= card.bottom + 1,
         `${label} leaves the delivery control visible below it: ${JSON.stringify(boxes)}`);
-      assert.equal(fit, "contain");
+      assert.equal(fit, "cover", `${label} is cropped without stretching`);
+      assert.equal(position, "50% 50%", `${label} is centered`);
     }
     assert.ok(photos.every(({size})=>size==="w640"),"Large previews are not fetched while browsing the list");
     assert.equal(await products.getByRole("button",{name:"Preview photo for LINEN-NAPKIN",exact:true}).count(),0);
@@ -174,7 +178,8 @@ async function verify(browser, width) {
     }, minPreviewWidth, {timeout:5000})).jsonValue();
     assert.ok(photoBox.width >= minPreviewWidth && Math.min(photoBox.width, photoBox.height) >= 240 && photoBox.height <= 721,
       `Expanded photo fills the viewer without clipping at ${width}px: ${JSON.stringify(photoBox)}`);
-    assert.equal(await large.evaluate(img=>getComputedStyle(img).objectFit),"contain");
+    assert.deepEqual(await large.evaluate(img => [img.naturalWidth / img.naturalHeight, getComputedStyle(img).objectFit]),
+      [.5, "contain"], "The opened portrait photo is shown whole, without the thumbnail crop");
     assert.match(await large.getAttribute("src"), /\/thumbnail\?id=ORDERS_DEMO_BAG&sz=w1600$/);
     assert.equal(await preview.getByRole("spinbutton").count(),0);
     assert.equal(await preview.getByRole("link",{name:"Open in Drive"}).getAttribute("href"),data[20].productImages[0].imageUrl);
@@ -264,7 +269,7 @@ async function verify(browser, width) {
 
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
-    console.log(`PASS ${browser.browserType().name()} ${width}px Orders photo containment, previews, delivery controls, filters and pagination`);
+    console.log(`PASS ${browser.browserType().name()} ${width}px Orders center crop, full previews, delivery controls, filters and pagination`);
   } finally {
     await context.close();
   }

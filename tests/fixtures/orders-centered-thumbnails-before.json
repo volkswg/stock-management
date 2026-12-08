@@ -1,0 +1,56 @@
+{
+  "edits": {
+    "src/modules/orders/ui/ordersMobile.module.css": {
+      "afterSha256": "ccf0261800e3a5411ca5d38a423e6279abeacd12651c2b371444887b3e5cd926",
+      "beforeSha256": "feb59ebc5ca0adf651521da4d48c285f53c6876153dfdb79a3b4c710aa2b6650",
+      "inverse": [
+        {
+          "start": 442,
+          "count": 2,
+          "before": "  object-fit: contain;\n"
+        }
+      ]
+    },
+    "tools/order-list/responsive-browser.cjs": {
+      "afterSha256": "f545dbcc8dc8d5fa21fabbee129692531a7a5957b81aff375c0c7859b2b23974",
+      "beforeSha256": "5ee0ce23827d20918eb560fdc11a2bb65f10c13463d921aecd25b51981d5aa94",
+      "inverse": [
+        {
+          "start": 25,
+          "count": 1,
+          "before": "  const [width, height] = size === \"w1600\" ? [1600, 1600] : id.endsWith(\"BAG\") ? [320, 640] : [640, 320];\n"
+        },
+        {
+          "start": 140,
+          "count": 2,
+          "before": "          fit: getComputedStyle(image).objectFit, ratio: image.naturalWidth / image.naturalHeight,\n"
+        },
+        {
+          "start": 144,
+          "count": 1,
+          "before": "      const { frame, photo: image, card, editor, fit, ratio } = boxes;\n"
+        },
+        {
+          "start": 152,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 156,
+          "count": 2,
+          "before": "      assert.equal(fit, \"contain\");\n"
+        },
+        {
+          "start": 180,
+          "count": 2,
+          "before": "    assert.equal(await large.evaluate(img=>getComputedStyle(img).objectFit),\"contain\");\n"
+        },
+        {
+          "start": 271,
+          "count": 1,
+          "before": "    console.log(`PASS ${browser.browserType().name()} ${width}px Orders photo containment, previews, delivery controls, filters and pagination`);\n"
+        }
+      ]
+    }
+  }
+}
