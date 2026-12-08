@@ -79,6 +79,10 @@
   window.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input, location.href);
     const method = (init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+    // The photo body is search input. This route never edits an order.
+    if (url.origin === location.origin && method === "POST" && url.pathname === "/api/orders/photo-search") {
+      return originalFetch(input, init);
+    }
     if (url.origin !== location.origin || !url.pathname.startsWith("/api/") || ["GET", "HEAD", "OPTIONS"].includes(method)) {
       const local = url.origin === location.origin && url.pathname.startsWith('/api/');
       const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));

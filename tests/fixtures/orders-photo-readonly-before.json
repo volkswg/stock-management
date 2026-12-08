@@ -1,0 +1,26 @@
+{
+  "edits": {
+    "public/stock-staging-operations.js": {
+      "beforeSha256": "f74e1353016002ec911c4d818d07f5013c07c7d70bceed5025955305ec607624",
+      "afterSha256": "85bcc74545c988f0f2f8b8f1d8d5e69f4364fe44c64213935466088157cefef2",
+      "inverse": [
+        {
+          "start": 81,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "tests/postgres-browser-keys.test.mjs": {
+      "beforeSha256": "46ad3219664bf9d215fb529ce4fb28f526887b585174e5484f0023b38636c686",
+      "afterSha256": "a780f8ad8329d30f0fed36fb0654eca2d8381467e72a2d67f0e12b76ce810dc6",
+      "inverse": [
+        {
+          "start": 149,
+          "count": 30,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
