@@ -39,9 +39,30 @@ changes omit that job. The scope check compares the complete Git diff from the
 merge base and runs full acceptance for missing history or unclassified paths.
 For a database or recovery PR, wait for both jobs to pass.
 
-A manual run of Migration acceptance still runs the entire suite for the
-supplied SHA. A green app-only PR check is not full acceptance evidence for
-the existing [production release procedure](../database-migration.md#cloud-application-only-release).
+A manual run of Migration acceptance verifies the supplied SHA with the
+required PostgreSQL and recovery checks. Its workflow path, job and artifact
+prefix still provide exact-source evidence for the
+[production release procedure](../database-migration.md#cloud-application-only-release).
+A green app-only PR check or a legacy Sheets run cannot replace that evidence.
+
+### Legacy Google Sheets acceptance
+
+[Legacy Google Sheets acceptance](../../.github/workflows/legacy-sheets-acceptance.yml)
+runs only on request. It retains the original worksheet and offline export tests,
+23-tab import and reconciliation, original-app parity, and archive-only restore
+rehearsal. It uses synthetic records and the pinned historical source, with no
+live workbook access or deployment. Run it with:
+
+```sh
+gh workflow run legacy-sheets-acceptance.yml --ref main -f source_sha=FULL_COMMIT_SHA
+```
+
+`npm test -- --sheets-history` runs the historical Node and nested Python checks
+without Docker. `npm test -- --postgres-release` preserves the other historical
+regressions, historical type witnesses, and all current native source checks.
+Unqualified `npm test` runs both sets as before. Some required recovery checks
+still reuse the immutable synthetic workbook fixture data without running the
+retired Sheets tests. No import tool or recorded migration evidence was removed.
 
 ### Codex Cloud
 

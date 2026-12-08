@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { needsDatabase, scopeFromGit } from './database-scope.mjs';
+import { selectHistoricalTests } from './historical-sheets-scope.mjs';
 
 const css = 'src/modules/orders/ui/ordersMobile.module.css';
 const fixtures = 'tests/fixtures/photo-ui-before.json';
@@ -92,4 +93,44 @@ test('fast PR checks call the full suite only after scope selection, and manual 
   assert.match(full, /ref: \$\{\{ inputs\.source_sha \}\}/);
   assert.match(full, /git rev-parse HEAD > evidence\/source-sha\.txt/);
   assert.doesNotMatch(app + full, /secrets\.|pull_request_target|VERCEL_TOKEN|SUPABASE_ACCESS_TOKEN/);
+});
+
+test('retired Sheets tests are manual-only and do not weaken PostgreSQL release or recovery checks', () => {
+  const full = readFileSync('.github/workflows/migration-acceptance.yml', 'utf8');
+  const legacy = readFileSync('.github/workflows/legacy-sheets-acceptance.yml', 'utf8');
+  assert.match(legacy, /^  workflow_dispatch:/m);
+  assert.doesNotMatch(legacy, /^  (?:workflow_call|pull_request|push|schedule):/m);
+  assert.match(legacy, /test "\$\(git rev-parse HEAD\)" = "\$SOURCE_SHA"/);
+  assert.match(legacy, /npm test -- --sheets-history/);
+  for (const check of ['verify-postgres.sh', 'application-parity.test.cjs']) {
+    assert.ok(legacy.includes(`tools/migration/${check}`), check);
+    assert.ok(!full.includes(`tools/migration/${check}`), check);
+  }
+  for (const check of ['tools/native-postgres/verify-postgres.sh', 'tools/native-postgres/verify-pooling.sh',
+    'tools/native-postgres/verify-accounts.sh', 'tools/migration/verify-recovery-fingerprints.sh',
+    'tools/migration/verify-restricted-backup.sh', 'tools/migration/verify-persistence-history.sh']) {
+    assert.ok(full.includes(check), check);
+  }
+  assert.match(full, /npm test -- --postgres-release/);
+  assert.match(full, /tools\/ci\/postgres-python-tests\.py/);
+  assert.doesNotMatch(full, /unittest discover|legacy-sheets-acceptance\.yml/);
+  assert.match(full, /name: migration-synthetic-\$\{\{ inputs\.source_sha \}\}/);
+  assert.match(legacy, /name: legacy-sheets-synthetic-\$\{\{ inputs\.source_sha \}\}/);
+  assert.doesNotMatch(legacy, /secrets\.|pull_request_target|VERCEL_TOKEN|SUPABASE_ACCESS_TOKEN/);
+});
+
+test('historical test selection preserves all pinned files and defaults mixed or new tests to release', () => {
+  const fixture = JSON.parse(readFileSync('tests/fixtures/native-postgres-before.json', 'utf8'));
+  const original = Object.keys(fixture.files).filter(path => /^tests\/[^/]+\.test\.mjs$/.test(path));
+  const files = original.map(path => path.slice('tests/'.length));
+  const release = selectHistoricalTests([...files, 'new.test.mjs'], 'postgres-release');
+  const legacy = selectHistoricalTests(files, 'sheets-history');
+  assert.deepEqual([...release, ...legacy].sort(), [...original, 'tests/new.test.mjs'].sort());
+  assert.ok(legacy.includes('tests/database-migration.test.mjs'), 'nested full historical Python suite is on demand');
+  for (const check of ['typed-postgres', 'production-release', 'readonly-account-configuration',
+    'line-migration-cutoff', 'staging-line-retry', 'staging-upload-outcomes', 'constraint-validation']) {
+    assert.ok(release.includes(`tests/${check}.test.mjs`), check);
+  }
+  assert.throws(() => selectHistoricalTests(files.filter(file => file !== 'database-migration.test.mjs'), 'postgres-release'),
+    /Missing archived Sheets witness/);
 });
