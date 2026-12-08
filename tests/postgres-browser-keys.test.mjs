@@ -147,6 +147,36 @@ test('legacy key-only scoped edits require reconciliation instead of inventing a
 
 const rowToken = n => `"stock-row-v1-${String(n).padStart(64,'0')}"`;
 const rowView = (entries, global = 1) => Response.json({stockEditRows:entries.map(([scope,n])=>({scope,token:rowToken(n)}))},{headers:{'x-stock-edit-protocol':'row-v1','x-stock-revision':`"stock-v2-${global}"`}});
+
+test('Orders photo search posts the image without edit metadata after the list reads its revisions',async()=>{
+ const jpeg=Buffer.from([255,216,255,224,255,217]);
+ const signal=new AbortController().signal;
+ const uploads=[];
+ const writes=[];
+ const run=client(async(input,init)=>{
+  if(input==='/api/orders')return rowView([['/api/orders/O1',7]]);
+  if(input==='/api/orders/photo-search'){
+   uploads.push(init);
+   return Response.json({orders:[]});
+  }
+  writes.push(input);
+  return Response.json({ok:true});
+ });
+ await run.fetch('/api/orders');
+ await (await run.fetch('/api/orders/photo-search',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:jpeg,signal})).json();
+ assert.equal(uploads.length,1);
+ assert.equal(uploads[0].body,jpeg);
+ assert.equal(uploads[0].signal,signal);
+ const headers=new Headers(uploads[0].headers);
+ assert.equal(headers.get('Content-Type'),'image/jpeg');
+ for(const header of ['Idempotency-Key','If-Match','x-stock-edit-protocol','x-stock-edit-scope'])assert.equal(headers.has(header),false);
+ assert.equal(run.store.size,0);
+ await assert.rejects(run.fetch('/api/orders/photo-search',patch('still an edit')),/Read this record/);
+ await (await run.fetch('/api/orders/O1',patch('confirmed edit'))).json();
+ assert.equal(writes.length,1);
+ assert.equal(writes[0].headers.get('If-Match'),rowToken(7));
+ assert.ok(writes[0].headers.get('Idempotency-Key'));
+});
 test('row protocol pins movement items and order items, never their master or collection',async()=>{
  const writes=[];
  const run=client(async input=>{
