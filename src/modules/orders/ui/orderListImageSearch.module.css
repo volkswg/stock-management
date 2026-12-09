@@ -1,3 +1,37 @@
+.searchButton {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #52665d;
+  cursor: pointer;
+}
+
+.searchButton::before {
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: 0;
+  border-inline-start: 1px solid #dce5dd;
+  content: "";
+}
+
+.searchButton:hover,
+.searchButton:focus-visible {
+  color: #157347;
+  background: #edf5f0;
+}
+
+.searchButton:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
 .results {
   display: grid;
   gap: 10px;

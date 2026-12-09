@@ -68,6 +68,12 @@
 
 .searchInput {
   width: min(100%, 520px);
+  min-width: 0;
+}
+
+.searchInput.withPhotoSearch {
+  padding-block: 0;
+  padding-inline-end: 0;
 }
 
 .shipmentFilter {

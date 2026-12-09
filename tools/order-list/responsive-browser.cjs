@@ -51,7 +51,7 @@ async function verify(browser, width) {
   // client helper so the synthetic count save uses the production edit protocol.
   await context.addInitScript({ path: require.resolve("../../public/stock-staging-operations.js") });
   const rows = structuredClone(data);
-  const reads = [], writes = [], photos = [], unexpected = [], errors = [];
+  const reads = [], writes = [], photos = [], photoSearches = [], unexpected = [], errors = [];
   const token = '"stock-row-v1-' + "b".repeat(64) + '"';
   const headers = { "content-type": "application/json", "x-stock-edit-protocol": "row-v1", "x-stock-revision": '"stock-v2-1"' };
   const scope = (order, item) => `/api/orders/${order.id}/items/${item.id}`;
@@ -75,6 +75,10 @@ async function verify(browser, width) {
         return route.fulfill({ headers, json: { orders, page, pageSize, total: selected.length, stockEditRows } });
       }
       if (!url.pathname.startsWith("/api/")) return route.continue();
+    }
+    if (method === "POST" && url.origin === origin && url.pathname === "/api/orders/photo-search") {
+      photoSearches.push({ type: request.headers()["content-type"], header: request.postDataBuffer()?.subarray(0, 2).toString("hex") });
+      return route.fulfill({ json: { orders: [], unavailablePhotos: 0 } });
     }
     if (method === "GET" && url.origin === "https://drive.google.com" && url.pathname === "/thumbnail" &&
         /^ORDERS_DEMO_(BAG|VASE)$/.test(url.searchParams.get("id")) && ["w640", "w1600"].includes(url.searchParams.get("sz"))) {
@@ -130,6 +134,31 @@ async function verify(browser, width) {
       return select.clientWidth - parseFloat(css.paddingInlineStart) - parseFloat(css.paddingInlineEnd) >= widestNumber - 1;
     });
     assert.ok(pageSizeNumbersFit, "The page-size control still fits its three-digit option");
+    const photoButton = page.getByRole("button", { name: "Search by photo", exact: true });
+    await photoButton.waitFor();
+    // Ant animates its input padding when feature discovery adds the suffix.
+    await page.waitForFunction(() => {
+      const button = document.querySelector('button[aria-label="Search by photo"]');
+      const wrapper = button?.closest(".ant-input-affix-wrapper");
+      return wrapper && getComputedStyle(wrapper).paddingInlineEnd === "0px";
+    });
+    const buttonLayout = await photoButton.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      const wrapper = button.closest(".ant-input-affix-wrapper");
+      return {
+        width: box.width, height: box.height, endGap: wrapper ? wrapper.getBoundingClientRect().right - box.right : Infinity,
+        inputPresent: !!wrapper?.querySelector('input[aria-label="Search orders"]'),
+        separator: getComputedStyle(button, "::before").borderInlineStartWidth,
+        iconPresent: !!button.querySelector('svg[aria-hidden="true"]'),
+        text: button.textContent.trim(),
+      };
+    });
+    assert.ok(buttonLayout.width >= 44 && buttonLayout.height >= 44, "Photo search keeps a 44px tap target");
+    assert.ok(buttonLayout.endGap >= 0 && buttonLayout.endGap <= 2, "Photo search is inside the trailing edge of the field");
+    assert.equal(buttonLayout.inputPresent, true);
+    assert.equal(buttonLayout.separator, "1px");
+    assert.equal(buttonLayout.iconPresent, true);
+    assert.equal(buttonLayout.text, "");
     if (desktop) for (const name of ["Filter orders by shipment link", "Filter orders by delivery count"]) {
       const gap = await page.getByRole("combobox", { name }).evaluate(input => {
         const select = input.closest(".ant-select");
@@ -307,11 +336,40 @@ async function verify(browser, width) {
       await pick("not-counted-or-short", "Not counted or short");
       await top.getByText("1–10 of 24 orders", {exact:true}).waitFor();
       assert.equal(reads.at(-1).deliveryStatus,"not-counted-or-short");
+
+      const search = page.getByRole("textbox", { name: "Search orders" });
+      await search.fill("Sample");
+      const clearText = page.locator(".ant-input-suffix .ant-input-clear-icon:not(.ant-input-clear-icon-hidden)");
+      await clearText.click();
+      assert.equal(await search.inputValue(), "");
+      const testPhoto = Buffer.from(await page.evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 8;
+        return canvas.toDataURL("image/png").split(",")[1];
+      }), "base64");
+      if (desktop) {
+        await photoButton.focus();
+        assert.equal(await photoButton.evaluate(button => button === document.activeElement), true);
+      }
+      const [file] = await Promise.all([page.waitForEvent("filechooser"),
+        desktop ? page.keyboard.press("Enter") : photoButton.tap()]);
+      await file.setFiles({ name: "sample.png", mimeType: "image/png", buffer: testPhoto });
+      const results = page.getByRole("region", { name: "Orders matching the uploaded photo" });
+      await results.getByText("No order item matched this photo.", { exact: true }).waitFor();
+      await results.getByRole("img", { name: "Uploaded product" }).waitFor();
+      assert.deepEqual(photoSearches.map(request => request.type), ["image/jpeg"]);
+      // Playwright's WebKit routing does not expose Blob request bytes.
+      if (browser.browserType().name() === "chromium") assert.equal(photoSearches[0].header, "ffd8");
+      assert.equal(await search.isDisabled(), true);
+      assert.equal(await photoButton.isEnabled(), true);
+      await results.getByRole("button", { name: "Clear photo" }).click();
+      await results.waitFor({ state: "hidden" });
+      assert.equal(await search.isEnabled(), true);
     }
 
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
-    console.log(`PASS ${browser.browserType().name()} ${width}px Orders center crop, full previews, delivery controls, filters and pagination`);
+    console.log(`PASS ${browser.browserType().name()} ${width}px Orders photo search, previews, delivery controls, filters and pagination`);
   } finally {
     await context.close();
   }

@@ -246,8 +246,9 @@ export function OrderListPage() {
               <Input
                 aria-label="Search orders"
                 allowClear
-                className={styles.searchInput}
+                className={imageSearch.enabled ? `${styles.searchInput} ${styles.withPhotoSearch}` : styles.searchInput}
                 prefix={<SearchOutlined />}
+                suffix={imageSearch.enabled ? <OrderImageSearchButton lookup={imageSearch}/> : undefined}
                 placeholder="Seller, user or order ref"
                 value={query}
                 disabled={!!imageSearch.photo}
@@ -256,7 +257,6 @@ export function OrderListPage() {
                   changePage(1);
                 }}
               />
-              <OrderImageSearchButton lookup={imageSearch}/>
               {!imageSearch.photo && <>
               <Select<ShipmentLinkFilter>
                 aria-label="Filter orders by shipment link"
