@@ -364,7 +364,7 @@ test('Movement product search pages through matching active products in stable t
  assert.deepEqual(first.products.map(row=>row.id),valid.slice(0,30));
  assert.equal(first.nextCursor,valid[29]);
  const legacy=await json(list.GET(request(base)),200);
- assert.deepEqual(legacy,{products:first.products});
+ assert.deepEqual(legacy,{products:first.products,stockEditRows:[]});
  // An archived boundary still anchors the next result page.
  await owner.query('UPDATE stock_operational.products SET "deletedAt"=now() WHERE id=$1',[first.nextCursor]);
  const second=await page('&after='+first.nextCursor);
@@ -374,5 +374,5 @@ test('Movement product search pages through matching active products in stable t
  assert.deepEqual(third.products.map(row=>row.id),valid.slice(60));
  assert.equal(third.nextCursor,null);
  await json(list.GET(request(base+'&paged=1&after=9223372036854775808')),400);
- assert.deepEqual(await json(list.GET(request('/api/products?paged=1&q=UAT-PICKER-NO-SUCH-PRODUCT')),200),{products:[],nextCursor:null});
+ assert.deepEqual(await json(list.GET(request('/api/products?paged=1&q=UAT-PICKER-NO-SUCH-PRODUCT')),200),{products:[],nextCursor:null,stockEditRows:[]});
 });
