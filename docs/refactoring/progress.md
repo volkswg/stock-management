@@ -63,6 +63,22 @@ Private receipts remain on the Mac. Do not publish business values, mappings,
 tokens, hashes of private datasets, keys or dumps to substantiate this public index.
 New auth/RBAC/shop permissions and backup automation remain deferred, not released.
 
+## PostgreSQL schema rehearsal evidence
+
+The eight retired-layout rehearsals run on demand in
+[Legacy PostgreSQL acceptance](../../.github/workflows/legacy-postgres-acceptance.yml).
+The workflow retains the pinned predecessor tests and writes
+`persistence-history.log` plus the exact source SHA to a separate historical
+artifact. [Original combined run and timings](https://github.com/volkswg/stock-management/actions/runs/48264628950/job/148166812388#logs)
+remain linked. Use the historical workflow for older upgrade paths or old
+restore checkpoints, not as production release evidence.
+
+Routine Migration acceptance still builds disposable PostgreSQL from scratch,
+tests the current native schema and post-cutover migrations, and runs recovery,
+pooling, and account checks. New migration PRs keep their exact upgrade case on
+the current production-shaped synthetic predecessor in native acceptance.
+This is not a live database comparison or approval to run a migration.
+
 ## Historical document index
 
 The original docs below are pinned at the pre-consolidation merge. Each current

@@ -149,6 +149,30 @@ test('retired Sheets tests are manual-only and do not weaken PostgreSQL release 
   assert.doesNotMatch(legacy, /secrets\.|pull_request_target|VERCEL_TOKEN|SUPABASE_ACCESS_TOKEN/);
 });
 
+test('the eight old PostgreSQL schema rehearsals are manual and leave current acceptance intact', () => {
+  const manual = readFileSync('.github/workflows/legacy-postgres-acceptance.yml', 'utf8');
+  const routine = readFileSync('.github/workflows/migration-acceptance.yml', 'utf8');
+  const app = readFileSync('.github/workflows/app-checks.yml', 'utf8');
+  const history = readFileSync('tools/migration/verify-persistence-history.sh', 'utf8');
+  assert.match(manual, /^  workflow_dispatch:/m);
+  assert.doesNotMatch(manual, /^  (?:workflow_call|pull_request|push|schedule):/m);
+  assert.match(manual, /ref: \$\{\{ inputs\.source_sha \}\}/);
+  assert.match(manual, /test "\$\(git rev-parse HEAD\)" = "\$SOURCE_SHA"/);
+  assert.match(manual, /history-copy\.py "\$RUNNER_TEMP\/stock-legacy-postgres"/);
+  assert.match(manual, /bash tools\/migration\/verify-persistence-history\.sh schema 2>&1 \| tee "\$GITHUB_WORKSPACE\/evidence\/persistence-history\.log"/);
+  assert.match(history, /stages=\(operational named-columns row-order native-timestamps cell-kinds cell-kinds-final lexemes lexemes-final\)/);
+  assert.match(manual, /name: legacy-postgres-synthetic-\$\{\{ inputs\.source_sha \}\}/);
+  assert.doesNotMatch(manual, /secrets\.|VERCEL_TOKEN|SUPABASE_ACCESS_TOKEN|--hosted-tooling|name: migration-synthetic-/);
+  assert.doesNotMatch(app + routine, /legacy-postgres-acceptance\.yml/);
+  assert.deepEqual(
+    routine.split('\n').filter(line => line.includes('bash tools/migration/verify-persistence-history.sh'))
+      .map(line => line.trim()),
+    ['STOCK_HA_EVIDENCE_DIR="$GITHUB_WORKSPACE/evidence" bash tools/migration/verify-persistence-history.sh --hosted-tooling 2>&1 | tee "$GITHUB_WORKSPACE/evidence/hosted-tooling-integration.log"'],
+  );
+  assert.match(routine, /bash "\$GITHUB_WORKSPACE\/tools\/native-postgres\/verify-postgres\.sh"/);
+  assert.match(routine, /verify-build\.sh/);
+});
+
 test('historical test selection preserves all pinned files and defaults mixed or new tests to release', () => {
   const fixture = JSON.parse(readFileSync('tests/fixtures/native-postgres-before.json', 'utf8'));
   const original = Object.keys(fixture.files).filter(path => /^tests\/[^/]+\.test\.mjs$/.test(path));

@@ -14,6 +14,7 @@ function restore(name, data, fixture) {
 exports.beforeReceiving = (name, data) => {
   data = restore(name, data, 'critical-release-acceptance-before.json');
   data = restore(name, data, 'orders-photo-search-icon-before.json');
+  data = restore(name, data, 'legacy-postgres-ci-before.json');
   data = restore(name, data, 'ai-environment-prefix-before.json');
   data = restore(name, data, 'shared-dropdown-inset-before.json');
   data = restore(name, data, 'orders-single-divider-before.json');
