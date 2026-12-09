@@ -10,6 +10,7 @@ export type LinkOrderToShipmentErrorCode =
   | "shipment_not_found"
   | "order_not_found"
   | "order_already_linked"
+  | "shipment_link_changed"
   | "shipment_not_linkable";
 
 export class LinkOrderToShipmentError extends Error {
@@ -26,6 +27,7 @@ export type LinkOrderInput = {
   shipmentId: string;
   orderId: string;
   createdBy: string;
+  expectedShipmentId?: string;
 };
 
 export type LinkOrderDependencies = {
@@ -35,7 +37,7 @@ export type LinkOrderDependencies = {
 };
 
 export async function linkOrderToShipment(
-  { shipmentId, orderId, createdBy }: LinkOrderInput,
+  { shipmentId, orderId, createdBy, expectedShipmentId }: LinkOrderInput,
   { store, now: readClock, createId }: LinkOrderDependencies,
 ): Promise<LinkOrderToShipmentResult> {
   const snapshot = await store.readLinkSnapshot();
@@ -53,21 +55,26 @@ export async function linkOrderToShipment(
   }
 
   const existingLink = snapshot.findLatestActiveLink(orderId);
+  if (expectedShipmentId !== undefined && existingLink?.shipmentId !== expectedShipmentId) {
+    throw shipmentLinkChanged();
+  }
   if (existingLink?.shipmentId === shipmentId) {
     return { shipmentOrder: existingLink, created: false };
   }
-  if (existingLink) {
+  if (existingLink && expectedShipmentId === undefined) {
     throw new LinkOrderToShipmentError(
       "order_already_linked",
       "Order is already linked to another shipment.",
     );
   }
 
-  const shipmentStatus = shipment.readStatus();
-  if (
-    shipmentStatus !== ShipmentStatus.Draft &&
-    shipmentStatus !== ShipmentStatus.ReadyToShip
-  ) {
+  if (existingLink && !canEditShipment(snapshot.findActiveShipment(existingLink.shipmentId)?.readStatus())) {
+    throw new LinkOrderToShipmentError(
+      "shipment_not_linkable",
+      "Only orders in draft or ready-to-ship shipments can be moved.",
+    );
+  }
+  if (!canEditShipment(shipment.readStatus())) {
     throw new LinkOrderToShipmentError(
       "shipment_not_linkable",
       "Orders can only be linked to draft or ready-to-ship shipments.",
@@ -85,7 +92,23 @@ export async function linkOrderToShipment(
     createdBy,
   };
 
+  // Both records change in the command transaction. The unique active link
+  // stays enforced, and rollback restores the original link if insertion fails.
+  if (existingLink && !(await store.retireShipmentOrder(existingLink, now))) {
+    throw shipmentLinkChanged();
+  }
   await store.appendShipmentOrder(shipmentOrder);
 
   return { shipmentOrder, created: true };
+}
+
+function canEditShipment(value: string | undefined): boolean {
+  return value === ShipmentStatus.Draft || value === ShipmentStatus.ReadyToShip;
+}
+
+function shipmentLinkChanged() {
+  return new LinkOrderToShipmentError(
+    "shipment_link_changed",
+    "The linked shipment changed. Refresh the order before editing it again.",
+  );
 }

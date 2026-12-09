@@ -170,6 +170,7 @@ export async function createShipmentMaster(
 export async function linkOrderToShipment(
   shipmentId: string,
   orderId: string,
+  expectedShipmentId?: string,
 ): Promise<LinkOrderToShipmentResponse> {
   const response = await fetch(
     `/api/shipments/${encodeURIComponent(shipmentId)}/orders`,
@@ -179,7 +180,7 @@ export async function linkOrderToShipment(
         Accept: "application/json",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ orderId }),
+      body: JSON.stringify({ orderId, expectedShipmentId }),
     },
   );
 

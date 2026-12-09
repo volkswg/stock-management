@@ -116,6 +116,54 @@ test('Shipments create, link and read use existing business ports in one transac
  assert.equal(detail.shipmentId,shipment.id);assert.equal(detail.shipment.id,shipment.id);assert.equal(detail.shipment.poNumber,'PO-synthetic');
 });
 
+test('Shipment reassignment preserves history, retries exactly, and refuses stale or in-transit links',async()=>{
+ const route=require('../../src/app/api/shipments/[id]/orders/route.ts').POST;
+ const orderId='shipment-change-order';
+ await command(()=>orders.createOrder({storage:service,id:orderId,seller:'Synthetic',totalPrice:1,createdBy:'synthetic'}));
+ const make=poNumber=>command(()=>shipments.createShipment({storage:service,poNumber,createdBy:'synthetic'}));
+ const original=await make('PO-MOVE-FROM'),next=await make('PO-MOVE-TO'),other=await make('PO-MOVE-OTHER');
+ const post=(target,key,payload)=>route(new Request('https://example.test/api/shipments/'+target+'/orders',{
+  method:'POST',headers:{...auth,'Idempotency-Key':key,'Content-Type':'application/json','x-stock-edit-protocol':'row-v1'},
+  body:JSON.stringify({orderId,...payload}),
+ }),{params:Promise.resolve({id:target})});
+ const history=()=>transaction(false,async()=>(await currentTransaction().query(
+  'SELECT id,"shipmentId","deletedAt" IS NULL AS active FROM stock_operational.shipment_orders WHERE "orderId"=$1 ORDER BY "createdAt",id',[orderId],
+ )).rows);
+ const initial=await post(original.id,'initial-shipment-edit',{});assert.equal(initial.status,201,await initial.clone().text());
+ const first=(await initial.json()).shipmentOrder;
+ assert.equal((await post(next.id,'shipment-old-format',{})).status,409);
+ assert.equal((await post(next.id,'shipment-edit-invalid',{expectedShipmentId:null})).status,400);
+ assert.equal((await post(next.id,'shipment-edit-stale',{expectedShipmentId:other.id})).status,409);
+ assert.deepEqual(await history(),[{id:first.id,shipmentId:original.id,active:true}]);
+
+ const edit={expectedShipmentId:original.id};
+ loseNextCommit=true;
+ const lost=await post(next.id,'shipment-edit-retry',edit);assert.equal(lost.status,503);
+ const retry=await post(next.id,'shipment-edit-retry',edit);
+ assert.equal(retry.status,201,await retry.clone().text());
+ const second=(await retry.json()).shipmentOrder;
+ assert.notEqual(second.id,first.id);assert.equal(second.shipmentId,next.id);
+ assert.equal((await post(other.id,'shipment-edit-stale-after',{expectedShipmentId:original.id})).status,409);
+ assert.deepEqual(await history(),[
+  {id:first.id,shipmentId:original.id,active:false},{id:second.id,shipmentId:next.id,active:true},
+ ]);
+
+ const rejected=withPersistence(async()=>{
+  await shipments.linkOrderToShipment({storage:service,shipmentId:other.id,orderId,createdBy:'synthetic',expectedShipmentId:next.id});
+  return Response.json({error:'test rollback'},{status:409});
+ });
+ assert.equal((await rejected(request('shipment-edit-test-rollback'))).status,409);
+ await command(async()=>{
+  await service.shipments.update(await service.shipments.find(next.id),{status:'shipping',shippedAt:'2026-11-25T00:00:00.000Z',shippingFee:'1'});
+ });
+ const final=await post(other.id,'shipment-edit-source-shipped',{expectedShipmentId:next.id});
+ assert.equal(final.status,409);assert.match((await final.json()).error,/draft or ready-to-ship/);
+ assert.deepEqual((await history()).filter(x=>x.active),[{id:second.id,shipmentId:next.id,active:true}]);
+ const {PostgresOrderDetailShipmentProjection}=require('../../src/modules/shipments/infrastructure/postgres/order-detail-shipment-projection.ts');
+ const order=await transaction(false,()=>orders.getOrderDetail({storage:service,orderId,shipmentProjection:new PostgresOrderDetailShipmentProjection(service)}));
+ assert.equal(order.shipment?.poNumber,'PO-MOVE-TO');
+});
+
 test('Expenses and shop configuration retain amounts, master mappings and soft-deletion history',async()=>{
  await command(async()=>{
   await expenses.saveExpenseMaster(service,'shops',{name:'Synthetic shop',active:true,loyverseAccountId:'account-synthetic'});

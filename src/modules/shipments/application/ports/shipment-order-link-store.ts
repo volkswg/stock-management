@@ -13,4 +13,5 @@ export type ShipmentLinkSnapshot = {
 export interface ShipmentOrderLinkStore {
   readLinkSnapshot(): Promise<ShipmentLinkSnapshot>;
   appendShipmentOrder(record: ShipmentOrder): Promise<void>;
+  retireShipmentOrder(record: ShipmentOrder, timestamp: string): Promise<boolean>;
 }
