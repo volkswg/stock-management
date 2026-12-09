@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Closed current-source gateway test; never real providers. */
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),ts=require('typescript'),fs=require('node:fs');
 const code=ts.transpileModule(fs.readFileSync('src/proxy.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+const aiFeatures=require('../../src/config/ai-features.ts');
 const host='stock-management-synthetic-volkswgs-projects.vercel.app';
 const base={VERCEL:'1',VERCEL_ENV:'preview',VERCEL_URL:host,STOCK_UAT_HOSTED_BROWSER:'reviewed-preview-product-uat-v1',STOCK_STAGING_ENABLED:'true',STOCK_TARGET_ISOLATION_ID:'160669bd-2f6f-4490-9259-bada5a1d02c4',STOCK_STAGING_AUTH_TOKEN:'synthetic-only-token-48-characters-123456789012345678',STOCK_DATABASE_URL:'postgres://stock_uat_runtime_20261122.orjnazrothkdgmzlsuto:synthetic@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres'};
-function load(env){const exports={};vm.runInNewContext(code,{exports,process:{env},URL,Headers,decodeURIComponent,require(name){assert.equal(name,'next/server');return{NextResponse:{next:(options)=>({next:true,options}),json:(body,options)=>({body,...options})}}}});return exports.proxy;}
+function load(env){const exports={};vm.runInNewContext(code,{exports,process:{env},URL,Headers,decodeURIComponent,require(name){if(name==='@/config/ai-features')return aiFeatures;assert.equal(name,'next/server');return{NextResponse:{next:(options)=>({next:true,options}),json:(body,options)=>({body,...options})}}}});return exports.proxy;}
 function req(path='/api/orders/UAT/items/1/product',method='POST',origin='https://'+host,hostname=host){return{nextUrl:new URL('https://'+hostname+path),method,headers:new Headers({host:hostname,...(origin?{origin}:{})})};}
 test('ordinary staging and production retain their exact existing authorization path',()=>{assert.equal(load({})(req()).next,true);assert.equal(load({VERCEL_ENV:'production'})(req()).next,true);});
 test('explicit private UAT forwards its bearer server-side only',()=>{const r=load(base)(req());assert.equal(r.next,true);assert.equal(r.options.request.headers.get('authorization'),'Bearer '+base.STOCK_STAGING_AUTH_TOKEN);assert.equal(r.headers,undefined);});
@@ -34,4 +35,17 @@ test('movement AI preview admits only synthetic movement, comparison and catalog
  for(const [path,method] of [['/api/movements','GET'],['/api/orders','GET'],['/api/line/webhook','POST'],[root+'/items','POST'],[item.replace('UAT-TRANSFER-AI-ITEM-A','REAL')+'/product-suggestion','POST'],[item+'/product-suggestion','PATCH'],['/api/products/1','PATCH']])assert.equal(ai(req(path,method)).status,405);
  assert.equal(ai(req(item+'/product-suggestion','POST','https://untrusted.invalid')).status,403);
  assert.equal(load(base)(req(item+'/product-suggestion','POST')).status,405);
+});
+
+test('the isolated preview can enable Orders photo search independently of Movement AI',()=>{
+ const env={...base,STOCK_UAT_HOSTED_BROWSER:'reviewed-preview-movement-ai-uat-v1'};
+ const order='/api/orders/photo-search';
+ const movement='/api/movements/UAT-TRANSFER-AI-DEMO/items/UAT-TRANSFER-AI-ITEM-A/product-suggestion';
+ const onlyOrders=load({...env,AI_FEATURE:'{"order_photo_search":true}'});
+ assert.equal(onlyOrders(req(order,'POST')).next,true);
+ assert.equal(onlyOrders(req(movement,'POST')).status,405);
+ assert.equal(onlyOrders(req(order,'POST','https://untrusted.invalid')).status,403);
+ const onlyMovement=load({...env,AI_FEATURE:'{"movement":true}',STOCK_ORDER_IMAGE_SEARCH_ENABLED:'true'});
+ assert.equal(onlyMovement(req(order,'POST')).status,405);
+ assert.equal(onlyMovement(req(movement,'POST')).next,true);
 });

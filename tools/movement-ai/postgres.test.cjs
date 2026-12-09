@@ -47,8 +47,8 @@ test.before(async()=>{
  await owner.query(fs.readFileSync('supabase/migrations/20261129153000_home_to_shop_stock_transfers.sql','utf8'));
  await owner.query('BEGIN;'+fs.readFileSync('tools/movement-ai/synthetic-fixtures.sql','utf8')+'COMMIT;');
  Object.assign(process.env,{
-  VERCEL_ENV:'preview',VERCEL_URL:host,STOCK_PREVIEW_MOVEMENT_AI_URL:'https://synthetic.trycloudflare.com/movement-suggestions',
-  STOCK_PREVIEW_MOVEMENT_AI_TOKEN:'a'.repeat(64),STOCK_UAT_HOSTED_BROWSER:'reviewed-preview-movement-ai-uat-v1',
+  VERCEL_ENV:'preview',VERCEL_URL:host,AI_MOVEMENT_PREVIEW_URL:'https://synthetic.trycloudflare.com/movement-suggestions',
+  AI_MOVEMENT_PREVIEW_TOKEN:'a'.repeat(64),STOCK_UAT_HOSTED_BROWSER:'reviewed-preview-movement-ai-uat-v1',
  });
 });
 test.after(async()=>{await closePool();await owner.end();});

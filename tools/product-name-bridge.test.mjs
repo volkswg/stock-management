@@ -44,13 +44,16 @@ test("the bridge forwards the Thai image prompt and persists its quota across re
       writeFile(connectorFile, bridgeToken, { mode: 0o600 }),
       writeFile(gatewayFile, gatewayToken, { mode: 0o600 }),
     ]);
-    const start = async () => {
+    const family = {
+      AI_PRODUCT_NAME_BRIDGE_PORT: String(bridgePort), AI_PRODUCT_NAME_GATEWAY_PORT: String(gatewayPort),
+      AI_PRODUCT_NAME_BRIDGE_TOKEN_FILE: connectorFile, AI_PRODUCT_NAME_GATEWAY_TOKEN_FILE: gatewayFile,
+      AI_PRODUCT_NAME_QUOTA_DB: join(work, "quota.sqlite"), AI_PRODUCT_NAME_DAILY_LIMIT: "1",
+    };
+    const legacy = Object.fromEntries(Object.entries(family).map(([key, value]) =>
+      [key.replace(/^AI_PRODUCT_NAME_/, "STOCK_AI_"), value]));
+    const start = async env => {
       bridge = spawn(process.execPath, [fileURLToPath(new URL("./product-name-bridge.mjs", import.meta.url))], {
-        env: {
-          STOCK_AI_BRIDGE_PORT: String(bridgePort), STOCK_AI_GATEWAY_PORT: String(gatewayPort),
-          STOCK_AI_BRIDGE_TOKEN_FILE: connectorFile, STOCK_AI_GATEWAY_TOKEN_FILE: gatewayFile,
-          STOCK_AI_QUOTA_DB: join(work, "quota.sqlite"), STOCK_AI_DAILY_LIMIT: "1",
-        },
+        env,
         stdio: ["ignore", "pipe", "inherit"],
       });
       await Promise.race([
@@ -68,7 +71,7 @@ test("the bridge forwards the Thai image prompt and persists its quota across re
       signal: AbortSignal.timeout(3000),
     });
 
-    await start();
+    await start(legacy);
     assert.equal((await send(photo, gatewayToken)).status, 401);
     assert.equal((await send("https://example.net/picture.png")).status, 422);
     assert.equal(calls.length, 0);
@@ -81,7 +84,7 @@ test("the bridge forwards the Thai image prompt and persists its quota across re
     assert.match(calls[0].body.messages[0].content, /in Thai/);
     assert.deepEqual(calls[0].body.messages[1].content[1], { type: "image_url", image_url: { url: photo } });
     await stop();
-    await start();
+    await start({ ...legacy, STOCK_AI_DAILY_LIMIT: "5", ...family });
     assert.equal((await send(photo)).status, 429);
     assert.equal(calls.length, 1);
   } finally {
