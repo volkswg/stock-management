@@ -6,7 +6,6 @@ import type {
   OrderDetail,
   OrderItemQuantityType,
   OrderListItem,
-  OrderBillImage,
   OrderProductImage,
   OrderProductUpdate,
   UpdatedOrderProduct,
@@ -72,9 +71,6 @@ export type ReplaceOrderProductImageResponse = {
 
 export type OrderImageType = "bill" | "product";
 
-export type UploadOrderImageResponse =
-  | { imageType: "bill"; record: OrderBillImage }
-  | { imageType: "product"; record: OrderProductImage };
 
 export async function getOrders({
   signal,
@@ -343,22 +339,30 @@ function saveImageUpload(storageKey: string, value: ImageUploadState): void {
   } catch { throw new Error("This browser cannot preserve an image upload reference. Enable session storage before uploading."); }
 }
 export async function uploadOrderCreationImage(image: File, imageType: OrderImageType): Promise<UploadedOrderCreationImage> {
+  return uploadSelectedOrderImage(image, imageType);
+}
+
+export async function uploadOrderItemImage(orderId: string, image: File): Promise<UploadedOrderCreationImage> {
+  return uploadSelectedOrderImage(image, "product", orderId);
+}
+
+async function uploadSelectedOrderImage(image: File, imageType: OrderImageType, orderId?: string): Promise<UploadedOrderCreationImage> {
   if (!["image/jpeg", "image/png", "image/webp"].includes(image.type) || image.size === 0) throw new Error("Select one JPEG, PNG, or WebP image.");
   if (image.size > MAX_ORDER_IMAGE_BYTES) throw new Error(`${image.name} exceeds 4 MB. Reduce this image before selecting it again.`);
   const form = new FormData();
   form.set("operation", "upload"); form.set("imageType", imageType); form.set("image", image);
-  const fingerprint = await fingerprintOrderCreation(form);
+  const fingerprint = (orderId === undefined ? "" : `detail:${encodeURIComponent(orderId)}:`) + await fingerprintOrderCreation(form);
   const existing = imageUploadsInFlight.get(fingerprint);
   if (existing) return existing;
-  const run = imageUploadQueue.then(() => sendSelectedImage(form, imageType, imageUploadPrefix + fingerprint));
+  const run = imageUploadQueue.then(() => sendSelectedImage(form, imageType, imageUploadPrefix + fingerprint, orderId === undefined));
   imageUploadsInFlight.set(fingerprint, run);
   imageUploadQueue = run.then(() => undefined, () => undefined);
   try { return await run; } finally { if (imageUploadsInFlight.get(fingerprint) === run) imageUploadsInFlight.delete(fingerprint); }
 }
-async function sendSelectedImage(form: FormData, imageType: OrderImageType, storageKey: string): Promise<UploadedOrderCreationImage> {
+async function sendSelectedImage(form: FormData, imageType: OrderImageType, storageKey: string, creatingOrder: boolean): Promise<UploadedOrderCreationImage> {
   let pending = readImageUpload(storageKey);
   if (pending?.phase === "complete" && pending.image?.imageType === imageType) return pending.image;
-  const order = readPendingOrder();
+  const order = creatingOrder ? readPendingOrder() : undefined;
   if (order && order.phase !== "rejected") throw pendingOrderError(order.key);
   const retry = pending !== undefined && pending.phase !== "rejected";
   const revision = await orderCreationRevision();
@@ -393,33 +397,79 @@ async function sendSelectedImage(form: FormData, imageType: OrderImageType, stor
   return body.image;
 }
 
-export async function uploadOrderImage(
-  orderId: string,
-  image: File,
-  imageType: OrderImageType,
-): Promise<UploadOrderImageResponse> {
-  const formData = new FormData();
-  formData.set("image", image);
-  formData.set("imageType", imageType);
+type PendingOrderItems = {
+  version: 1;
+  key: string;
+  images: UploadedOrderCreationImage[];
+};
+const pendingOrderItemsKey = (orderId: string) => `stock-order-items-pending:v1:${encodeURIComponent(orderId)}`;
 
-  const response = await fetch(
-    `/api/orders/${encodeURIComponent(orderId)}/images`,
-    {
+function readPendingOrderItems(orderId: string): PendingOrderItems | undefined {
+  try {
+    const raw = sessionStorage.getItem(pendingOrderItemsKey(orderId));
+    if (raw === null) return undefined;
+    const value: unknown = JSON.parse(raw);
+    if (isRecord(value) && value.version === 1 && typeof value.key === "string" &&
+        /^order-items:[a-f0-9-]{36}$/.test(value.key) && Array.isArray(value.images) && value.images.length &&
+        value.images.every(image => isUploadedOrderImage(image) && image.imageType === "product")) {
+      return { version: 1, key: value.key, images: value.images };
+    }
+  } catch { /* Never start a replacement when storage cannot be read safely. */ }
+  throw new Error("The previous item save cannot be recovered in this browser. Review the order before adding more items.");
+}
+
+export function pendingOrderItemCount(orderId: string): number {
+  return readPendingOrderItems(orderId)?.images.length ?? 0;
+}
+
+export async function addOrderItemsFromUploads(orderId: string, images?: UploadedOrderCreationImage[]): Promise<OrderProductImage[]> {
+  const storageKey = pendingOrderItemsKey(orderId);
+  let pending = readPendingOrderItems(orderId);
+  const bodyFor = (images: UploadedOrderCreationImage[]) => JSON.stringify({
+    images: images.map(({ id, url, imageType, uploadKey }) => ({ id, url, imageType, uploadKey })),
+  });
+  if (pending && images && bodyFor(pending.images) !== bodyFor(images)) {
+    throw new Error(`Check the previous item save before changing this selection. Reference: ${pending.key}.`);
+  }
+  if (!pending) {
+    if (!images?.length) throw new Error("Select at least one uploaded product photo.");
+    if (!images.every(image => isUploadedOrderImage(image) && image.imageType === "product") ||
+        new Set(images.map(image => image.uploadKey)).size !== images.length) {
+      throw new Error("Select distinct, completed product photo uploads.");
+    }
+    pending = { version: 1, key: `order-items:${crypto.randomUUID()}`, images };
+    const saved = JSON.stringify(pending);
+    try {
+      sessionStorage.setItem(storageKey, saved);
+      if (sessionStorage.getItem(storageKey) !== saved) throw new Error();
+    } catch { throw new Error("This browser cannot preserve the item save reference. Enable session storage and try again."); }
+  }
+
+  const uncertain = new Error(`The item save is unconfirmed. Use Check saved items before adding more. Reference: ${pending.key}.`);
+  let response: Response, body: unknown;
+  try {
+    response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/images`, {
       method: "POST",
-      headers: { Accept: "application/json" },
-      body: formData,
-    },
-  );
-
-  const body: unknown = await response.json();
+      headers: { Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": pending.key, "x-stock-edit-protocol": "row-v1" },
+      body: bodyFor(pending.images),
+    });
+    body = await response.json();
+  } catch { throw uncertain; }
   if (!response.ok) {
-    throw new Error(getErrorMessage(body));
+    if ([400, 404].includes(response.status) && isRecord(body) && body.code === "order_attachment_rejected" && typeof body.error === "string") {
+      sessionStorage.removeItem(storageKey);
+      throw new Error(body.error);
+    }
+    throw uncertain;
   }
-  if (!isUploadOrderImageResponse(body)) {
-    throw new Error("The image upload API returned an invalid response.");
-  }
-
-  return body;
+  if (response.status !== 201 || !isRecord(body) || !Array.isArray(body.items) || body.items.length !== pending.images.length) throw uncertain;
+  const items = body.items as unknown[];
+  const expected = pending.images;
+  if (!items.every((item, i): item is OrderProductImage => isOrderProductImage(item) &&
+      item.orderId === orderId && item.imageUrl === expected[i].url) ||
+      new Set(items.map(item => item.id)).size !== items.length) throw uncertain;
+  sessionStorage.removeItem(storageKey);
+  return items;
 }
 
 export async function updateOrderDetails(
@@ -572,27 +622,11 @@ function isUpdateOrderProductsResponse(value: unknown): value is UpdateOrderProd
   );
 }
 
-function isUploadOrderImageResponse(
-  value: unknown,
-): value is UploadOrderImageResponse {
-  if (!isRecord(value) || !isRecord(value.record)) return false;
-  const record = value.record;
-  if (
-    typeof record.id !== "string" ||
-    typeof record.orderId !== "string" ||
-    typeof record.imageUrl !== "string" ||
-    typeof record.createdAt !== "string"
-  ) {
-    return false;
-  }
-
-  return (
-    value.imageType === "bill" ||
-    (value.imageType === "product" &&
-      typeof record.quoteQuantity === "string" &&
-      typeof record.deliveredQuantity === "string" &&
-      typeof record.productCode === "string")
-  );
+function isOrderProductImage(value: unknown): value is OrderProductImage {
+  return isRecord(value) && typeof value.id === "string" && value.id.length > 0 &&
+    typeof value.orderId === "string" && typeof value.imageUrl === "string" &&
+    typeof value.createdAt === "string" && typeof value.quoteQuantity === "string" &&
+    typeof value.deliveredQuantity === "string" && typeof value.productCode === "string";
 }
 
 function isUpdateOrderDetailsResponse(

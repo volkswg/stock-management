@@ -443,13 +443,16 @@ function OrderContent({
                     Unsaved
                   </Text>
                   <OrderProductImageUpload
+                    key={order.id}
                     orderId={order.id}
-                    onUploaded={(image) =>
+                    onUploaded={(images) =>
                       onOrderChange((current) =>
-                        current
+                        current?.id === order.id
                           ? {
                               ...current,
-                              productImages: [...current.productImages, image],
+                              productImages: [...current.productImages, ...images.filter(image =>
+                                !current.productImages.some(existing => existing.id === image.id),
+                              )],
                             }
                           : current,
                       )

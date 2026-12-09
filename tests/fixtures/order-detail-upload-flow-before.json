@@ -1,0 +1,262 @@
+{
+  "edits": {
+    "src/app/api/orders/[id]/images/route.ts": {
+      "beforeSha256": "03afde84cf1d5e6f6dca909036014c3a5bfd19a46159194e197dc781d8890da2",
+      "afterSha256": "4a192c64ec029c60a63f3d04029a154d33c6a94e88722d054d1ebcb1e0400610",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 12,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 35,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 98,
+          "count": 34,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/server.ts": {
+      "beforeSha256": "dad45aea208b4b69f24da1a6ded2a350f5728e2158a925f30a540e38b88efb6f",
+      "afterSha256": "a106431bdd76ec503be5493d6f3cfc19c26f86351770a40f984b9bacf53c760c",
+      "inverse": [
+        {
+          "start": 163,
+          "count": 15,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderProductImageUpload.tsx": {
+      "beforeSha256": "2a4636a362d5379297ec842b0637c7389b5ca4069edf9cad44d47705b8ed38c0",
+      "afterSha256": "91c412d5e349d906fed64ae73ea9c4cd42f85461f1c6344b032a96ac664ac6d3",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 8,
+          "before": "import { useState } from \"react\";\nimport { uploadOrderImage } from \"./api\";\nimport type { OrderProductImage } from \"@/modules/orders/contracts\";\n"
+        },
+        {
+          "start": 13,
+          "count": 5,
+          "before": "const ALLOWED_IMAGE_TYPES = new Set([\"image/jpeg\", \"image/png\", \"image/webp\"]);\nconst MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;\n"
+        },
+        {
+          "start": 24,
+          "count": 1,
+          "before": "  onUploaded: (image: OrderProductImage) => void;\n"
+        },
+        {
+          "start": 28,
+          "count": 6,
+          "before": "  const [uploading, setUploading] = useState(false);\n"
+        },
+        {
+          "start": 37,
+          "count": 51,
+          "before": "  const uploadImages = async (): Promise<void> => {\n    if (uploading || files.length === 0) return;\n    setUploading(true);\n"
+        },
+        {
+          "start": 90,
+          "count": 4,
+          "before": "      // Keep uploads sequential so selection order and per-image failure handling stay stable.\n      for (const file of files) {\n        try {\n          if (!file.originFileObj) throw new Error(\"Select the image again.\");\n          const response = await uploadOrderImage(\n            orderId,\n            file.originFileObj,\n            \"product\",\n          );\n          if (response.imageType !== \"product\") {\n            throw new Error(\"The image upload API returned an invalid image type.\");\n          }\n          onUploaded(response.record);\n          // Keep only unsaved files if a later upload fails.\n          setFiles((current) => current.filter((item) => item.uid !== file.uid));\n        } catch (uploadError) {\n          setError(\n            `${file.name}: ${uploadError instanceof Error ? uploadError.message : \"Failed to upload image.\"}`,\n          );\n          return;\n        }\n      }\n"
+        },
+        {
+          "start": 96,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 100,
+          "count": 2,
+          "before": "      setUploading(false);\n"
+        },
+        {
+          "start": 104,
+          "count": 6,
+          "before": ""
+        },
+        {
+          "start": 118,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 127,
+          "count": 8,
+          "before": "        okText=\"Upload images\"\n        confirmLoading={uploading}\n        okButtonProps={{ disabled: files.length === 0 }}\n        cancelButtonProps={{ disabled: uploading }}\n        closable={!uploading}\n        mask={{ closable: !uploading }}\n        keyboard={!uploading}\n        onOk={() => void uploadImages()}\n"
+        },
+        {
+          "start": 136,
+          "count": 1,
+          "before": "          if (uploading) return;\n"
+        },
+        {
+          "start": 138,
+          "count": 1,
+          "before": "          setFiles([]);\n"
+        },
+        {
+          "start": 142,
+          "count": 46,
+          "before": "        {error ? (\n          <Alert type=\"error\" showIcon title={error} style={{ marginBottom: 16 }} />\n        ) : null}\n        <Upload.Dragger\n          accept=\"image/jpeg,image/png,image/webp\"\n          aria-label=\"Select product images\"\n          multiple\n          listType=\"picture\"\n          fileList={files}\n          disabled={uploading}\n          beforeUpload={(file) => {\n            if (\n              !ALLOWED_IMAGE_TYPES.has(file.type) ||\n              file.size === 0 ||\n              file.size > MAX_IMAGE_SIZE_BYTES\n            ) {\n              setError(`${file.name}: Select a JPEG, PNG, or WebP image up to 10 MB.`);\n              return Upload.LIST_IGNORE;\n            }\n            return false;\n          }}\n          onChange={({ fileList }) => setFiles(fileList)}\n        >\n          <p className=\"ant-upload-text\">Click or drag product images here</p>\n          <p className=\"ant-upload-hint\">\n            Select multiple images. JPEG, PNG, or WebP, up to 10 MB each.\n          </p>\n        </Upload.Dragger>\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/[id]/OrderDetailPage.tsx": {
+      "beforeSha256": "ff30ed9c208791876ff9abd3e1c62b22b66dc396eee34667f3c59a72d8151a7c",
+      "afterSha256": "4b8ae686c6abffc0bd1d2d399aed6b90b62d816f56508e2c15246f461f24821c",
+      "inverse": [
+        {
+          "start": 445,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 447,
+          "count": 1,
+          "before": "                    onUploaded={(image) =>\n"
+        },
+        {
+          "start": 449,
+          "count": 1,
+          "before": "                        current\n"
+        },
+        {
+          "start": 452,
+          "count": 3,
+          "before": "                              productImages: [...current.productImages, image],\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/api.ts": {
+      "beforeSha256": "b1c1ed2b909cdd2e2f70d8bb4124d02da35a02f4c83ed034cb517f246284cfaa",
+      "afterSha256": "9253f28dcdd6723af9b32e43c7c3f2fb37999620067025855ea952cb4fcc5352",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 0,
+          "before": "  OrderBillImage,\n"
+        },
+        {
+          "start": 73,
+          "count": 0,
+          "before": "export type UploadOrderImageResponse =\n  | { imageType: \"bill\"; record: OrderBillImage }\n  | { imageType: \"product\"; record: OrderProductImage };\n"
+        },
+        {
+          "start": 341,
+          "count": 8,
+          "before": ""
+        },
+        {
+          "start": 353,
+          "count": 1,
+          "before": "  const fingerprint = await fingerprintOrderCreation(form);\n"
+        },
+        {
+          "start": 356,
+          "count": 1,
+          "before": "  const run = imageUploadQueue.then(() => sendSelectedImage(form, imageType, imageUploadPrefix + fingerprint));\n"
+        },
+        {
+          "start": 361,
+          "count": 1,
+          "before": "async function sendSelectedImage(form: FormData, imageType: OrderImageType, storageKey: string): Promise<UploadedOrderCreationImage> {\n"
+        },
+        {
+          "start": 364,
+          "count": 1,
+          "before": "  const order = readPendingOrder();\n"
+        },
+        {
+          "start": 399,
+          "count": 6,
+          "before": "export async function uploadOrderImage(\n  orderId: string,\n  image: File,\n  imageType: OrderImageType,\n): Promise<UploadOrderImageResponse> {\n  const formData = new FormData();\n  formData.set(\"image\", image);\n  formData.set(\"imageType\", imageType);\n"
+        },
+        {
+          "start": 406,
+          "count": 13,
+          "before": "  const response = await fetch(\n    `/api/orders/${encodeURIComponent(orderId)}/images`,\n    {\n      method: \"POST\",\n      headers: { Accept: \"application/json\" },\n      body: formData,\n    },\n  );\n"
+        },
+        {
+          "start": 420,
+          "count": 12,
+          "before": "  const body: unknown = await response.json();\n  if (!response.ok) {\n    throw new Error(getErrorMessage(body));\n"
+        },
+        {
+          "start": 433,
+          "count": 12,
+          "before": "  if (!isUploadOrderImageResponse(body)) {\n    throw new Error(\"The image upload API returned an invalid response.\");\n"
+        },
+        {
+          "start": 447,
+          "count": 25,
+          "before": "  return body;\n"
+        },
+        {
+          "start": 624,
+          "count": 5,
+          "before": "function isUploadOrderImageResponse(\n  value: unknown,\n): value is UploadOrderImageResponse {\n  if (!isRecord(value) || !isRecord(value.record)) return false;\n  const record = value.record;\n  if (\n    typeof record.id !== \"string\" ||\n    typeof record.orderId !== \"string\" ||\n    typeof record.imageUrl !== \"string\" ||\n    typeof record.createdAt !== \"string\"\n  ) {\n    return false;\n  }\n\n  return (\n    value.imageType === \"bill\" ||\n    (value.imageType === \"product\" &&\n      typeof record.quoteQuantity === \"string\" &&\n      typeof record.deliveredQuantity === \"string\" &&\n      typeof record.productCode === \"string\")\n  );\n"
+        }
+      ]
+    },
+    "tests/native-postgres/order-image-uploads.test.mjs": {
+      "beforeSha256": "9b01c06aec64a862bd1751b27cb28f69268cabe815b1bf456df3830dc2b87759",
+      "afterSha256": "442cc138eca7dd7e9ee3e526f998fd419d47e082cfc0287c81b25dbf88542ac1",
+      "inverse": [
+        {
+          "start": 40,
+          "count": 2,
+          "before": "    assert.equal(url, '/api/orders' + (init.method === 'HEAD' ? '' : '/with-images'));\n"
+        },
+        {
+          "start": 43,
+          "count": 1,
+          "before": "    posts.push(init); return post(init, posts.length);\n"
+        },
+        {
+          "start": 99,
+          "count": 1,
+          "before": "  for (const name of ['fingerprintOrderCreation', 'orderCreationRevision', 'submitOrderCreation', 'readPendingOrder', 'savePendingOrder', 'getPendingOrderCreationNotice', 'readImageUpload', 'uploadOrderCreationImage']) {\n"
+        },
+        {
+          "start": 348,
+          "count": 113,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/order-image-uploads.test.cjs": {
+      "beforeSha256": "03ab5746eff2431b075f3bde9b5e5fd56db8924afeb6f4e23bb665858dc68271",
+      "afterSha256": "0c5406e8bbcec7b03e8f6baf66bea7c09c4a09bacb951e514b3bdcd1c8ca664d",
+      "inverse": [
+        {
+          "start": 141,
+          "count": 45,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/acceptance.sh": {
+      "beforeSha256": "ffea3be6a78ac8feb8aba491db3f3401106e649a5d614c4de1e1e828a64c4d09",
+      "afterSha256": "d8e2610e5f02eddab0047666689caa7504e7422f15f96abbc4b14b273b583a45",
+      "inverse": [
+        {
+          "start": 367,
+          "count": 1,
+          "before": "STOCK_CURRENT_LOCATION_TYPE=1 native_run np_order_image_batch --test-name-pattern='current order creation commits more than 10 separate uploads per type' tools/native-postgres/order-image-uploads.test.cjs\n"
+        }
+      ]
+    }
+  }
+}
