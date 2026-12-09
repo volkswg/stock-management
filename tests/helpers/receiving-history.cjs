@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'movement-product-pagination-before.json');
   data = restore(name, data, 'shared-openclaw-client-before.json');
   data = restore(name, data, 'sticky-order-quantity-before.json');
   data = restore(name, data, 'linked-shipment-edit-before.json');
