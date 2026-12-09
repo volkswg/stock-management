@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
+import { aiFeatureEnabled } from "@/config/ai-features";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 
 type Connection = { endpoint: URL; origin: string; token: string; environment: "preview" | "production" };
@@ -10,10 +11,14 @@ export function productNameConnection(): Connection | undefined {
   if (environment !== "preview" && environment !== "production") return;
   const preview = environment === "preview";
   const deployment = process.env.VERCEL_URL;
-  if (preview ? !deployment?.endsWith(".vercel.app") : process.env.STOCK_PRODUCT_NAME_ENABLED !== "true") return;
-  const address = preview ? process.env.STOCK_PREVIEW_PRODUCT_NAME_URL : process.env.STOCK_PRODUCT_NAME_URL;
-  const token = preview ? process.env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN : process.env.STOCK_PRODUCT_NAME_TOKEN;
-  const origin = preview ? `https://${deployment}` : process.env.STOCK_PRODUCT_NAME_ORIGIN;
+  if (!aiFeatureEnabled("product_name", process.env) || (preview && !deployment?.endsWith(".vercel.app"))) return;
+  const address = preview
+    ? process.env.AI_PRODUCT_NAME_PREVIEW_URL ?? process.env.STOCK_PREVIEW_PRODUCT_NAME_URL
+    : process.env.AI_PRODUCT_NAME_URL ?? process.env.STOCK_PRODUCT_NAME_URL;
+  const token = preview
+    ? process.env.AI_PRODUCT_NAME_PREVIEW_TOKEN ?? process.env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN
+    : process.env.AI_PRODUCT_NAME_TOKEN ?? process.env.STOCK_PRODUCT_NAME_TOKEN;
+  const origin = preview ? `https://${deployment}` : process.env.AI_PRODUCT_NAME_ORIGIN ?? process.env.STOCK_PRODUCT_NAME_ORIGIN;
   if (!address || !origin || !token || !/^[a-f0-9]{64}$/.test(token)) return;
 
   let endpoint: URL;
@@ -29,10 +34,11 @@ export function productNameConnection(): Connection | undefined {
   const quickTunnel = /^[a-z0-9-]+\.trycloudflare\.com$/.test(endpoint.hostname);
   if (preview && !quickTunnel) return;
   if (!preview) {
-    if (quickTunnel && process.env.STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL !== "true") return;
+    if (quickTunnel && (process.env.AI_PRODUCT_NAME_ALLOW_QUICK_TUNNEL ?? process.env.STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL) !== "true") return;
     if (!quickTunnel && (!/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/.test(endpoint.hostname) ||
       /(?:^|\.)(?:trycloudflare\.com|localhost|local|internal|test|example|invalid)$/.test(endpoint.hostname))) return;
-    if (token === process.env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN) return;
+    const previewTokens = [process.env.AI_PRODUCT_NAME_PREVIEW_TOKEN, process.env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN];
+    if (previewTokens.includes(token)) return;
   }
 
   return { endpoint, token, origin, environment };

@@ -57,13 +57,13 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
   });
   const gateway = await listen(upstream);
   const env = {
-    PATH: process.env.PATH, STOCK_MOVEMENT_AI_PORT: String(port), STOCK_MOVEMENT_AI_GATEWAY_PORT: String(gateway),
-    STOCK_MOVEMENT_AI_DAILY_LIMIT: "2", STOCK_MOVEMENT_AI_MINUTE_LIMIT: "4",
-    STOCK_MOVEMENT_AI_TOKEN_FILE: join(temp, "bridge"), STOCK_MOVEMENT_AI_GATEWAY_TOKEN_FILE: join(temp, "gateway"),
-    STOCK_MOVEMENT_AI_QUOTA_DB: join(temp, "quota.sqlite"),
+    PATH: process.env.PATH, AI_MOVEMENT_BRIDGE_PORT: String(port), AI_MOVEMENT_GATEWAY_PORT: String(gateway),
+    AI_MOVEMENT_DAILY_LIMIT: "2", AI_MOVEMENT_MINUTE_LIMIT: "4",
+    AI_MOVEMENT_BRIDGE_TOKEN_FILE: join(temp, "bridge"), AI_MOVEMENT_GATEWAY_TOKEN_FILE: join(temp, "gateway"),
+    AI_MOVEMENT_QUOTA_DB: join(temp, "quota.sqlite"),
   };
-  const start = async (overrides = {}) => {
-    const child = spawn(process.execPath, ["--import", join(temp, "fake-drive.mjs"), "tools/movement-ai-bridge.mjs"], { env: { ...env, ...overrides }, stdio: ["ignore", "pipe", "pipe"] });
+  const start = async (overrides = {}, bridgeSettings = env) => {
+    const child = spawn(process.execPath, ["--import", join(temp, "fake-drive.mjs"), "tools/movement-ai-bridge.mjs"], { env: { ...bridgeSettings, ...overrides }, stdio: ["ignore", "pipe", "pipe"] });
     try { await Promise.race([
       once(child.stdout, "data"),
       once(child, "exit").then(() => { throw new Error("Movement bridge did not start"); }),
@@ -78,8 +78,8 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
   });
   let proc;
   try {
-    await writeFile(env.STOCK_MOVEMENT_AI_TOKEN_FILE, bridgeKey, { mode: 0o600 });
-    await writeFile(env.STOCK_MOVEMENT_AI_GATEWAY_TOKEN_FILE, gatewayKey, { mode: 0o600 });
+    await writeFile(env.AI_MOVEMENT_BRIDGE_TOKEN_FILE, bridgeKey, { mode: 0o600 });
+    await writeFile(env.AI_MOVEMENT_GATEWAY_TOKEN_FILE, gatewayKey, { mode: 0o600 });
     await writeFile(join(temp, "fake-drive.mjs"), `
       const original = globalThis.fetch;
       let retryCount=0;
@@ -108,11 +108,19 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     assert.deepEqual((await rank.json()).value, ["13"]);
     assert.equal(upstreamCalls[1].messages[1].content.filter(part => part.type === "image_url").length, 2);
     await stop(proc);
-    proc = await start();
+    proc = await start({}, {
+      PATH: process.env.PATH,
+      STOCK_MOVEMENT_AI_PORT: env.AI_MOVEMENT_BRIDGE_PORT,
+      STOCK_MOVEMENT_AI_GATEWAY_PORT: env.AI_MOVEMENT_GATEWAY_PORT,
+      STOCK_MOVEMENT_AI_DAILY_LIMIT: env.AI_MOVEMENT_DAILY_LIMIT,
+      STOCK_MOVEMENT_AI_TOKEN_FILE: env.AI_MOVEMENT_BRIDGE_TOKEN_FILE,
+      STOCK_MOVEMENT_AI_GATEWAY_TOKEN_FILE: env.AI_MOVEMENT_GATEWAY_TOKEN_FILE,
+      STOCK_MOVEMENT_AI_QUOTA_DB: env.AI_MOVEMENT_QUOTA_DB,
+    });
     assert.equal((await post(input)).status, 429);
     assert.equal(upstreamCalls.length, 2);
     await stop(proc);
-    proc = await start({ STOCK_MOVEMENT_AI_ENVIRONMENT: "production", STOCK_MOVEMENT_AI_QUOTA_DB: join(temp, "production-quota.sqlite") });
+    proc = await start({ AI_MOVEMENT_ENVIRONMENT: "production", AI_MOVEMENT_QUOTA_DB: join(temp, "production-quota.sqlite") });
     assert.equal((await post(input)).status, 400, "Production must not accept synthetic fixture inputs");
     const missing = await post({ ...input, photo: "https://drive.google.com/thumbnail?id=Unavailable&sz=w800" });
     assert.equal(missing.status, 504);
@@ -150,8 +158,8 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
       sheets:refs.slice(0,8).map((item,i)=>({firstId:i+1,urls:[item.imageUrl],photo:upload.photo})),
     }));
     const launch = quotaName => start({
-      STOCK_MOVEMENT_AI_ENVIRONMENT:"production", STOCK_MOVEMENT_AI_QUOTA_DB:join(temp,quotaName),
-      STOCK_ORDER_PHOTO_SHEET_TOOL:nativeTool, STOCK_ORDER_PHOTO_CATALOG_PATH:catalog,
+      AI_MOVEMENT_ENVIRONMENT:"production", AI_MOVEMENT_QUOTA_DB:join(temp,quotaName),
+      AI_ORDER_PHOTO_SHEET_TOOL:nativeTool, AI_ORDER_PHOTO_CATALOG_PATH:catalog,
     });
     proc = await launch("order-clues-quota.sqlite");
     assert.equal((await post(upload, "wrong", "/order-photo-search")).status,401);

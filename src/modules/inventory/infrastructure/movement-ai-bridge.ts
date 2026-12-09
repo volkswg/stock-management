@@ -1,5 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import { aiFeatureEnabled } from "@/config/ai-features";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 import type { Candidate, Clues, Usage } from "../application/suggest-movement-product";
 import { movementAIFixturePhoto } from "../movement-ai-contracts";
@@ -7,20 +8,35 @@ import { movementAIFixturePhoto } from "../movement-ai-contracts";
 type Connection = { origin: string; endpoint: URL; token: string; environment: "preview" | "production" };
 
 export function movementAIConnection(): Connection | undefined {
+  if (aiFeatureEnabled("movement", process.env)) return movementBridgeConnection();
+}
+
+function movementBridgeConnection(): Connection | undefined {
   const environment = process.env.VERCEL_ENV;
   const host = process.env.VERCEL_URL;
   const preview = environment === "preview";
   if (environment !== "production" && !preview) return;
   if (preview ? process.env.STOCK_UAT_HOSTED_BROWSER !== "reviewed-preview-movement-ai-uat-v1" ||
       !host || !/^stock-management-[a-z0-9]+-volkswgs-projects\.vercel\.app$/.test(host)
-    : process.env.STOCK_MOVEMENT_AI_ENABLED !== "true" || !!process.env.STOCK_UAT_HOSTED_BROWSER) return;
+    : !!process.env.STOCK_UAT_HOSTED_BROWSER) return;
 
-  const address = preview ? process.env.STOCK_PREVIEW_MOVEMENT_AI_URL : process.env.STOCK_MOVEMENT_AI_URL;
-  const token = preview ? process.env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN : process.env.STOCK_MOVEMENT_AI_TOKEN;
-  const origin = preview ? `https://${host}` : process.env.STOCK_MOVEMENT_AI_ORIGIN;
+  const address = preview
+    ? process.env.AI_MOVEMENT_PREVIEW_URL ?? process.env.STOCK_PREVIEW_MOVEMENT_AI_URL
+    : process.env.AI_MOVEMENT_URL ?? process.env.STOCK_MOVEMENT_AI_URL;
+  const token = preview
+    ? process.env.AI_MOVEMENT_PREVIEW_TOKEN ?? process.env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN
+    : process.env.AI_MOVEMENT_TOKEN ?? process.env.STOCK_MOVEMENT_AI_TOKEN;
+  const origin = preview ? `https://${host}` : process.env.AI_MOVEMENT_ORIGIN ?? process.env.STOCK_MOVEMENT_AI_ORIGIN;
   if (!address || !origin || !token || !/^[a-f0-9]{64}$/.test(token)) return;
-  if (!preview && (token === process.env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN || token === process.env.STOCK_PRODUCT_NAME_TOKEN ||
-      address === process.env.STOCK_PREVIEW_MOVEMENT_AI_URL)) return;
+
+  if (!preview) {
+    const otherTokens = [
+      process.env.AI_MOVEMENT_PREVIEW_TOKEN, process.env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN,
+      process.env.AI_PRODUCT_NAME_TOKEN, process.env.STOCK_PRODUCT_NAME_TOKEN,
+    ];
+    const previewUrls = [process.env.AI_MOVEMENT_PREVIEW_URL, process.env.STOCK_PREVIEW_MOVEMENT_AI_URL];
+    if (otherTokens.includes(token) || previewUrls.includes(address)) return;
+  }
 
   try {
     const endpoint = new URL(address), app = new URL(origin);
@@ -29,7 +45,7 @@ export function movementAIConnection(): Connection | undefined {
         endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== "/movement-suggestions") return;
     const quick = /^[a-z0-9-]+\.trycloudflare\.com$/.test(endpoint.hostname);
     if (preview && !quick) return;
-    if (!preview && (quick ? process.env.STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL !== "true"
+    if (!preview && (quick ? (process.env.AI_MOVEMENT_ALLOW_QUICK_TUNNEL ?? process.env.STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL) !== "true"
       : !/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/.test(endpoint.hostname) ||
         /(?:^|\.)(?:trycloudflare\.com|localhost|local|internal|test|example|invalid)$/.test(endpoint.hostname))) return;
     return { origin, endpoint, token, environment };
@@ -43,8 +59,8 @@ export function movementPhotoForAI(source: string, width: 400 | 800, environment
 }
 
 export function orderImageSearchConnection() {
-  if (process.env.STOCK_ORDER_IMAGE_SEARCH_ENABLED !== "true") return;
-  const connection = movementAIConnection();
+  if (!aiFeatureEnabled("order_photo_search", process.env)) return;
+  const connection = process.env.AI_FEATURE === undefined ? movementAIConnection() : movementBridgeConnection();
   if (connection) return { ...connection, endpoint: new URL("/order-photo-search", connection.endpoint) };
 }
 

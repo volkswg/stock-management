@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from 'next/server';
+import {aiFeatureEnabled} from '@/config/ai-features';
 
 // Preview-only server bridge behind the existing Vercel Authentication perimeter.
 // The staging bearer remains server-side; ordinary staging/production auth is unchanged.
@@ -16,12 +17,12 @@ export function proxy(request:NextRequest){
   return NextResponse.json({error:'UAT target is unavailable.'},{status:503});
  }
  const path=request.nextUrl.pathname,method=request.method;
- const orderImageSearch=movementAI&&process.env.STOCK_ORDER_IMAGE_SEARCH_ENABLED==='true';
+ const orderImageSearch=movementAI&&aiFeatureEnabled('order_photo_search',process.env);
  const orderImagePath=orderImageSearch&&path==='/api/orders/photo-search';
  const orderImageReads=orderImageSearch&&(orderImagePath||path==='/api/orders'||/^\/api\/orders\/UAT-[A-Z0-9-]+$/.test(path));
  // Only synthetic movement fixtures can post from this UAT preview.
  const transferPath=/^\/api\/movements\/UAT-TRANSFER-[A-Z0-9-]+\/items\/UAT-TRANSFER-[A-Z0-9-]+\/stock-transfer$/.test(path);
- const movementAIPath=/^\/api\/movements\/UAT-TRANSFER-AI-[A-Z0-9-]+\/items\/UAT-TRANSFER-AI-[A-Z0-9-]+\/product-suggestion$/.test(path);
+ const movementAIPath=aiFeatureEnabled('movement',process.env)&&/^\/api\/movements\/UAT-TRANSFER-AI-[A-Z0-9-]+\/items\/UAT-TRANSFER-AI-[A-Z0-9-]+\/product-suggestion$/.test(path);
  const aiTransfer=/^\/api\/movements\/UAT-TRANSFER-AI-[A-Z0-9-]+\/items\/UAT-TRANSFER-AI-[A-Z0-9-]+\/stock-transfer$/.test(path);
  const read=['GET','HEAD'].includes(method)&&(movementAI?movementAIPath||aiTransfer||orderImageReads||path==='/api/products'||/^\/api\/movements\/UAT-TRANSFER-AI-[A-Z0-9-]+$/.test(path):transferPath||/^(\/api\/orders(?:\/[^/]+)?|\/api\/shipments(?:\/[^/]+)?|\/api\/movements(?:\/[^/]+)?|\/api\/products(?:\/[1-9][0-9]*(?:\/(?:stock|inventory))?)?|\/api\/orders\/[^/]+\/items\/[^/]+\/product|\/api\/orders\/[^/]+\/receiving|\/api\/stock\/locations)$/.test(path));
  const write=movementAI?method==='POST'&&(movementAIPath||aiTransfer||orderImagePath):(method==='PATCH'&&path==='/api/movements/UAT-TRANSFER-DRAFT')||(method==='POST'&&transferPath)||(method==='POST'&&/^\/api\/orders\/[^/]+\/items\/[^/]+\/product$/.test(path))||(['PATCH','DELETE'].includes(method)&&/^\/api\/products\/[1-9][0-9]*$/.test(path))||
