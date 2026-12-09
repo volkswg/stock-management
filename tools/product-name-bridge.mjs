@@ -12,21 +12,21 @@ const prompt = [
   "If the item cannot be identified, return UNKNOWN_PRODUCT.",
 ].join(" ");
 
-function setting(name, fallback, max) {
-  const raw = process.env[name] ?? String(fallback);
+function setting(name, legacyName, fallback, max) {
+  const raw = process.env[name] ?? process.env[legacyName] ?? String(fallback);
   const value = Number(raw);
   if (!/^[1-9]\d*$/.test(raw) || value > max) throw new Error(`Invalid ${name}`);
   return value;
 }
 
-function privatePath(name) {
-  const path = process.env[name] ?? "";
+function privatePath(name, legacyName) {
+  const path = process.env[name] ?? process.env[legacyName] ?? "";
   if (!isAbsolute(path)) throw new Error(`Set ${name} to an absolute path`);
   return path;
 }
 
-function bearer(name) {
-  const value = readFileSync(privatePath(name), "utf8").trim();
+function bearer(name, legacyName) {
+  const value = readFileSync(privatePath(name, legacyName), "utf8").trim();
   if (!/^[a-f0-9]{64}$/.test(value)) throw new Error(`Invalid token in ${name}`);
   return `Bearer ${value}`;
 }
@@ -55,18 +55,18 @@ function respond(response, status, data, headers = {}) {
   response.end(JSON.stringify(data));
 }
 
-const port = setting("STOCK_AI_BRIDGE_PORT", 8790, 65535);
-const gatewayPort = setting("STOCK_AI_GATEWAY_PORT", 19790, 65535);
-const dailyLimit = setting("STOCK_AI_DAILY_LIMIT", 30, 100000);
-const minuteLimit = setting("STOCK_AI_MINUTE_LIMIT", 4, 1000);
-const expected = Buffer.from(bearer("STOCK_AI_BRIDGE_TOKEN_FILE"));
-const gatewayBearer = bearer("STOCK_AI_GATEWAY_TOKEN_FILE");
+const port = setting("AI_PRODUCT_NAME_BRIDGE_PORT", "STOCK_AI_BRIDGE_PORT", 8790, 65535);
+const gatewayPort = setting("AI_PRODUCT_NAME_GATEWAY_PORT", "STOCK_AI_GATEWAY_PORT", 19790, 65535);
+const dailyLimit = setting("AI_PRODUCT_NAME_DAILY_LIMIT", "STOCK_AI_DAILY_LIMIT", 30, 100000);
+const minuteLimit = setting("AI_PRODUCT_NAME_MINUTE_LIMIT", "STOCK_AI_MINUTE_LIMIT", 4, 1000);
+const expected = Buffer.from(bearer("AI_PRODUCT_NAME_BRIDGE_TOKEN_FILE", "STOCK_AI_BRIDGE_TOKEN_FILE"));
+const gatewayBearer = bearer("AI_PRODUCT_NAME_GATEWAY_TOKEN_FILE", "STOCK_AI_GATEWAY_TOKEN_FILE");
 if (expected.toString() === gatewayBearer || port === gatewayPort) throw new Error("Use separate bridge and gateway ports and tokens");
 
 // Persist the cap before sending a request. Restarts and failed upstream calls
 // cannot reset the budget or refund work that the model may have accepted.
 process.umask(0o077);
-const database = new DatabaseSync(privatePath("STOCK_AI_QUOTA_DB"));
+const database = new DatabaseSync(privatePath("AI_PRODUCT_NAME_QUOTA_DB", "STOCK_AI_QUOTA_DB"));
 database.exec(`PRAGMA busy_timeout=500;
   CREATE TABLE IF NOT EXISTS quota (
     id INTEGER PRIMARY KEY CHECK (id = 1), day INTEGER NOT NULL, daily INTEGER NOT NULL,

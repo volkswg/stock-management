@@ -7,17 +7,17 @@ import { MovementAIPhotoError, movementAIPhotoPart, movementAIPhotoSource, order
 import { createOrderPhotoCatalog, orderCatalogMatches, orderCatalogSheetsPerCall } from "./order-photo-catalog.mjs";
 const tokenText = /^[a-f0-9]{64}$/;
 const id = /^[1-9][0-9]{0,18}$/;
-const port = setting("STOCK_MOVEMENT_AI_PORT", 8792, 65535);
-const gatewayPort = setting("STOCK_MOVEMENT_AI_GATEWAY_PORT", 19790, 65535);
-const environment = process.env.STOCK_MOVEMENT_AI_ENVIRONMENT || "preview";
+const port = setting("AI_MOVEMENT_BRIDGE_PORT", "STOCK_MOVEMENT_AI_PORT", 8792, 65535);
+const gatewayPort = setting("AI_MOVEMENT_GATEWAY_PORT", "STOCK_MOVEMENT_AI_GATEWAY_PORT", 19790, 65535);
+const environment = (process.env.AI_MOVEMENT_ENVIRONMENT ?? process.env.STOCK_MOVEMENT_AI_ENVIRONMENT) || "preview";
 if (!["preview", "production"].includes(environment)) throw new Error("Invalid movement bridge environment.");
-const daily = setting("STOCK_MOVEMENT_AI_DAILY_LIMIT", 30, 1000);
-const minute = setting("STOCK_MOVEMENT_AI_MINUTE_LIMIT", 4, 30);
-const bridgeToken = secret("STOCK_MOVEMENT_AI_TOKEN_FILE");
-const gatewayToken = secret("STOCK_MOVEMENT_AI_GATEWAY_TOKEN_FILE");
+const daily = setting("AI_MOVEMENT_DAILY_LIMIT", "STOCK_MOVEMENT_AI_DAILY_LIMIT", 30, 1000);
+const minute = setting("AI_MOVEMENT_MINUTE_LIMIT", "STOCK_MOVEMENT_AI_MINUTE_LIMIT", 4, 30);
+const bridgeToken = secret("AI_MOVEMENT_BRIDGE_TOKEN_FILE", "STOCK_MOVEMENT_AI_TOKEN_FILE");
+const gatewayToken = secret("AI_MOVEMENT_GATEWAY_TOKEN_FILE", "STOCK_MOVEMENT_AI_GATEWAY_TOKEN_FILE");
 if (bridgeToken.equals(gatewayToken) || port === gatewayPort) throw new Error("Distinct ports and credentials are required.");
 process.umask(0o077);
-const db = new DatabaseSync(path("STOCK_MOVEMENT_AI_QUOTA_DB"));
+const db = new DatabaseSync(path("AI_MOVEMENT_QUOTA_DB", "STOCK_MOVEMENT_AI_QUOTA_DB"));
 db.exec(`PRAGMA busy_timeout=500;
   CREATE TABLE IF NOT EXISTS movement_ai_quota (
     id INTEGER PRIMARY KEY CHECK(id=1), day INTEGER NOT NULL, calls INTEGER NOT NULL,
@@ -35,7 +35,7 @@ const prompts = {
   rank: common + ' Compare the first image (staff request) against each labeled candidate photo. Return {"ids":[]} containing at most three supplied IDs in best-first order. Keep only plausible matches. If none match or variants are indistinguishable, return an empty list. Never invent IDs.',
 };
 const readOrderCatalog = environment === "production"
-  ? createOrderPhotoCatalog(process.env.STOCK_ORDER_PHOTO_SHEET_TOOL, process.env.STOCK_ORDER_PHOTO_CATALOG_PATH)
+  ? createOrderPhotoCatalog((process.env.AI_ORDER_PHOTO_SHEET_TOOL ?? process.env.STOCK_ORDER_PHOTO_SHEET_TOOL), (process.env.AI_ORDER_PHOTO_CATALOG_PATH ?? process.env.STOCK_ORDER_PHOTO_CATALOG_PATH))
   : undefined;
 const orderCatalogPrompt = common + ' The first image is the uploaded order photo. Each remaining image is a sheet of saved item photos with a numeric ID printed below each tile. Examine every tile. Compare garment type, cut, pattern, trim, and details. Allow differences in lighting, crop, color variants, and partial occlusion when distinctive features agree. Return {"ids":[]} with up to 12 plausible tile IDs as strings in best-first order. Use only IDs printed below the sheet photos. Return an empty list if nothing is plausible.';
 let running = false;
@@ -224,18 +224,18 @@ function usage(value) {
   return [inputTokens, outputTokens].every(v => Number.isSafeInteger(v) && v >= 0 && v < 1_000_000)
     ? { inputTokens, outputTokens } : null;
 }
-function setting(name, fallback, max) {
-  const raw = process.env[name] ?? String(fallback);
+function setting(name, legacyName, fallback, max) {
+  const raw = process.env[name] ?? process.env[legacyName] ?? String(fallback);
   if (!/^[1-9]\d*$/.test(raw) || Number(raw) > max) throw new Error(`Invalid ${name}`);
   return Number(raw);
 }
-function path(name) {
-  const value = process.env[name] ?? "";
+function path(name, legacyName) {
+  const value = process.env[name] ?? process.env[legacyName] ?? "";
   if (!isAbsolute(value)) throw new Error(`Set ${name} to an absolute path`);
   return value;
 }
-function secret(name) {
-  const raw = readFileSync(path(name), "utf8").trim();
+function secret(name, legacyName) {
+  const raw = readFileSync(path(name, legacyName), "utf8").trim();
   if (!tokenText.test(raw)) throw new Error(`Invalid token in ${name}`);
   return Buffer.from(`Bearer ${raw}`);
 }

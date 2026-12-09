@@ -16,7 +16,7 @@ export function proxy(request:NextRequest){
   return NextResponse.json({error:'UAT target is unavailable.'},{status:503});
  }
  const path=request.nextUrl.pathname,method=request.method;
- const orderImageSearch=movementAI&&process.env.STOCK_ORDER_IMAGE_SEARCH_ENABLED==='true';
+ const orderImageSearch=movementAI&&(process.env.AI_ORDER_PHOTO_SEARCH_ENABLED ?? process.env.STOCK_ORDER_IMAGE_SEARCH_ENABLED)==='true';
  const orderImagePath=orderImageSearch&&path==='/api/orders/photo-search';
  const orderImageReads=orderImageSearch&&(orderImagePath||path==='/api/orders'||/^\/api\/orders\/UAT-[A-Z0-9-]+$/.test(path));
  // Only synthetic movement fixtures can post from this UAT preview.

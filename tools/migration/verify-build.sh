@@ -33,7 +33,12 @@ assert hashlib.sha256(json.dumps(routes,indent=2).encode()).hexdigest()=='32f92c
 chunks=list(Path('.next/static').rglob('*.js'))
 for path in chunks:
  text=path.read_text()
- for private in ['STOCK_DATABASE_URL','STOCK_STAGING_AUTH_TOKEN','STOCK_TARGET_ISOLATION_ID','STOCK_PRODUCT_NAME_TOKEN','STOCK_PREVIEW_PRODUCT_NAME_TOKEN','STOCK_PREVIEW_MOVEMENT_AI_TOKEN','STOCK_MOVEMENT_AI_TOKEN','stock_operational','postgres://','postgresql://']:
+ for private in [
+  'STOCK_DATABASE_URL','STOCK_STAGING_AUTH_TOKEN','STOCK_TARGET_ISOLATION_ID',
+  'AI_PRODUCT_NAME_TOKEN','AI_PRODUCT_NAME_PREVIEW_TOKEN','AI_MOVEMENT_TOKEN','AI_MOVEMENT_PREVIEW_TOKEN',
+  'STOCK_PRODUCT_NAME_TOKEN','STOCK_PREVIEW_PRODUCT_NAME_TOKEN','STOCK_PREVIEW_MOVEMENT_AI_TOKEN','STOCK_MOVEMENT_AI_TOKEN',
+  'stock_operational','postgres://','postgresql://',
+ ]:
   assert private not in text,(path,private)
 print(json.dumps({'sourceMatches':True,'existingRoutesUnchanged':True,'approvedNewRoutes':len(additions),'clientChunksChecked':len(chunks),'privateDatabaseStrings':0}))
 PY

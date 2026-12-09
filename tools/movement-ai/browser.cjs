@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Standalone Playwright on a local app or approved protected preview. */
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const local = !process.env.STOCK_MOVEMENT_AI_UAT_ORIGIN;
-const base = process.env.STOCK_MOVEMENT_AI_UAT_ORIGIN || 'http://127.0.0.1:3222';
+const configuredOrigin = process.env.AI_MOVEMENT_UAT_ORIGIN ?? process.env.STOCK_MOVEMENT_AI_UAT_ORIGIN;
+const local = !configuredOrigin;
+const base = configuredOrigin || 'http://127.0.0.1:3222';
 const development = process.env.VERCEL_OIDC_TOKEN;
 assert.ok(local || (/^https:\/\/stock-management-[a-z0-9]+-volkswgs-projects\.vercel\.app$/.test(base) && development));
 const master = 'UAT-TRANSFER-AI-DEMO-20261207', item = 'UAT-TRANSFER-AI-ITEM-20261207-A';

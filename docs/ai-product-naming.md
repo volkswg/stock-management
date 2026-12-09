@@ -7,6 +7,26 @@ The route reads the order item in a read-only transaction and uses the saved
 Drive image. The action returns an editable draft. The usual Create and link
 action saves the product.
 
+## AI environment variable names
+
+Use `AI_PRODUCT_NAME_*` for product naming, `AI_MOVEMENT_*` for movement
+identification and the shared model quota, and `AI_ORDER_PHOTO_*` for Orders
+photo search. The Vercel settings are listed in `.env.example`. The Mac
+settings below identify the worker ports, token files, and database or catalog paths.
+
+The app and Mac workers accept the previous `STOCK_*` names during the
+migration. A defined `AI_*` value takes precedence, including a setting with
+the value `false`. Update the active Vercel environment and the Mac launch
+configuration separately using the same values. Keep bridge tokens in their
+existing secret stores and reuse the same Mac quota files. Deploy the
+alias-aware code before removing old variable names, then verify all three
+features before removing the aliases from the environment.
+
+The former `STOCK_AI_*` settings on the Mac belong to product naming. For
+example, `STOCK_AI_BRIDGE_PORT` becomes `AI_PRODUCT_NAME_BRIDGE_PORT`.
+The Orders feature flag moves from `STOCK_ORDER_IMAGE_SEARCH_ENABLED` to
+`AI_ORDER_PHOTO_SEARCH_ENABLED`.
+
 ## Prepare the connector
 
 1. Run the production OpenClaw profile and Node 24 bridge on an always-on
@@ -25,13 +45,13 @@ action saves the product.
 
    | Bridge environment | Value |
    | --- | --- |
-   | `STOCK_AI_BRIDGE_TOKEN_FILE` | Absolute path to the connector token file |
-   | `STOCK_AI_GATEWAY_TOKEN_FILE` | Absolute path to the OpenClaw gateway token file |
-   | `STOCK_AI_QUOTA_DB` | Absolute path to a persistent SQLite file in a private directory |
-   | `STOCK_AI_BRIDGE_PORT` | Loopback listener port, default 8790 |
-   | `STOCK_AI_GATEWAY_PORT` | Loopback OpenClaw port, default 19790 |
-   | `STOCK_AI_DAILY_LIMIT` | Global request cap per UTC day, default 30 |
-   | `STOCK_AI_MINUTE_LIMIT` | Global request cap per clock minute, default 4 |
+   | `AI_PRODUCT_NAME_BRIDGE_TOKEN_FILE` | Absolute path to the connector token file |
+   | `AI_PRODUCT_NAME_GATEWAY_TOKEN_FILE` | Absolute path to the OpenClaw gateway token file |
+   | `AI_PRODUCT_NAME_QUOTA_DB` | Absolute path to a persistent SQLite file in a private directory |
+   | `AI_PRODUCT_NAME_BRIDGE_PORT` | Loopback listener port, default 8790 |
+   | `AI_PRODUCT_NAME_GATEWAY_PORT` | Loopback OpenClaw port, default 19790 |
+   | `AI_PRODUCT_NAME_DAILY_LIMIT` | Global request cap per UTC day, default 30 |
+   | `AI_PRODUCT_NAME_MINUTE_LIMIT` | Global request cap per clock minute, default 4 |
 
    Start the bridge with `node tools/product-name-bridge.mjs`. Keep one bridge
    instance using that quota file. Run the offline connector test with
@@ -46,11 +66,13 @@ and charges each accepted model attempt against its persistent quota.
 
 | Vercel environment | Value |
 | --- | --- |
-| `STOCK_PRODUCT_NAME_ENABLED` | Set `true` only during the feature rollout |
-| `STOCK_PRODUCT_NAME_ORIGIN` | Exact HTTPS origin of the canonical app, without a trailing slash |
-| `STOCK_PRODUCT_NAME_URL` | HTTPS bridge URL ending in `/product-drafts/live` |
-| `STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL` | Set `true` temporarily to accept the production Quick Tunnel |
-| `STOCK_PRODUCT_NAME_TOKEN` | The bridge token, stored as a Production Secret |
+| `AI_PRODUCT_NAME_ENABLED` | Set `true` only during the feature rollout |
+| `AI_PRODUCT_NAME_ORIGIN` | Exact HTTPS origin of the canonical app, without a trailing slash |
+| `AI_PRODUCT_NAME_URL` | HTTPS bridge URL ending in `/product-drafts/live` |
+| `AI_PRODUCT_NAME_ALLOW_QUICK_TUNNEL` | Set `true` temporarily to accept the production Quick Tunnel |
+| `AI_PRODUCT_NAME_TOKEN` | The bridge token, stored as a Production Secret |
+| `AI_PRODUCT_NAME_PREVIEW_URL` | HTTPS Quick Tunnel for the isolated product naming preview |
+| `AI_PRODUCT_NAME_PREVIEW_TOKEN` | The separate preview bridge token, scoped to the preview deployment |
 
 Use a synthetic order in isolated staging to verify a real Drive photo,
 optional details, a Thai result, manual entry after failure, and quota
@@ -60,7 +82,7 @@ link still saves the product. Follow the
 [application release procedure](database-migration.md#cloud-application-only-release)
 for the exact reviewed source, then do a separately authorized release check
 on the intended host. To disable the feature, stop the dedicated bridge for
-immediate isolation and redeploy with `STOCK_PRODUCT_NAME_ENABLED=false`.
+immediate isolation and redeploy with `AI_PRODUCT_NAME_ENABLED=false`.
 
 ## Shared production tunnel
 
@@ -70,8 +92,8 @@ and dashboard stay on loopback.
 
 | Bridge | Mac port setting | Vercel Production URL |
 | --- | --- | --- |
-| Product naming | `STOCK_AI_BRIDGE_PORT=8791` | `STOCK_PRODUCT_NAME_URL=https://<tunnel-host>/product-drafts/live` |
-| Movement identification | `STOCK_MOVEMENT_AI_PORT=8793` | `STOCK_MOVEMENT_AI_URL=https://<tunnel-host>/movement-suggestions` |
+| Product naming | `AI_PRODUCT_NAME_BRIDGE_PORT=8791` | `AI_PRODUCT_NAME_URL=https://<tunnel-host>/product-drafts/live` |
+| Movement identification | `AI_MOVEMENT_BRIDGE_PORT=8793` | `AI_MOVEMENT_URL=https://<tunnel-host>/movement-suggestions` |
 
 Start the router, then start one Cloudflare Quick Tunnel pointing to it.
 
@@ -108,8 +130,9 @@ matches. Items without product names or codes are eligible. Inventra verifies
 the returned order, item, and photo references before displaying up to twelve
 orders to review.
 
-The app derives the authenticated `/order-photo-search` route from the
-existing Movement AI URL. Orders and Movement share the existing tunnel,
+Enable Orders photo search with `AI_ORDER_PHOTO_SEARCH_ENABLED=true`. The app
+derives the authenticated `/order-photo-search` route from `AI_MOVEMENT_URL`
+in production and from `AI_MOVEMENT_PREVIEW_URL` in the isolated preview. Orders and Movement share the existing tunnel,
 access token, and model call quota. Each batch of up to seven sheets uses one
 model call. Every available sheet is submitted when the search fits the
 remaining quota. The app reports unavailable photos and refuses to start a
@@ -130,7 +153,7 @@ node tools/order-photo-catalog.mjs "$catalog_dir/order-photo-sheet" "$catalog_di
 
 Install the bridge and its helpers with their repository paths intact,
 including `src/shared/lib/drive-photo-preview.ts`. Set
-`STOCK_ORDER_PHOTO_SHEET_TOOL` and `STOCK_ORDER_PHOTO_CATALOG_PATH` to the
+`AI_ORDER_PHOTO_SHEET_TOOL` and `AI_ORDER_PHOTO_CATALOG_PATH` to the
 absolute paths of the sheet compositor and catalog on the production Mac
 worker. Use the existing port, credential files, and quota database. Switch
 the Mac worker and Vercel app together so they use the same request protocol.
@@ -154,15 +177,17 @@ stock posting, LINE events, or uploads. The UAT preview uses only those syntheti
 Run the independent Mac sidecar with `node tools/movement-ai-bridge.mjs`. Use
 the existing UAT OpenClaw gateway, a distinct connector token, and a private
 SQLite file separate from product naming. Configuration uses
-`STOCK_MOVEMENT_AI_TOKEN_FILE`, `STOCK_MOVEMENT_AI_GATEWAY_TOKEN_FILE`,
-`STOCK_MOVEMENT_AI_QUOTA_DB`, `STOCK_MOVEMENT_AI_PORT` (8792), and
-`STOCK_MOVEMENT_AI_GATEWAY_PORT` (19790). `STOCK_MOVEMENT_AI_DAILY_LIMIT`
-(default 30, UTC) and `STOCK_MOVEMENT_AI_MINUTE_LIMIT` (default 4) count
+`AI_MOVEMENT_BRIDGE_TOKEN_FILE`, `AI_MOVEMENT_GATEWAY_TOKEN_FILE`,
+`AI_MOVEMENT_QUOTA_DB`, `AI_MOVEMENT_BRIDGE_PORT` (8792), and
+`AI_MOVEMENT_GATEWAY_PORT` (19790). The bridge defaults to
+`AI_MOVEMENT_ENVIRONMENT=preview`. `AI_MOVEMENT_DAILY_LIMIT`
+(default 30, UTC) and `AI_MOVEMENT_MINUTE_LIMIT` (default 4) count
 model attempts, not button clicks. A comparison can consume two calls.
-The preview injects only deployment-scoped `STOCK_PREVIEW_MOVEMENT_AI_URL`
+The preview injects only deployment-scoped `AI_MOVEMENT_PREVIEW_URL`
 (the dedicated HTTPS `/movement-suggestions` endpoint) and
-`STOCK_PREVIEW_MOVEMENT_AI_TOKEN`, with
-`STOCK_UAT_HOSTED_BROWSER=reviewed-preview-movement-ai-uat-v1`. No project-wide
+`AI_MOVEMENT_PREVIEW_TOKEN`, with
+`STOCK_UAT_HOSTED_BROWSER=reviewed-preview-movement-ai-uat-v1`. Set
+`AI_MOVEMENT_UAT_ORIGIN` when running the browser check against that preview. No project-wide
 or production credentials are needed. Test usage is shown when the gateway reports
 token counts. An exact SKU uses one call, and a reused in-memory result uses none.
 
@@ -176,13 +201,13 @@ the scoped UAT fixtures. No live provider calls are required for offline checks.
 ### Production activation
 
 Enable only the reviewed production build on the canonical Inventra origin.
-The connector uses `STOCK_MOVEMENT_AI_ENABLED=true`, `STOCK_MOVEMENT_AI_ORIGIN`,
-`STOCK_MOVEMENT_AI_URL` (HTTPS `/movement-suggestions`) and a dedicated
-`STOCK_MOVEMENT_AI_TOKEN` stored as a Production Secret. Set
-`STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL=true` only while using a temporary
+The connector uses `AI_MOVEMENT_ENABLED=true`, `AI_MOVEMENT_ORIGIN`,
+`AI_MOVEMENT_URL` (HTTPS `/movement-suggestions`) and a dedicated
+`AI_MOVEMENT_TOKEN` stored as a Production Secret. Set
+`AI_MOVEMENT_ALLOW_QUICK_TUNNEL=true` only while using a temporary
 hostname. Use a distinct connector token for each environment and feature.
 
-Run a separate Mac sidecar with `STOCK_MOVEMENT_AI_ENVIRONMENT=production` and
+Run a separate Mac sidecar with `AI_MOVEMENT_ENVIRONMENT=production` and
 its own persistent quota database. Keep the daily cap at 30 **model calls**
 unless reviewed separately. Production reads real saved Drive thumbnails and
 active catalog candidates only. It returns no suggestion if the text/SKU

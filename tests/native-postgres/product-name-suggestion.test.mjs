@@ -21,18 +21,18 @@ const host = "stock-management-synthetic-volkswgs-projects.vercel.app";
 const origin = `https://${host}`;
 const env = {
   VERCEL_ENV: "preview", VERCEL_URL: host,
-  STOCK_PREVIEW_PRODUCT_NAME_URL: "https://synthetic.trycloudflare.com/product-drafts/live",
-  STOCK_PREVIEW_PRODUCT_NAME_TOKEN: "a".repeat(64),
+  AI_PRODUCT_NAME_PREVIEW_URL: "https://synthetic.trycloudflare.com/product-drafts/live",
+  AI_PRODUCT_NAME_PREVIEW_TOKEN: "a".repeat(64),
 };
 const sample = { details: "Muted green glazed stoneware rice bowl, 14 cm", currentName: "", variant: "" };
 
 const productionOrigin = "https://stock.example.com";
 const production = {
   VERCEL_ENV: "production",
-  STOCK_PRODUCT_NAME_ENABLED: "true",
-  STOCK_PRODUCT_NAME_ORIGIN: productionOrigin,
-  STOCK_PRODUCT_NAME_URL: "https://names.example.com/product-drafts/live",
-  STOCK_PRODUCT_NAME_TOKEN: "b".repeat(64),
+  AI_PRODUCT_NAME_ENABLED: "true",
+  AI_PRODUCT_NAME_ORIGIN: productionOrigin,
+  AI_PRODUCT_NAME_URL: "https://names.example.com/product-drafts/live",
+  AI_PRODUCT_NAME_TOKEN: "b".repeat(64),
 };
 const photo = "https://drive.google.com/file/d/saved-photo_123/view";
 class OrderCatalogueError extends Error {
@@ -92,7 +92,7 @@ test("Preview generates a draft using only supplied naming context", async () =>
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { suggestion: "Green Stoneware Rice Bowl" });
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, env.STOCK_PREVIEW_PRODUCT_NAME_URL);
+  assert.equal(calls[0].url, env.AI_PRODUCT_NAME_PREVIEW_URL);
   assert.deepEqual(JSON.parse(calls[0].options.body), { details: `Details: ${sample.details}\nVariant: 14 cm` });
 });
 
@@ -128,8 +128,8 @@ test("a text-only bridge response cannot be applied to a requested photo suggest
 test("unconfigured, production, invalid destination, cross-origin and empty requests do not call the model", async () => {
   for (const overrides of [
     { VERCEL_ENV: "production" },
-    { STOCK_PREVIEW_PRODUCT_NAME_TOKEN: "" },
-    { STOCK_PREVIEW_PRODUCT_NAME_URL: "https://synthetic.trycloudflare.com/other" },
+    { AI_PRODUCT_NAME_PREVIEW_TOKEN: "" },
+    { AI_PRODUCT_NAME_PREVIEW_URL: "https://synthetic.trycloudflare.com/other" },
   ]) {
     const p = setup(overrides);
     assert.equal((await p.send()).status, 404);
@@ -161,8 +161,8 @@ test("production uses the saved order photo, a separate bridge credential and a 
   assert.deepEqual(await response.json(), { suggestion: "ชามข้าวสีเขียว" });
   assert.deepEqual(p.reads, [["ORDER-11", "32"]]);
   assert.equal(p.calls.length, 1);
-  assert.equal(p.calls[0].url, production.STOCK_PRODUCT_NAME_URL);
-  assert.equal(p.calls[0].options.headers.Authorization, `Bearer ${production.STOCK_PRODUCT_NAME_TOKEN}`);
+  assert.equal(p.calls[0].url, production.AI_PRODUCT_NAME_URL);
+  assert.equal(p.calls[0].options.headers.Authorization, `Bearer ${production.AI_PRODUCT_NAME_TOKEN}`);
   assert.deepEqual(JSON.parse(p.calls[0].options.body), {
     details: "", imageUrl: "https://drive.google.com/thumbnail?id=saved-photo_123&sz=w800",
   });
@@ -184,9 +184,9 @@ test("production rejects unbound and changed photos before any provider call", a
 });
 
 test("production stays off unless explicitly enabled with a stable connector", async () => {
-  for (const overrides of [{ STOCK_PRODUCT_NAME_ENABLED: "false" },
-    { STOCK_PRODUCT_NAME_TOKEN: "" }, { STOCK_PRODUCT_NAME_URL: env.STOCK_PREVIEW_PRODUCT_NAME_URL },
-    { STOCK_PRODUCT_NAME_URL: "https://127.0.0.1/product-drafts/live" }]) {
+  for (const overrides of [{ AI_PRODUCT_NAME_ENABLED: "false" },
+    { AI_PRODUCT_NAME_TOKEN: "" }, { AI_PRODUCT_NAME_URL: env.AI_PRODUCT_NAME_PREVIEW_URL },
+    { AI_PRODUCT_NAME_URL: "https://127.0.0.1/product-drafts/live" }]) {
     const p = setup({ ...production, ...overrides });
     assert.deepEqual(await p.probe().json(), { enabled: false });
     assert.equal((await p.send(orderPhoto)).status, 404);
@@ -205,13 +205,28 @@ test("production keeps manual entry available on quota exhaustion or a non-Thai 
 });
 
 test("a temporary production Quick Tunnel requires opt-in and a separate guarded bridge", async () => {
-  const temporary = { ...production, STOCK_PRODUCT_NAME_URL: env.STOCK_PREVIEW_PRODUCT_NAME_URL,
-    STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL: "true" };
+  const temporary = { ...production, AI_PRODUCT_NAME_URL: env.AI_PRODUCT_NAME_PREVIEW_URL,
+    AI_PRODUCT_NAME_ALLOW_QUICK_TUNNEL: "true" };
   const enabled = setup(temporary);
   assert.equal((await enabled.send(orderPhoto)).status, 200);
-  const reused = setup({ ...temporary, STOCK_PRODUCT_NAME_TOKEN: env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN });
+  const reused = setup({ ...temporary, AI_PRODUCT_NAME_TOKEN: env.AI_PRODUCT_NAME_PREVIEW_TOKEN });
   assert.equal((await reused.send(orderPhoto)).status, 404);
   const wrongBridge = setup(temporary, challenge => ({ source: "mac-openclaw", challenge,
     suggestion: "ชามข้าวสีเขียว", usedPhoto: true }));
   assert.equal((await wrongBridge.send(orderPhoto)).status, 502);
+});
+test("old product naming settings still work and retained preview tokens cannot reach production", async () => {
+  const oldProduction = {
+    VERCEL_ENV: "production",
+    STOCK_PRODUCT_NAME_ENABLED: "true",
+    STOCK_PRODUCT_NAME_ORIGIN: productionOrigin,
+    STOCK_PRODUCT_NAME_URL: production.AI_PRODUCT_NAME_URL,
+    STOCK_PRODUCT_NAME_TOKEN: production.AI_PRODUCT_NAME_TOKEN,
+  };
+  const legacy = setup(oldProduction);
+  assert.equal((await legacy.probe().json()).enabled, true);
+  const disabled = setup({ ...oldProduction, AI_PRODUCT_NAME_ENABLED: "false" });
+  assert.equal((await disabled.probe().json()).enabled, false);
+  const overlapping = setup({ ...production, STOCK_PREVIEW_PRODUCT_NAME_TOKEN: production.AI_PRODUCT_NAME_TOKEN });
+  assert.equal((await overlapping.probe().json()).enabled, false);
 });
