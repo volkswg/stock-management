@@ -1,0 +1,31 @@
+{
+  "edits": {
+    "src/modules/orders/ui/ordersMobile.module.css": {
+      "afterSha256": "283c3bcc9f89789cbec529fad44d8bb64511502322c33ee8c8680066c1a77ce6",
+      "beforeSha256": "ccf0261800e3a5411ca5d38a423e6279abeacd12651c2b371444887b3e5cd926",
+      "inverse": [
+        {
+          "start": 169,
+          "count": 0,
+          "before": "  border-top: 1px solid #dce5dd;\n"
+        }
+      ]
+    },
+    "tools/order-list/responsive-browser.cjs": {
+      "afterSha256": "ae4a7dd4f5f54cc40249ce42e30c0ea81c877ea061362c8877694e2e9e578a76",
+      "beforeSha256": "f545dbcc8dc8d5fa21fabbee129692531a7a5957b81aff375c0c7859b2b23974",
+      "inverse": [
+        {
+          "start": 48,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 112,
+          "count": 12,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
