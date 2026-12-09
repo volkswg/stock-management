@@ -146,7 +146,7 @@ test('current Order Detail durably replays lost and concurrent attachment saves 
  assert.equal(response.status,201,await response.clone().text());
  const {order}=await response.json(), images=[await upload('product'),await upload('product')], id='order-items:'+randomUUID();
  const beforeUploads=uploads, beforeOrders=await count('orders'), beforeBills=await count('order_bills');
- const rows=async()=>(await owner.query('SELECT id::text,"imageMediaId"::text media FROM stock_operational.order_items WHERE "orderId"=$1 ORDER BY id',[order.id])).rows;
+ const rows=async()=>(await owner.query('SELECT t.id::text,"imageMediaId"::text media FROM stock_operational.order_items t WHERE "orderId"=$1 ORDER BY t.id',[order.id])).rows;
  const otherOrders=async()=>(await owner.query('SELECT count(*)::int n FROM stock_operational.order_items WHERE "orderId"<>$1',[order.id])).rows[0].n;
  const before=await rows(), beforeOthers=await otherOrders();
  const params={params:Promise.resolve({id:order.id})};
