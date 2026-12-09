@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'orders-single-divider-before.json');
   data = restore(name, data, 'paste-movement-item-photo-before.json');
   data = restore(name, data, 'orders-openclaw-catalog-before.json');
   data = restore(name, data, 'orders-visual-index-before.json');

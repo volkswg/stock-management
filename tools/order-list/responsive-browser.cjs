@@ -46,6 +46,7 @@ async function verify(browser, width) {
   await context.route("**/*", async route => {
     const request = route.request(), url = new URL(request.url()), method = request.method();
     if (url.origin === origin && method === "GET") {
+      if (url.pathname === "/api/orders/photo-search") return route.fulfill({ json: { enabled: true } });
       if (url.pathname === "/api/orders") {
         const requested = Number(url.searchParams.get("page")), pageSize = Number(url.searchParams.get("pageSize"));
         const shipment = url.searchParams.get("shipmentLink"), query = url.searchParams.get("query");
@@ -109,6 +110,18 @@ async function verify(browser, width) {
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await size.waitFor({ state: "visible" });
+    const divider = await size.evaluate(select => {
+      const settings = select.closest("label").parentElement;
+      const tabNav = document.querySelector(".ant-tabs-nav");
+      const indicator = tabNav.querySelector(".ant-tabs-ink-bar");
+      return {
+        settingsBorder: getComputedStyle(settings).borderTopWidth,
+        tabDivider: getComputedStyle(tabNav, "::before").borderBottomWidth,
+        underlineColor: getComputedStyle(indicator).backgroundColor,
+      };
+    });
+    assert.deepEqual(divider, { settingsBorder: "0px", tabDivider: "1px", underlineColor: "rgb(21, 115, 71)" },
+      `Orders keeps one divider and the green tab underline at ${width}px`);
     if (browser.browserType().name() === "chromium") assert.ok((await size.boundingBox()).height >= 44);
     const orderLink = seller.getByRole("link", { name: /Open order for Lotus Home/ });
     assert.equal(await orderLink.getAttribute("href"), "/orders/SYNTHETIC-ORDER-20");
