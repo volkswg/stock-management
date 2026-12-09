@@ -351,7 +351,7 @@ async function verifyDropdownButtons(browser) {
     await combo.focus();
     await combo.press("ArrowDown");
     await combo.press("Enter");
-    await dialog.getByText("Test POS account", { exact: true }).waitFor();
+    await dialog.locator(".ant-select-content").filter({ hasText: "Test POS account" }).waitFor();
     const clear = dialog.locator(".ant-select-clear");
     assert.equal(await clear.evaluate(icon => getComputedStyle(icon).insetInlineEnd), "14px");
     await clear.click();
