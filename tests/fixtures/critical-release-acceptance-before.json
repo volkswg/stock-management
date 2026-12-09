@@ -1,0 +1,78 @@
+{
+  "edits": {
+    "docs/database-migration.md": {
+      "beforeSha256": "b1da2c7d53801bbdab70b409574d62096432164e604f05fd3e0ffc8c3b033d09",
+      "afterSha256": "61b2c79e9d049ff1b77772c8f03b4ade7934267c5b94785fb209fee95f9a646e",
+      "inverse": [
+        {
+          "start": 318,
+          "count": 8,
+          "before": "1. Use connected read-only tools to obtain GitHub main/source commit and tree IDs,\n   complete changed-path comparison from the live source, and successful\n   `.github/workflows/migration-acceptance.yml` CI for the same source or exact tree.\n   Do not hand-author CI success. If needed run its manual exact-SHA entrypoint first.\n"
+        },
+        {
+          "start": 337,
+          "count": 4,
+          "before": "   `workflowPath`, `sha`, `tree`, `status`, `conclusion`.\n"
+        }
+      ]
+    },
+    "docs/refactoring/verification.md": {
+      "beforeSha256": "4cbd27ba14e037de16c6685141fadadde7160a04406c8793c267b2a6f3cc69f7",
+      "afterSha256": "df6f5eece667ff09d9a9a1a5d7f3fdafea462bbc93d4550233fdb1d61ac195f2",
+      "inverse": [
+        {
+          "start": 41,
+          "count": 21,
+          "before": "A manual run of Migration acceptance verifies the supplied SHA with the\nrequired PostgreSQL and recovery checks. Its workflow path, job and artifact\nprefix still provide exact-source evidence for the\n"
+        },
+        {
+          "start": 63,
+          "count": 0,
+          "before": "A green app-only PR check or a legacy Sheets run cannot replace that evidence.\n"
+        },
+        {
+          "start": 103,
+          "count": 1,
+          "before": "**Migration acceptance** workflow. Its manual entrypoint takes a full40-character\n"
+        }
+      ]
+    },
+    "tools/cloud/release-packet.mjs": {
+      "beforeSha256": "2d8d2c73f4c42a4d22a70875b91a7500ce4f99515ea10fdbac441e9faaa3fb02",
+      "afterSha256": "cf28138f21e152c07c8f632f0229bb29cd8e9c277925019ecb6f1b77899d3431",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 43,
+          "count": 3,
+          "before": "  requireGate(ci?.status==='completed'&&ci.conclusion==='success'&&ci.repository===TARGET.repository&&ci.workflowPath==='.github/workflows/migration-acceptance.yml'&&sha(ci.sha)&&ci.tree===source.tree,'Exact source/tree CI evidence is required.');\n"
+        },
+        {
+          "start": 49,
+          "count": 9,
+          "before": ""
+        },
+        {
+          "start": 61,
+          "count": 1,
+          "before": "  const manifest={version:1,target:TARGET,source:source.sha,tree:source.tree,ciSha:ci.sha,previousSource:binding.sourceCommit,previousDeployment:live.id,releaseVariableId:variable[0].id,baselineFingerprint:stateFingerprint(project,firewall),afterBinding:next,applicationOnly:true,ownerApprovalRequired:true,noTemporaryAccessLink:true,noBusinessRecordsOrCredentials:true};\n"
+        }
+      ]
+    },
+    "tools/cloud/workflow.test.mjs": {
+      "beforeSha256": "4e5694fe9ff53142563389da70489082d5ded553eb0c211b9bbc5f969f72dc3e",
+      "afterSha256": "48aad995317a68667777113e1a0db177223017a78dc7cf6cf4987278836ce593",
+      "inverse": [
+        {
+          "start": 40,
+          "count": 25,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

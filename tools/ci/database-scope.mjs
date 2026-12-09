@@ -26,6 +26,12 @@ function appOnly(path) {
     || /^tools\/(order-list|product-uat|movement-ai|employee-directory|work-logs|stock-transfers|order-receiving)\/(?:[a-z0-9-]+-)?browser\.cjs$/.test(path);
 }
 
+// File names alone are not sufficient for fixture and hook changes. CI also
+// checks their contents below before issuing a critical release witness.
+export function criticalReleaseCandidatePath(path) {
+  return appOnly(path) || fixturePath.test(path) || historyHooks.has(path);
+}
+
 export function needsDatabase(paths, { fixture, hookDiff }) {
   const uiFixtures = new Set();
   for (const path of paths) {
@@ -54,7 +60,7 @@ export function needsDatabase(paths, { fixture, hookDiff }) {
   return false;
 }
 
-export function scopeFromGit(base, head, cwd = process.cwd()) {
+export function scopeFromGit(base, head, cwd = process.cwd(), { criticalRelease = false } = {}) {
   const git = (...args) => execFileSync('git', args, { cwd, maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     if (!SHA.test(base) || !SHA.test(head) || git('rev-parse', 'HEAD').toString().trim() !== head) {
@@ -62,21 +68,38 @@ export function scopeFromGit(base, head, cwd = process.cwd()) {
     }
     const common = git('merge-base', base, head).toString().trim();
     if (!SHA.test(common)) return { required: true, reason: 'PR comparison base is unavailable' };
+    if (criticalRelease && common !== base) {
+      return { required: true, reason: 'Live source is not an ancestor of the release source' };
+    }
     const paths = new TextDecoder('utf-8', { fatal: true })
       .decode(git('diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', common, head, '--'))
       .split('\0').filter(Boolean);
+    if (criticalRelease && !paths.length) return { required: true, reason: 'Release comparison is empty' };
     const required = needsDatabase(paths, {
       fixture: path => JSON.parse(git('show', head + ':' + path).toString()),
       hookDiff: path => git('diff', '--unified=0', '--no-renames', '--no-ext-diff', '--no-textconv', common, head, '--', path).toString(),
     });
-    return { required, reason: required ? 'Database, recovery, CI, or unclassified changes' : 'Presentation or UI tests only' };
+    const reason = required ? 'Database, recovery, CI, or unclassified changes' : 'Presentation or UI tests only';
+    if (!criticalRelease || required) return { required, reason };
+    const tree = git('rev-parse', head + '^{tree}').toString().trim();
+    if (!SHA.test(tree)) return { required: true, reason: 'Release tree could not be verified' };
+    return { required, reason, witness: { version: 1, profile: 'critical', baseSha: base, sourceSha: head,
+      tree, changedPaths: paths.sort() } };
   } catch {
     return { required: true, reason: 'PR scope could not be verified' };
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { required, reason } = scopeFromGit(process.env.BASE_SHA, process.env.HEAD_SHA);
-  console.log(`${reason}. Database and recovery acceptance: ${required ? 'required' : 'not needed'}.`);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `database_required=${required}\n`);
+  const criticalRelease = process.argv[2] === '--critical-release';
+  const { required, reason, witness } = scopeFromGit(process.env.BASE_SHA, process.env.HEAD_SHA, process.cwd(), { criticalRelease });
+  if (criticalRelease) {
+    if (required || !witness) {
+      console.error(`${reason}. Run full Migration acceptance instead.`);
+      process.exitCode = 1;
+    } else console.log(JSON.stringify(witness, null, 2));
+  } else {
+    console.log(`${reason}. Database and recovery acceptance: ${required ? 'required' : 'not needed'}.`);
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `database_required=${required}\n`);
+  }
 }
