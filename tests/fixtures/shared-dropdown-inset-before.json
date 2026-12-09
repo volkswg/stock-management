@@ -1,0 +1,51 @@
+{
+  "edits": {
+    "src/app/globals.css": {
+      "afterSha256": "aab7b8baa8ef008762a0badec8dd09949f4841a2d298b3e7831508a150ea3981",
+      "beforeSha256": "29d42bb549c16ab9e9e47faba0ab62414ed8adb78d84869bc98bbc20b19efd44",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 45,
+          "count": 33,
+          "before": ""
+        }
+      ]
+    },
+    "tools/order-list/responsive-browser.cjs": {
+      "afterSha256": "5c221e032cac74fcecb503408cc93e8d792612d685fc6f81e04cf1b21e3e9a93",
+      "beforeSha256": "ae4a7dd4f5f54cc40249ce42e30c0ea81c877ea061362c8877694e2e9e578a76",
+      "inverse": [
+        {
+          "start": 30,
+          "count": 12,
+          "before": ""
+        },
+        {
+          "start": 124,
+          "count": 15,
+          "before": ""
+        },
+        {
+          "start": 287,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 318,
+          "count": 47,
+          "before": ""
+        },
+        {
+          "start": 368,
+          "count": 4,
+          "before": "  try { for (const width of [320, 390, 820, 1280]) await verify(browser, width); }\n"
+        }
+      ]
+    }
+  }
+}

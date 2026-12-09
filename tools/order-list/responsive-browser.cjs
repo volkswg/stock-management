@@ -29,6 +29,18 @@ const svg = (id, size) => {
     '<path fill="#a98463" d="M28 13h10v9c0 4 9 8 9 19a15 15 0 1 1-30 0c0-11 9-15 9-19z"/>') + '</svg>';
 };
 
+async function checkNativeChevron(select) {
+  const style = await select.evaluate(element => {
+    const css = getComputedStyle(element);
+    return { appearance: css.appearance, inset: css.backgroundPositionX,
+      image: css.backgroundImage, padding: css.paddingInlineEnd };
+  });
+  assert.equal(style.appearance, "none");
+  assert.match(style.inset, /^(right 14px|calc\(100% - 14px\))$/);
+  assert.match(style.image, /data:image\/svg\+xml/);
+  assert.equal(style.padding, "34px", "The selected text has a separate lane from the chevron");
+}
+
 async function verify(browser, width) {
   const desktop = width > 768;
   const context = await browser.newContext({
@@ -110,6 +122,21 @@ async function verify(browser, width) {
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await size.waitFor({ state: "visible" });
+    await checkNativeChevron(size);
+    const pageSizeNumbersFit = await size.evaluate(select => {
+      const css = getComputedStyle(select), context = document.createElement("canvas").getContext("2d");
+      context.font = css.font;
+      const widestNumber = Math.max(...Array.from(select.options, option => context.measureText(option.text).width));
+      return select.clientWidth - parseFloat(css.paddingInlineStart) - parseFloat(css.paddingInlineEnd) >= widestNumber - 1;
+    });
+    assert.ok(pageSizeNumbersFit, "The page-size control still fits its three-digit option");
+    if (desktop) for (const name of ["Filter orders by shipment link", "Filter orders by delivery count"]) {
+      const gap = await page.getByRole("combobox", { name }).evaluate(input => {
+        const select = input.closest(".ant-select");
+        return select.getBoundingClientRect().right - select.querySelector(".ant-select-suffix").getBoundingClientRect().right;
+      });
+      assert.ok(gap >= 14 && gap <= 16, `${name} chevron inset: ${gap}`);
+    }
     const divider = await size.evaluate(select => {
       const settings = select.closest("label").parentElement;
       const tabNav = document.querySelector(".ant-tabs-nav");
@@ -258,6 +285,8 @@ async function verify(browser, width) {
         } else {
           await page.getByRole("button", { name: /^Filters/ }).click();
           const dialog = page.getByRole("dialog", {name:"Filter orders"});
+          await checkNativeChevron(dialog.getByRole("combobox", { name: "Filter orders by shipment link" }));
+          await checkNativeChevron(dialog.getByRole("combobox", { name: "Filter orders by delivery count" }));
           await dialog.getByRole("combobox", {name:"Filter orders by delivery count"}).selectOption(value);
           await dialog.getByRole("button", {name:"Apply",exact:true}).click();
         }
@@ -287,9 +316,59 @@ async function verify(browser, width) {
     await context.close();
   }
 }
+async function verifyDropdownButtons(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 900 },
+    isMobile: true, hasTouch: true, serviceWorkers: "block" });
+  const unexpected = [];
+  await context.route("**/*", route => {
+    const request = route.request(), url = new URL(request.url());
+    if (request.method() === "GET" && url.origin === origin) {
+      if (url.pathname === "/api/expenses") return route.fulfill({ json: { ok: true, expenses: [] } });
+      if (url.pathname === "/api/expenses/masters/shops") {
+        return route.fulfill({ json: { ok: true, records: [], accounts: [{ id: "SYNTHETIC-POS", shopName: "Test POS account" }] } });
+      }
+      if (!url.pathname.startsWith("/api/")) return route.continue();
+    }
+    unexpected.push(request.method() + " " + url.pathname);
+    return route.abort();
+  });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    await page.goto(origin + "/expenses");
+    const manage = page.getByRole("button", { name: /^Manage\b/ });
+    await manage.waitFor();
+    const gap = await manage.evaluate(button =>
+      button.getBoundingClientRect().right - button.querySelector(".anticon-down").getBoundingClientRect().right);
+    assert.ok(gap >= 14 && gap <= 16, `Manage menu chevron inset: ${gap}`);
+    await manage.click();
+    await page.getByRole("menuitem", { name: "Shop master", exact: true }).waitFor();
+
+    await page.goto(origin + "/expenses/shops");
+    await page.getByRole("button", { name: "Add shop", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Add shop", exact: true });
+    const combo = dialog.getByRole("combobox", { name: "Loyverse account (optional)", exact: true });
+    await combo.focus();
+    await combo.press("ArrowDown");
+    await combo.press("Enter");
+    await dialog.locator(".ant-select-content").filter({ hasText: "Test POS account" }).waitFor();
+    const clear = dialog.locator(".ant-select-clear");
+    assert.equal(await clear.evaluate(icon => getComputedStyle(icon).insetInlineEnd), "14px");
+    await clear.click();
+    await dialog.getByText("No mapping", { exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.deepEqual(unexpected, []);
+    console.log(`PASS ${browser.browserType().name()} shared Manage dropdown and keyboard/clear selection`);
+  } finally { await context.close(); }
+}
+
 (async () => {
   const engine = process.env.STOCK_ORDERS_BROWSER === "webkit" ? webkit : chromium;
   const browser = await engine.launch({ executablePath: engine === chromium ? process.env.STOCK_CHROMIUM_EXECUTABLE : undefined, headless: true });
-  try { for (const width of [320, 390, 820, 1280]) await verify(browser, width); }
+  try {
+    for (const width of [320, 390, 820, 1280]) await verify(browser, width);
+    await verifyDropdownButtons(browser);
+  }
   finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

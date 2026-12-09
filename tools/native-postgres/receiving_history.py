@@ -14,6 +14,7 @@ def edits():
 
 def before_receiving(name, data):
     from unused_compatibility_history import edits as historical_edits, restore
+    data = restore(name, data, historical_edits("shared-dropdown-inset-before.json").get(name))
     data = restore(name, data, historical_edits("orders-single-divider-before.json").get(name))
     data = restore(name, data, historical_edits("paste-movement-item-photo-before.json").get(name))
     data = restore(name, data, historical_edits("orders-openclaw-catalog-before.json").get(name))
