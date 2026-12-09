@@ -151,6 +151,26 @@ type ProductImageDraft = {
   deliveredQuantity?: number | null;
 };
 
+const photoSizeKey = "stock-order-detail-photo-size:v1";
+const minPhotoSize = 160;
+const maxPhotoSize = 352;
+const photoSizeStep = 16;
+const defaultPhotoSize = 224;
+
+function isProductPhotoSize(size: number) {
+  return size >= minPhotoSize && size <= maxPhotoSize && (size - minPhotoSize) % photoSizeStep === 0;
+}
+
+function readProductPhotoSize() {
+  try {
+    const stored = Number(window.localStorage.getItem(photoSizeKey));
+    if (isProductPhotoSize(stored)) return stored;
+  } catch {
+    // Private browsing or blocked storage should not prevent resizing.
+  }
+  return defaultPhotoSize;
+}
+
 function OrderContent({
   order,
   onOrderChange,
@@ -161,6 +181,16 @@ function OrderContent({
   shipmentPicker: OrderShipmentPickerPort;
 }) {
   const [catalogueVersion, setCatalogueVersion] = useState(0);
+  const [productPhotoSize, setProductPhotoSize] = useState(readProductPhotoSize);
+  const changeProductPhotoSize = (size: number) => {
+    if (!isProductPhotoSize(size)) return;
+    setProductPhotoSize(size);
+    try {
+      window.localStorage.setItem(photoSizeKey, String(size));
+    } catch {
+      // The slider still works for this visit.
+    }
+  };
   const [quantityType, setQuantityType] = useState<OrderItemQuantityType>(
     OrderItemQuantityType.Quote,
   );
@@ -510,10 +540,23 @@ function OrderContent({
                           disabled={savingProducts}
                           onChange={setQuantityType}
                         />
+                        <label className={styles.photoSizeControl}>
+                          <span>Photo size</span>
+                          <input
+                            className={styles.photoSizeSlider}
+                            max={maxPhotoSize}
+                            min={minPhotoSize}
+                            onChange={event => changeProductPhotoSize(event.currentTarget.valueAsNumber)}
+                            step={photoSizeStep}
+                            type="range"
+                            value={productPhotoSize}
+                          />
+                        </label>
                       </div>
                       <OrderImageGallery
                         ariaLabel="Product images"
                         variant="card"
+                        cardWidth={productPhotoSize}
                         images={order.productImages.map((image, index) => ({
                           id: image.id,
                           imageUrl: image.imageUrl,

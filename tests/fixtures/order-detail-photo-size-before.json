@@ -1,0 +1,99 @@
+{
+  "edits": {
+    "src/modules/orders/ui/OrderImageGallery.tsx": {
+      "beforeSha256": "65aea1ecb3e3505340a05756d9474580f7697525b6b1ca9785e768283a2ff6ce",
+      "afterSha256": "512878424660ce49db8967745d5bc7e38af0073ab35cc69251e7095510e66d8e",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": "import { useEffect, useState } from \"react\";\n"
+        },
+        {
+          "start": 16,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 23,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 72,
+          "count": 1,
+          "before": "        } ${variant === \"card\" ? styles.productImageGrid : \"\"}`}\n"
+        },
+        {
+          "start": 74,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/[id]/OrderDetailPage.tsx": {
+      "beforeSha256": "4b8ae686c6abffc0bd1d2d399aed6b90b62d816f56508e2c15246f461f24821c",
+      "afterSha256": "7737be59731f0daadf4e2e39947924af9aafce74616c7eba8bb9a88a3a568d97",
+      "inverse": [
+        {
+          "start": 153,
+          "count": 20,
+          "before": ""
+        },
+        {
+          "start": 183,
+          "count": 10,
+          "before": ""
+        },
+        {
+          "start": 542,
+          "count": 12,
+          "before": ""
+        },
+        {
+          "start": 558,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/[id]/orderDetail.module.css": {
+      "beforeSha256": "bb23de4d623af55cb7584073fb4b40c8414ca0edc4350b305ee63f1b64d42318",
+      "afterSha256": "e558de5847e70fddfe74eaad50e8168998c968c13fd3989ef6126830cd6feed5",
+      "inverse": [
+        {
+          "start": 164,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 173,
+          "count": 27,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/orders.module.css": {
+      "beforeSha256": "319e1845bdff9f98ca8158e0300d548d37f74eca127cab898c1a39744f8df1de",
+      "afterSha256": "fcd1c646b95974de18f7e521c2098115e38f72964a496cd211dd793f8450a379",
+      "inverse": [
+        {
+          "start": 128,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/order-seller-ui.test.mjs": {
+      "beforeSha256": "2023ac50aef6f53322a97ec54ac8da2fd2d29132cbbba240249d059eab7938f9",
+      "afterSha256": "a90c42ca26dbacaf989c630207cf170a8f3a00ff53f1ea4df9bbdae7dcf31af4",
+      "inverse": [
+        {
+          "start": 90,
+          "count": 50,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

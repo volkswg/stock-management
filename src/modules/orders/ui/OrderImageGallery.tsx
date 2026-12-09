@@ -3,7 +3,7 @@
 
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { Button, Modal, Typography } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 import { OrderImageCard, type OrderGalleryImage } from "./OrderImageCard";
 import styles from "./orders.module.css";
@@ -14,12 +14,14 @@ export type { OrderGalleryImage } from "./OrderImageCard";
 
 export function OrderImageGallery({
   ariaLabel,
+  cardWidth,
   images,
   showLabels = true,
   thumbnailSize = 96,
   variant = "plain",
 }: {
   ariaLabel: string;
+  cardWidth?: number;
   images: OrderGalleryImage[];
   showLabels?: boolean;
   thumbnailSize?: number;
@@ -68,8 +70,9 @@ export function OrderImageGallery({
       <section
         className={`${styles.productImages} ${
           showLabels ? "" : styles.productImagesCompact
-        } ${variant === "card" ? styles.productImageGrid : ""}`}
+        } ${variant === "card" ? styles.productImageGrid : ""} ${cardWidth ? styles.productImageSizedGrid : ""}`}
         aria-label={ariaLabel}
+        style={cardWidth ? { "--order-photo-card-width": `${cardWidth}px` } as CSSProperties : undefined}
       >
         {images.map((image, index) => (
           <OrderImageCard
