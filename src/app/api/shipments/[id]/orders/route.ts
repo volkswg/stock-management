@@ -22,6 +22,11 @@ async function POSTOperation(
     );
   }
 
+  const expectedShipmentId = body.expectedShipmentId;
+  if (expectedShipmentId !== undefined && !isValidId(expectedShipmentId)) {
+    return NextResponse.json({ error: "A valid current shipment ID is required." }, { status: 400 });
+  }
+
   try {
     const storage = createBusinessDatabase();
     const result = await linkOrderToShipment({
@@ -29,6 +34,7 @@ async function POSTOperation(
       shipmentId,
       orderId: body.orderId.trim(),
       createdBy: "web",
+      expectedShipmentId: expectedShipmentId?.trim(),
     });
 
     return NextResponse.json(result, { status: result.created ? 201 : 200 });
@@ -70,6 +76,7 @@ function getLinkErrorStatus(error: LinkOrderToShipmentError): number {
     case "order_not_found":
       return 404;
     case "order_already_linked":
+    case "shipment_link_changed":
     case "shipment_not_linkable":
       return 409;
   }

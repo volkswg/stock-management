@@ -131,16 +131,34 @@
   margin-top: 20px;
 }
 
-.shipmentStatus {
-  display: grid;
-  gap: 3px;
-  margin-bottom: 16px;
+.shipmentValue,
+.shipmentActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.shipmentValue {
+  margin-top: 4px;
+}
+
+.shipmentLink {
+  color: #157347;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+
+.shipmentActions {
+  flex: 0 0 auto;
 }
 
 .shipmentControls {
   display: flex;
   align-items: center;
   gap: 10px;
+  margin-top: 8px;
 }
 
 .shipmentSelect {

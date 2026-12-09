@@ -35,6 +35,13 @@ export class PostgresShipmentOrderLinkStore implements ShipmentOrderLinkStore {
     };
   }
 
+  async retireShipmentOrder(expected: ShipmentOrder, timestamp: string): Promise<boolean> {
+    const record = await this.storage.shipmentOrders.find(expected.id);
+    if (!record || record.shipmentId !== expected.shipmentId || record.orderId !== expected.orderId) return false;
+    await this.storage.shipmentOrders.update(record, { deletedAt: timestamp, updatedAt: timestamp });
+    return true;
+  }
+
   async appendShipmentOrder(shipmentOrder: ShipmentOrder): Promise<void> {
     await this.storage.shipmentOrders.insert({ id: shipmentOrder.id, shipmentId: shipmentOrder.shipmentId, orderId: shipmentOrder.orderId, createdAt: shipmentOrder.createdAt, updatedAt: shipmentOrder.updatedAt, deletedAt: shipmentOrder.deletedAt, createdBy: shipmentOrder.createdBy });
   }

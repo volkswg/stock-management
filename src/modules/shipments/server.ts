@@ -68,13 +68,15 @@ export async function linkOrderToShipment({
   shipmentId,
   orderId,
   createdBy,
+  expectedShipmentId,
 }: {
   storage: Storage;
   shipmentId: string;
   orderId: string;
   createdBy: string;
+  expectedShipmentId?: string;
 }): Promise<LinkOrderToShipmentResult> {
-  return await executeLinkOrderToShipment({ shipmentId, orderId, createdBy }, {
+  return await executeLinkOrderToShipment({ shipmentId, orderId, createdBy, expectedShipmentId }, {
     store: new PostgresShipmentOrderLinkStore(storage),
     now: () => new Date().toISOString(),
     createId: createSortableId,

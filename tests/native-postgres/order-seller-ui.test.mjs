@@ -138,3 +138,78 @@ test('invalid or blocked local storage cannot break the Order Detail slider',()=
  blocked.slider().props.onChange({currentTarget:{valueAsNumber:10000}});
  assert.equal(blocked.gallery('Product images').props.cardWidth,176);
 });
+
+function shipmentCard({linked=true,status='draft',reject=false}={}) {
+ const calls=[];
+ const current={id:'old/shipment',poNumber:'PO-001',carrier:'Carrier',status};
+ const next={id:'next/shipment',poNumber:'PO-002',carrier:'',status:'ready_to_ship'};
+ const picker={
+  listLinkableShipments:async()=>{calls.push(['list']);return {shipments:[current,next]};},
+  linkOrderToShipment:async(...args)=>{calls.push(['link',...args]);if(reject)throw Error('The linked shipment changed.');},
+ };
+ const h=componentHarness('src/modules/orders/ui/[id]/OrderDetailPage.tsx',{
+  load:(file,options)=>load(file,{...options,source:readFileSync(file,'utf8')+'\nexport { ShipmentLinkCard };'}),
+ });
+ h.mount(h.module.ShipmentLinkCard,{orderId:'order/123',currentShipmentId:linked?current.id:undefined,currentShipment:linked?current:undefined,shipmentPicker:picker});
+ return {
+  h,calls,current,next,
+  edit:()=>elements(h.render(),'Button').find(b=>b.props['aria-label']==='Edit linked shipment'),
+  button:name=>elements(h.render(),'Button').find(b=>b.props.children===name),
+  select:()=>elements(h.render(),'Select')[0],
+  link:()=>elements(h.render(),'a')[0],
+ };
+}
+test('linked shipment shows its encoded PO link in a new tab and only loads the picker on Edit',async()=>{
+ const x=shipmentCard();
+ assert.equal(x.select(),undefined);
+ assert.equal(x.link().props.children,'PO-001');
+ assert.equal(x.link().props.href,'/shipments/old%2Fshipment');
+ assert.equal(x.link().props.target,'_blank');
+ assert.equal(x.link().props.rel,'noopener noreferrer');
+ assert.deepEqual(x.calls,[]);
+ x.edit().props.onClick();assert.ok(x.select());await flush();
+ assert.equal(x.link(),undefined);
+ assert.equal(x.select().props.open,true);
+ assert.equal(x.select().props.value,x.current.id);
+ assert.deepEqual(plain(x.select().props.options.map(o=>o.value)),[x.current.id,x.next.id]);
+ assert.equal(x.button('Save link').props.disabled,true);
+ x.select().props.onChange(x.next.id);
+ x.button('Cancel').props.onClick();
+ assert.equal(x.link().props.children,'PO-001');
+ assert.equal(x.select(),undefined);
+ assert.deepEqual(x.calls,[['list']]);
+ x.edit().props.onClick();assert.ok(x.select());await flush();
+ assert.equal(x.select().props.value,x.current.id);
+ x.select().props.onChange(x.next.id);
+ await x.button('Save link').props.onClick();
+ assert.deepEqual(x.calls.at(-1),['link',x.next.id,'order/123',x.current.id]);
+ assert.equal(x.select(),undefined);
+ assert.equal(x.link().props.children,'PO-002');
+ assert.equal(x.link().props.href,'/shipments/next%2Fshipment');
+});
+
+test('an unlinked order starts with its picker and a rejected edit never changes the shown link',async()=>{
+ const fresh=shipmentCard({linked:false});
+ await flush();
+ assert.ok(fresh.select());assert.equal(fresh.link(),undefined);
+ fresh.select().props.onChange(fresh.next.id);
+ await fresh.button('Link order').props.onClick();
+ assert.deepEqual(fresh.calls.at(-1),['link',fresh.next.id,'order/123',undefined]);
+ assert.equal(fresh.link().props.children,'PO-002');
+ const rejected=shipmentCard({reject:true});
+ rejected.edit().props.onClick();await flush();
+ rejected.select().props.onChange(rejected.next.id);
+ await rejected.button('Save link').props.onClick();
+ assert.ok(rejected.select());
+ assert.ok(rejected.h.notifications.includes('The linked shipment changed.'));
+ rejected.button('Cancel').props.onClick();
+ assert.equal(rejected.link().props.children,'PO-001');
+});
+
+test('a shipment already in transit remains linked and its edit icon is disabled',()=>{
+ const x=shipmentCard({status:'shipping'});
+ assert.ok(x.edit().props.disabled);
+ assert.equal(x.link().props.children,'PO-001');
+ assert.equal(x.select(),undefined);
+ assert.deepEqual(x.calls,[]);
+});

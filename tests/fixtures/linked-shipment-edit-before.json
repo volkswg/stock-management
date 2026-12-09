@@ -1,0 +1,256 @@
+{
+  "edits": {
+    "src/app/api/shipments/[id]/orders/route.ts": {
+      "beforeSha256": "9844195d944a55b17f8c2027817a5355471c12d19dff4980ef48dc68455dc463",
+      "afterSha256": "dd06aa3241a78cca11816c20961f7b8bde51ccf2fc46ad823f50f9fe1e38f808",
+      "inverse": [
+        {
+          "start": 24,
+          "count": 5,
+          "before": ""
+        },
+        {
+          "start": 36,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 78,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/app/orders/[id]/OrderDetailClient.tsx": {
+      "beforeSha256": "f702aeddc0dc7ce8eddf5089a8be3d739819a3fdd76ddc8d57eeb6e200e5f7b7",
+      "afterSha256": "342ed9b7518987c64fd2dde8ea22c681cff6311cb036603631d10084cb15ba95",
+      "inverse": [
+        {
+          "start": 24,
+          "count": 2,
+          "before": "  async linkOrderToShipment(shipmentId, orderId) {\n    await linkOrderToShipment(shipmentId, orderId);\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/[id]/OrderDetailPage.tsx": {
+      "beforeSha256": "7737be59731f0daadf4e2e39947924af9aafce74616c7eba8bb9a88a3a568d97",
+      "afterSha256": "dac25ff989235ca68e787b1851bf6c387277d15bde73262b2eef90bad07facf8",
+      "inverse": [
+        {
+          "start": 991,
+          "count": 5,
+          "before": "  const linkedShipment = shipments.find(\n    (shipment) => shipment.id === linkedShipmentId,\n  );\n"
+        },
+        {
+          "start": 998,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 1005,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 1039,
+          "count": 1,
+          "before": "  }, [currentShipment, shipmentPicker, shipmentsRequestId]);\n"
+        },
+        {
+          "start": 1074,
+          "count": 1,
+          "before": "    if (!selectedShipmentId) {\n      return;\n    }\n"
+        },
+        {
+          "start": 1077,
+          "count": 1,
+          "before": "      await shipmentPicker.linkOrderToShipment(selectedShipmentId, orderId);\n"
+        },
+        {
+          "start": 1079,
+          "count": 3,
+          "before": "      messageApi.success(\"Order linked to shipment.\");\n"
+        },
+        {
+          "start": 1106,
+          "count": 28,
+          "before": "        <div className={styles.shipmentStatus}>\n          <Text type=\"secondary\">Current shipment</Text>\n          <Text strong>\n            {linkedShipment\n              ? formatShipmentLabel(linkedShipment)\n              : linkedShipmentId || \"Not linked\"}\n          </Text>\n        </div>\n"
+        },
+        {
+          "start": 1135,
+          "count": 1,
+          "before": "        <div className={styles.shipmentControls}>\n"
+        },
+        {
+          "start": 1138,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 1174,
+          "count": 21,
+          "before": "          <Button\n            disabled={\n              !selectedShipmentId || selectedShipmentId === linkedShipmentId\n            }\n            icon={<LinkOutlined />}\n            loading={shipmentLinking}\n            type=\"primary\"\n            onClick={handleLinkOrder}\n          >\n            Link order\n          </Button>\n        </div>\n"
+        },
+        {
+          "start": 1196,
+          "count": 1,
+          "before": "        {shipmentsError ? (\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/[id]/orderDetail.module.css": {
+      "beforeSha256": "e558de5847e70fddfe74eaad50e8168998c968c13fd3989ef6126830cd6feed5",
+      "afterSha256": "41b722b7907aaa62fba2a3dad56fef0d0a6af7489ee7f967d2d0a5afa18a6358",
+      "inverse": [
+        {
+          "start": 133,
+          "count": 21,
+          "before": ".shipmentStatus {\n  display: grid;\n  gap: 3px;\n  margin-bottom: 16px;\n"
+        },
+        {
+          "start": 160,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/[id]/shipment-picker-port.ts": {
+      "beforeSha256": "3ad44688e654286e7927c3443362ef1bb7f9712575b4475166df94e296f24b5e",
+      "afterSha256": "bf131b9ade3210a38920ade185b2c5fc40c2dbebbe3bceaedb8c30a32a27475a",
+      "inverse": [
+        {
+          "start": 15,
+          "count": 1,
+          "before": "  linkOrderToShipment(shipmentId: string, orderId: string): Promise<void>;\n"
+        }
+      ]
+    },
+    "src/modules/shipments/application/link-order-to-shipment.ts": {
+      "beforeSha256": "03b9a887072cf1b0beb5fbc30adcbca34cb1c5c86fb939ee6448a43d8523c23b",
+      "afterSha256": "efd644231416c9d389f21265635249b9fe3b2174ecb892671aa1017a2bb4d9bc",
+      "inverse": [
+        {
+          "start": 12,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 29,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 39,
+          "count": 1,
+          "before": "  { shipmentId, orderId, createdBy }: LinkOrderInput,\n"
+        },
+        {
+          "start": 57,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 63,
+          "count": 1,
+          "before": "  if (existingLink) {\n"
+        },
+        {
+          "start": 70,
+          "count": 7,
+          "before": "  const shipmentStatus = shipment.readStatus();\n  if (\n    shipmentStatus !== ShipmentStatus.Draft &&\n    shipmentStatus !== ShipmentStatus.ReadyToShip\n  ) {\n"
+        },
+        {
+          "start": 94,
+          "count": 5,
+          "before": ""
+        },
+        {
+          "start": 103,
+          "count": 11,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/shipments/application/ports/shipment-order-link-store.ts": {
+      "beforeSha256": "c96025d3abd179a02cbd4591775e3af518c6005df4902e2dfa5b1da42c18d861",
+      "afterSha256": "8947e43e2d38c25f0223d9cf37e0787f1eae93332e5babeb7176cfbb3f85c903",
+      "inverse": [
+        {
+          "start": 15,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/shipments/infrastructure/postgres/shipment-order-link-store.ts": {
+      "beforeSha256": "a8db916fa90753b45932dd0ab307392b98547dda0511de8fdf22c83121787e28",
+      "afterSha256": "3012c0263b84712c5f74dad41acd8501985a2c8e7d95a41cf16cc7ff5c691dc4",
+      "inverse": [
+        {
+          "start": 35,
+          "count": 7,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/shipments/server.ts": {
+      "beforeSha256": "7943f406603d9ae1acb17e26838f285079b73d70e1ba6a24bb7fb6aca1a1e4da",
+      "afterSha256": "a9c1c00a2f36882058045a4cecca202135dcf01895f2ee9d893f1b2f8f6e83c3",
+      "inverse": [
+        {
+          "start": 70,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 76,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 78,
+          "count": 1,
+          "before": "  return await executeLinkOrderToShipment({ shipmentId, orderId, createdBy }, {\n"
+        }
+      ]
+    },
+    "src/modules/shipments/ui/api.ts": {
+      "beforeSha256": "7aa8e27b7928a27637ad8fcc0480c4c471bd4deeee25b7c4c314a95f709eb379",
+      "afterSha256": "cde1f3e6ca5bed535d954d661c306518c6d4a32b1a35af29f0b481b07f2c55f6",
+      "inverse": [
+        {
+          "start": 172,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 182,
+          "count": 1,
+          "before": "      body: JSON.stringify({ orderId }),\n"
+        }
+      ]
+    },
+    "tests/native-postgres/order-seller-ui.test.mjs": {
+      "beforeSha256": "a90c42ca26dbacaf989c630207cf170a8f3a00ff53f1ea4df9bbdae7dcf31af4",
+      "afterSha256": "007a4c030757e6c7c13836aa4bc5170dfc07e4bf3174248fb202ee9c9306b220",
+      "inverse": [
+        {
+          "start": 140,
+          "count": 75,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/application.test.cjs": {
+      "beforeSha256": "ce6f0dcf6fe2ad78c76d39104c2bb403894bfe9fa66104f3eb05a032ff627ea3",
+      "afterSha256": "e06c1fa2695cce79eea611b7995ce36dcaf797dd33ffa50785bc6d6f60f01433",
+      "inverse": [
+        {
+          "start": 116,
+          "count": 48,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

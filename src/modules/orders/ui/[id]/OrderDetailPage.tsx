@@ -989,17 +989,21 @@ function ShipmentLinkCard({
   );
   const [selectOpen, setSelectOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const linkedShipment = shipments.find(
-    (shipment) => shipment.id === linkedShipmentId,
-  );
+  const [editingShipment, setEditingShipment] = useState(false);
+  const showPicker = !linkedShipmentId || editingShipment;
+  const linkedShipment = shipments.find(shipment => shipment.id === linkedShipmentId)
+    ?? (currentShipment?.id === linkedShipmentId ? currentShipment : undefined);
+  const canEditLink = !linkedShipment || linkedShipment.status === "draft" || linkedShipment.status === "ready_to_ship";
 
   useEffect(() => {
+    if (!showPicker) return;
     const controller = new AbortController();
 
     shipmentPicker.listLinkableShipments({
       signal: controller.signal,
     })
       .then((response) => {
+        if (controller.signal.aborted) return;
         const remoteShipments = response.shipments.map((shipment) => ({
           id: shipment.id,
           poNumber: shipment.poNumber,
@@ -1033,7 +1037,7 @@ function ShipmentLinkCard({
       });
 
     return () => controller.abort();
-  }, [currentShipment, shipmentPicker, shipmentsRequestId]);
+  }, [currentShipment, shipmentPicker, shipmentsRequestId, showPicker]);
 
   const handleCreateShipment = async ({
     poNumber,
@@ -1068,14 +1072,14 @@ function ShipmentLinkCard({
   };
 
   const handleLinkOrder = async (): Promise<void> => {
-    if (!selectedShipmentId) {
-      return;
-    }
+    if (shipmentLinking || !selectedShipmentId || selectedShipmentId === linkedShipmentId) return;
     setShipmentLinking(true);
     try {
-      await shipmentPicker.linkOrderToShipment(selectedShipmentId, orderId);
+      await shipmentPicker.linkOrderToShipment(selectedShipmentId, orderId, linkedShipmentId);
       setLinkedShipmentId(selectedShipmentId);
-      messageApi.success("Order linked to shipment.");
+      setEditingShipment(false);
+      setSelectOpen(false);
+      messageApi.success(linkedShipmentId ? "Linked shipment updated." : "Order linked to shipment.");
     } catch (linkError) {
       messageApi.error(
         linkError instanceof Error
@@ -1100,18 +1104,40 @@ function ShipmentLinkCard({
     <>
       {messageContextHolder}
       <Card className={styles.shipmentCard} title="Shipment">
-        <div className={styles.shipmentStatus}>
-          <Text type="secondary">Current shipment</Text>
-          <Text strong>
-            {linkedShipment
-              ? formatShipmentLabel(linkedShipment)
-              : linkedShipmentId || "Not linked"}
-          </Text>
-        </div>
+        <Text type="secondary">Current shipment</Text>
+        {!showPicker && linkedShipmentId ? (
+          <div className={styles.shipmentValue}>
+            <a
+              className={styles.shipmentLink}
+              href={`/shipments/${encodeURIComponent(linkedShipmentId)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {linkedShipment?.poNumber || linkedShipmentId}
+            </a>
+            <Button
+              aria-label="Edit linked shipment"
+              title={canEditLink ? "Edit linked shipment" : "Only draft or ready-to-ship shipments can be changed"}
+              disabled={!canEditLink}
+              icon={<EditOutlined />}
+              type="text"
+              onClick={() => {
+                setSelectedShipmentId(linkedShipmentId);
+                setShipmentsError(undefined);
+                setShipmentsLoading(true);
+                setEditingShipment(true);
+                setSelectOpen(true);
+              }}
+            />
+            {linkedShipment?.carrier ? <Text type="secondary">{linkedShipment.carrier}</Text> : null}
+          </div>
+        ) : !linkedShipmentId ? <div className={styles.shipmentValue}><Text strong>Not linked</Text></div> : null}
 
-        <div className={styles.shipmentControls}>
+        {showPicker ? <div className={styles.shipmentControls}>
           <Select
             aria-label="Select shipment"
+            autoFocus={editingShipment}
+            disabled={shipmentLinking}
             className={styles.shipmentSelect}
             loading={shipmentsLoading}
             open={selectOpen}
@@ -1146,20 +1172,29 @@ function ShipmentLinkCard({
             onChange={setSelectedShipmentId}
             onOpenChange={setSelectOpen}
           />
-          <Button
-            disabled={
-              !selectedShipmentId || selectedShipmentId === linkedShipmentId
-            }
-            icon={<LinkOutlined />}
-            loading={shipmentLinking}
-            type="primary"
-            onClick={handleLinkOrder}
-          >
-            Link order
-          </Button>
-        </div>
+          <div className={styles.shipmentActions}>
+            <Button
+              disabled={!selectedShipmentId || selectedShipmentId === linkedShipmentId}
+              icon={<LinkOutlined />}
+              loading={shipmentLinking}
+              type="primary"
+              onClick={handleLinkOrder}
+            >
+              {editingShipment ? "Save link" : "Link order"}
+            </Button>
+            {editingShipment ? (
+              <Button disabled={shipmentLinking} onClick={() => {
+                setSelectedShipmentId(linkedShipmentId);
+                setSelectOpen(false);
+                setEditingShipment(false);
+              }}>
+                Cancel
+              </Button>
+            ) : null}
+          </div>
+        </div> : null}
 
-        {shipmentsError ? (
+        {showPicker && shipmentsError ? (
           <Alert
             action={
               <Button

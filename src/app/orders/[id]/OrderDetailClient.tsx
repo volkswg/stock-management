@@ -22,8 +22,8 @@ const shipmentPicker: OrderShipmentPickerPort = {
     });
   },
   createShipmentMaster,
-  async linkOrderToShipment(shipmentId, orderId) {
-    await linkOrderToShipment(shipmentId, orderId);
+  async linkOrderToShipment(shipmentId, orderId, expectedShipmentId) {
+    await linkOrderToShipment(shipmentId, orderId, expectedShipmentId);
   },
 };
 

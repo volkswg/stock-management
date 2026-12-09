@@ -13,5 +13,5 @@ export interface OrderShipmentPickerPort {
     poNumber: string;
     carrier?: string;
   }): Promise<{ shipment: PickerShipment }>;
-  linkOrderToShipment(shipmentId: string, orderId: string): Promise<void>;
+  linkOrderToShipment(shipmentId: string, orderId: string, expectedShipmentId?: string): Promise<void>;
 }
