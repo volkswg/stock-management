@@ -1,6 +1,7 @@
-import type { Product, ProductInput } from '../../contracts';
+import type { Product, ProductCataloguePage, ProductInput } from '../../contracts';
 export interface ProductStore {
   search(query:string):Promise<Product[]>;
+  searchPage(query:string,after:string|null):Promise<ProductCataloguePage>;
   similar(input:ProductInput):Promise<Product[]>;
   find(id:string):Promise<Product|undefined>;
   mediaExists(id:string):Promise<boolean>;

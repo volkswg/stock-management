@@ -341,3 +341,38 @@ test('bulk destination is one guarded, retry-safe edit of selected undelivered i
  await owner.query('REVOKE UPDATE ("toLocationId") ON stock_operational.movement_details FROM stock_runtime');
  assert.equal((await json(get(),200)).available,false);
 });
+
+test('Movement product search pages through matching active products in stable timestamp and ID order',async()=>{
+ const prefix='UAT-PICKER-%';
+ const candidates=(await owner.query(`
+  INSERT INTO stock_operational.products("productCode","productName",variant,"createdAt","deletedAt")
+  SELECT $1||i,'Synthetic catalogue result',i::text,'2026-12-08T00:00:00Z'::timestamptz+
+    CASE WHEN i%2=0 THEN interval '1 microsecond' ELSE interval '0' END,
+    CASE WHEN i IN (7,36,65) THEN now() END
+  FROM generate_series(1,68) i
+  RETURNING id::text,variant,"deletedAt"
+ `,[prefix])).rows;
+ await owner.query(`INSERT INTO stock_operational.products("productCode","productName") VALUES ('UAT-PICKER-NO-MATCH','Do not match literal percent')`);
+ const valid=candidates.filter(row=>row.deletedAt===null).sort((a,b)=>{
+  const av=Number(a.variant),bv=Number(b.variant);
+  return (av%2)-(bv%2)||bv-av;
+ }).map(row=>row.id);
+ const list=require('../../src/app/api/products/route.ts');
+ const base='/api/products?q='+encodeURIComponent(prefix.toLowerCase());
+ const page=async (after='')=>json(list.GET(request(base+'&paged=1'+after)),200);
+ const first=await page();
+ assert.deepEqual(first.products.map(row=>row.id),valid.slice(0,30));
+ assert.equal(first.nextCursor,valid[29]);
+ const legacy=await json(list.GET(request(base)),200);
+ assert.deepEqual(legacy,{products:first.products,stockEditRows:[]});
+ // An archived boundary still anchors the next result page.
+ await owner.query('UPDATE stock_operational.products SET "deletedAt"=now() WHERE id=$1',[first.nextCursor]);
+ const second=await page('&after='+first.nextCursor);
+ assert.deepEqual(second.products.map(row=>row.id),valid.slice(30,60));
+ assert.equal(second.nextCursor,valid[59]);
+ const third=await page('&after='+second.nextCursor);
+ assert.deepEqual(third.products.map(row=>row.id),valid.slice(60));
+ assert.equal(third.nextCursor,null);
+ await json(list.GET(request(base+'&paged=1&after=9223372036854775808')),400);
+ assert.deepEqual(await json(list.GET(request('/api/products?paged=1&q=UAT-PICKER-NO-SUCH-PRODUCT')),200),{products:[],nextCursor:null,stockEditRows:[]});
+});

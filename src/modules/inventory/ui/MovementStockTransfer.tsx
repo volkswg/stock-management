@@ -1,9 +1,9 @@
 'use client';
 
-import {useEffect,useId,useRef,useState} from 'react';
+import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {PictureOutlined} from '@ant-design/icons';
 import {Alert,Button,Image,Input,Modal,Popconfirm,Select,Space,Tag,Typography} from 'antd';
-import {searchCatalogue} from '@/modules/products/browser';
+import {searchCataloguePage} from '@/modules/products/browser';
 import type {Product} from '@/modules/products/contracts';
 import type {MovementAIResult} from '../movement-ai-contracts';
 import type {TransferCommand, TransferReview} from '../transfer-contracts';
@@ -15,6 +15,9 @@ import styles from './movementProductPicker.module.css';
 const message=(error:unknown)=>error instanceof Error?error.message:'Could not load stock transfer.';
 const comparisonPhotoHeight='var(--movement-comparison-photo-height)';
 type ProductOption={value:string;label:string;photo:string};
+type ProductChoice=Pick<Product,'id'|'productCode'|'productName'|'variant'|'imageUrl'>;
+type SearchSession={controller:AbortController;query:string;cursor:string|null;loaded:boolean;busy:boolean;failed:boolean};
+const productLabel=(product:ProductChoice)=>[product.productCode,product.productName,product.variant].filter(Boolean).join(' · ');
 
 function ProductOptionPhoto({source}:{source:string}) {
   const [failed,setFailed]=useState(false);
@@ -33,24 +36,59 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
 }) {
   const identifying=purpose==='identify';
   const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[review,setReview]=useState<TransferReview>();
-  const [options,setOptions]=useState<Product[]>([]),[query,setQuery]=useState(''),[choice,setChoice]=useState<string>();
+  const [options,setOptions]=useState<Product[]>([]),[query,setQuery]=useState(''),[choice,setChoice]=useState<ProductChoice>();
   const [pending,setPending]=useState(false),[error,setError]=useState(''),[searchError,setSearchError]=useState(''),[note,setNote]=useState('');
   const [aiEnabled,setAIEnabled]=useState(false),[aiBusy,setAIBusy]=useState(false),[aiError,setAIError]=useState('');
   const [aiResult,setAIResult]=useState<MovementAIResult>();
+  const [searchBusy,setSearchBusy]=useState(false);
+  const search=useRef<SearchSession|null>(null);
   const aiFlight=useRef<AbortController|null>(null);
   const flight=useRef(false);
   const pickerId=useId();
   const path=transferPath(master,item);
+  const loadProducts=useCallback(async (session:SearchSession,retry=false)=>{
+    const {controller,query,cursor,loaded}=session;
+    if(controller.signal.aborted||session.busy||(loaded&&cursor===null)||(session.failed&&!retry))return;
+    session.busy=true;session.failed=false;setSearchBusy(true);setSearchError('');
+    try {
+      const page=await searchCataloguePage(query,cursor,{signal:controller.signal});
+      if(controller.signal.aborted)return;
+      session.cursor=page.nextCursor??null;session.loaded=true;
+      setOptions(previous=>{
+        const current=loaded?previous:[];
+        const seen=new Set(current.map(product=>product.id));
+        const next=page.products.filter(product=>{
+          if(product.deletedAt||seen.has(product.id))return false;
+          seen.add(product.id);return true;
+        });
+        return [...current,...next];
+      });
+    }catch(error){
+      if(!controller.signal.aborted){session.failed=true;setSearchError(message(error));}
+    }finally{
+      session.busy=false;
+      if(!controller.signal.aborted)setSearchBusy(false);
+    }
+  },[]);
+
   useEffect(()=>{
     if(!identifying||!open||pending)return;
-    const controller=new AbortController();
-    const timer=setTimeout(()=>{
-      void searchCatalogue(query,{signal:controller.signal}).then(result=>{
-        if(!controller.signal.aborted){setOptions(result.products.filter(p=>!p.deletedAt));setSearchError('');}
-      }).catch(error=>{if(!controller.signal.aborted)setSearchError(message(error));});
-    },query?220:0);
-    return ()=>{clearTimeout(timer);controller.abort();};
-  },[identifying,open,pending,query]);
+    const session:SearchSession={controller:new AbortController(),query,cursor:null,loaded:false,busy:false,failed:false};
+    search.current=session;
+    const timer=setTimeout(()=>void loadProducts(session),query?220:0);
+    return ()=>{clearTimeout(timer);session.controller.abort();search.current=null;};
+  },[identifying,open,pending,query,loadProducts]);
+
+  function changeSearch(value:string) {
+    if(value===query)return;
+    search.current?.controller.abort();
+    setOptions([]);setSearchError('');setSearchBusy(false);setQuery(value);
+  }
+
+  function openReview() {
+    setQuery('');setOptions([]);setSearchError('');setSearchBusy(false);
+    setOpen(true);void load();
+  }
 
   const aiPath=`/api/movements/${encodeURIComponent(master)}/items/${encodeURIComponent(item)}/product-suggestion`;
   useEffect(()=>{
@@ -98,7 +136,7 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
     try{
       const current=mode==='retry'?await retryTransfer(path):await saveTransfer(path,{
         mode,revision:review!.revision,expectedPostingId:review!.last?.id??null,
-        ...(mode==='link'?{productId:choice}:mode==='reverse'?{note}:{}),
+        ...(mode==='link'?{productId:choice?.id}:mode==='reverse'?{note}:{}),
       });
       setReview(current.review);setChoice(undefined);setNote('');setPending(false);
       onChanged(identifying);
@@ -113,11 +151,11 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
   const enough=validQty&&review?.available!==null&&review?.available!==undefined&&BigInt(review.available)>=BigInt(review.quantity);
   const canPost=!disabled&&!busy&&!!review?.delivered&&review.eligibleRoute&&!!review.productId&&enough;
   const pickerOptions=[...(aiResult?.suggestions??[]),...options.filter(product=>!aiResult?.suggestions.some(match=>match.id===product.id))];
-  const selected=pickerOptions.find(product=>product.id===choice);
+  const selected=choice;
   const expandedCompare=identifying&&!pending&&!!review&&!!selected;
   const buttonLabel=identifying?(linkedLabel?'Change product':'Identify product'):'Stock transfer';
   return <>
-    <Button disabled={disabled} type={identifying&&!linkedLabel?'primary':'default'} onClick={()=>{setOpen(true);void load();}}>{buttonLabel}</Button>
+    <Button disabled={disabled} type={identifying&&!linkedLabel?'primary':'default'} onClick={openReview}>{buttonLabel}</Button>
     <Modal title={identifying?'Identify product':'Stock transfer'} open={open} width={expandedCompare?880:undefined}
       onCancel={()=>{if(!busy)setOpen(false);}} closable={!busy} footer={null}>
       <Space orientation="vertical" style={{width:'100%'}}>
@@ -129,16 +167,27 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
             <label htmlFor={pickerId}>Product Master</label>
             <div className={styles.pickerControls}>
               <Select<string,ProductOption> id={pickerId} className={styles.pickerSelect} aria-label="Product Master"
-                showSearch={{filterOption:false,onSearch:setQuery}} value={choice}
+                showSearch={{filterOption:false,onSearch:changeSearch}} value={choice?.id}
+                labelRender={({label})=>choice?productLabel(choice):label}
+                loading={searchBusy}
+                onPopupScroll={({currentTarget})=>{
+                  const {scrollHeight,scrollTop,clientHeight}=currentTarget;
+                  if(search.current?.loaded&&scrollHeight-scrollTop-clientHeight<=48)void loadProducts(search.current);
+                }}
                 disabled={busy||disabled} placeholder="Search products"
                 virtual={false} listHeight={240} popupMatchSelectWidth={false}
                 classNames={{popup:{root:styles.pickerPopup}}}
-                options={pickerOptions.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' · '),photo:drivePhotoPreview(product.imageUrl,96).preview}))}
+                popupRender={menu=><>{menu}{searchError?<div className={styles.searchFailure}>
+                  <Typography.Text type="danger" role="status">{searchError}</Typography.Text>
+                  <Button size="small" onMouseDown={event=>event.preventDefault()}
+                    onClick={()=>{if(search.current)void loadProducts(search.current,true);}}>Retry products</Button>
+                </div>:null}</>}
+                options={pickerOptions.map(product=>({value:product.id,label:productLabel(product),photo:drivePhotoPreview(product.imageUrl,96).preview}))}
                 optionRender={({data})=><span className={styles.option}>
                   <ProductOptionPhoto key={data.photo} source={data.photo}/>
                   <span className={styles.label}>{data.label}</span>
                 </span>}
-                onChange={setChoice}/>
+                onChange={value=>setChoice(pickerOptions.find(product=>product.id===value))}/>
               {aiEnabled&&requestPhoto?<Button className={styles.pickerSuggest} onClick={()=>void suggest()}
                 loading={aiBusy} disabled={busy||disabled}>Suggest with AI</Button>:null}
             </div>
@@ -149,9 +198,9 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
               {aiResult?<>
                 {aiResult.suggestions.length ? <div className={styles.aiCandidates} aria-label="Suggested products">
                   {aiResult.suggestions.map(candidate=>{
-                    const label=[candidate.productCode,candidate.productName,candidate.variant].filter(Boolean).join(' · ');
-                    return <Button key={candidate.id} aria-pressed={choice===candidate.id} disabled={busy||disabled}
-                      onClick={()=>setChoice(candidate.id)}>
+                    const label=productLabel(candidate);
+                    return <Button key={candidate.id} aria-pressed={choice?.id===candidate.id} disabled={busy||disabled}
+                      onClick={()=>setChoice(candidate)}>
                       <ProductOptionPhoto source={drivePhotoPreview(candidate.imageUrl,96).preview}/>
                       <span>{label}</span>
                     </Button>;
@@ -163,7 +212,6 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
                 </Typography.Text>
               </>:null}
             </div>:null}
-            {searchError?<Alert type="error" showIcon title={searchError}/>:null}
           </>:<Alert type="info" showIcon title="Reverse the transfer to change the product."/>}
           <div className={styles.comparison} data-expanded={expandedCompare} role="group" aria-label="Photo comparison">
             <div><Typography.Text strong>Request photo</Typography.Text>
@@ -173,7 +221,7 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
               {selected?.imageUrl?<ProductReferencePhoto key={selected.id+':'+selected.imageUrl} source={selected.imageUrl} height={comparisonPhotoHeight}/>:
                 <div><Typography.Text type="secondary">{selected?'No product photo':review.productLabel??'Select a product'}</Typography.Text></div>}</div>
           </div>
-          {!posted?<Button type="primary" loading={busy} disabled={!choice||choice===review.productId||disabled} onClick={()=>void command('link')}>Link product</Button>:null}
+          {!posted?<Button type="primary" loading={busy} disabled={!choice||choice.id===review.productId||disabled} onClick={()=>void command('link')}>Link product</Button>:null}
         </>:null}
         {!pending&&review&&!identifying?<>
           <Typography.Text strong>{review.from??'Unmapped source'} → {review.to??'Unmapped destination'}</Typography.Text>

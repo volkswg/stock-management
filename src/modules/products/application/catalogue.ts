@@ -1,9 +1,14 @@
 import type { ProductCreateInput } from '../contracts';
 import type { ProductStore } from './ports/catalogue';
 import { ProductError,productInput,productId,revision } from '../domain/validation';
+function searchTerm(query:string) {
+  if(query.length>200)throw new ProductError('Search is too long.');
+  return query.trim();
+}
 export function catalogue(store:ProductStore) {
   return {
-    search(query:string) { if(query.length>200)throw new ProductError('Search is too long.'); return store.search(query.trim()); },
+    search(query:string) { return store.search(searchTerm(query)); },
+    searchPage(query:string,after:string|null) { return store.searchPage(searchTerm(query),after===null?null:productId(after)); },
     async find(id:string) { return store.find(productId(id)); },
     async create(input:ProductCreateInput) {
       const fields=productInput(input);

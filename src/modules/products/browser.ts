@@ -1,4 +1,4 @@
-import type {Product, ProductInput} from './contracts';
+import type {Product, ProductCataloguePage, ProductInput} from './contracts';
 type Pending = { version: 1; key: string; body: string; method: string; path: string; scope: string };
 const prefix = 'stock-product-catalogue-pending:v1:';
 const inFlight = new Map<string, { body: string; promise: Promise<unknown> }>();
@@ -24,6 +24,8 @@ async function json<T>(path: string, signal?: AbortSignal): Promise<T> {
   return value;
 }
 export const searchCatalogue = (query: string, {signal}: {signal?: AbortSignal} = {}) => json<{ products: Product[] }>('/api/products?q=' + encodeURIComponent(query), signal);
+export const searchCataloguePage = (query: string, after: string | null, {signal}: {signal?: AbortSignal} = {}) =>
+  json<ProductCataloguePage>('/api/products?paged=1&q=' + encodeURIComponent(query) + (after===null?'':'&after=' + encodeURIComponent(after)), signal);
 export const readCatalogueProduct = (id: string) => json<{ product: Product }>('/api/products/' + encodeURIComponent(id));
 async function send<T>(path: string, method: string, body: string, scope: string): Promise<T> {
   const existing = pendingCatalogueRequest(scope);

@@ -1,0 +1,198 @@
+{
+  "edits": {
+    "src/app/api/products/route.ts": {
+      "afterSha256": "0dc59848d9132e4b932d8600dcdf8cd4d2028f0b1a447e7ceef3e8189f3794f1",
+      "beforeSha256": "60afd6daaed03b64ad317eee46352577803577bd26b986af90110d22a6a38ab6",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 6,
+          "before": " try{return Response.json({products:await createProductCatalogue().search(new URL(request.url).searchParams.get('q')||'')});}\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/MovementStockTransfer.tsx": {
+      "afterSha256": "103759f3092506c40d00bf5cd4632d5cdcf1d22c2b248c0b03b5cc0756a67422",
+      "beforeSha256": "32ea0452a3f3ab86e8a3f4ccb4414d3fc363a5ab49b24265a45796a5399ab7fc",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 1,
+          "before": "import {useEffect,useId,useRef,useState} from 'react';\n"
+        },
+        {
+          "start": 5,
+          "count": 1,
+          "before": "import {searchCatalogue} from '@/modules/products/browser';\n"
+        },
+        {
+          "start": 17,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 38,
+          "count": 1,
+          "before": "  const [options,setOptions]=useState<Product[]>([]),[query,setQuery]=useState(''),[choice,setChoice]=useState<string>();\n"
+        },
+        {
+          "start": 42,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 48,
+          "count": 25,
+          "before": ""
+        },
+        {
+          "start": 75,
+          "count": 16,
+          "before": "    const controller=new AbortController();\n    const timer=setTimeout(()=>{\n      void searchCatalogue(query,{signal:controller.signal}).then(result=>{\n        if(!controller.signal.aborted){setOptions(result.products.filter(p=>!p.deletedAt));setSearchError('');}\n      }).catch(error=>{if(!controller.signal.aborted)setSearchError(message(error));});\n    },query?220:0);\n    return ()=>{clearTimeout(timer);controller.abort();};\n  },[identifying,open,pending,query]);\n"
+        },
+        {
+          "start": 138,
+          "count": 1,
+          "before": "        ...(mode==='link'?{productId:choice}:mode==='reverse'?{note}:{}),\n"
+        },
+        {
+          "start": 153,
+          "count": 1,
+          "before": "  const selected=pickerOptions.find(product=>product.id===choice);\n"
+        },
+        {
+          "start": 157,
+          "count": 1,
+          "before": "    <Button disabled={disabled} type={identifying&&!linkedLabel?'primary':'default'} onClick={()=>{setOpen(true);void load();}}>{buttonLabel}</Button>\n"
+        },
+        {
+          "start": 169,
+          "count": 7,
+          "before": "                showSearch={{filterOption:false,onSearch:setQuery}} value={choice}\n"
+        },
+        {
+          "start": 179,
+          "count": 6,
+          "before": "                options={pickerOptions.map(product=>({value:product.id,label:[product.productCode,product.productName,product.variant].filter(Boolean).join(' · '),photo:drivePhotoPreview(product.imageUrl,96).preview}))}\n"
+        },
+        {
+          "start": 189,
+          "count": 1,
+          "before": "                onChange={setChoice}/>\n"
+        },
+        {
+          "start": 200,
+          "count": 3,
+          "before": "                    const label=[candidate.productCode,candidate.productName,candidate.variant].filter(Boolean).join(' · ');\n                    return <Button key={candidate.id} aria-pressed={choice===candidate.id} disabled={busy||disabled}\n                      onClick={()=>setChoice(candidate.id)}>\n"
+        },
+        {
+          "start": 214,
+          "count": 0,
+          "before": "            {searchError?<Alert type=\"error\" showIcon title={searchError}/>:null}\n"
+        },
+        {
+          "start": 223,
+          "count": 1,
+          "before": "          {!posted?<Button type=\"primary\" loading={busy} disabled={!choice||choice===review.productId||disabled} onClick={()=>void command('link')}>Link product</Button>:null}\n"
+        }
+      ]
+    },
+    "src/modules/inventory/ui/movementProductPicker.module.css": {
+      "afterSha256": "5d5e72cfeb1072250c8b10f08d98dba6e46a00629868adc010b5282c8e073e1d",
+      "beforeSha256": "05240b9d6989c1496ceb89eedcd288583b1d757e8463205648a8fbdb6a225f23",
+      "inverse": [
+        {
+          "start": 26,
+          "count": 8,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/products/application/catalogue.ts": {
+      "afterSha256": "7e917cc206ce5535c6cb1b9edd90b8fc455e888ed0d1b3cb21500294a5d21f25",
+      "beforeSha256": "fb8e967748b2a22c40c7468e11b41cce662ff417a4c163c433fd8698f06ed135",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 9,
+          "count": 2,
+          "before": "    search(query:string) { if(query.length>200)throw new ProductError('Search is too long.'); return store.search(query.trim()); },\n"
+        }
+      ]
+    },
+    "src/modules/products/application/ports/catalogue.ts": {
+      "afterSha256": "07d2a99a2dff8ef3aa8a4f5fd6d8082657f7ed09575dc7c2a798ea8faca6d56e",
+      "beforeSha256": "9cf493ebcd87638cc2338bdb96b222c7c4596e2d15db71c0586fde3655393b0f",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 1,
+          "before": "import type { Product, ProductInput } from '../../contracts';\n"
+        },
+        {
+          "start": 3,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/products/browser.ts": {
+      "afterSha256": "0ee2656fb609c7a324c5e67132a0a18015bb72c3b43c777b67223769a4edb7a9",
+      "beforeSha256": "4826320f24ba11cd2754f7f6a00cb36afa9cc2b9b6ef194cf13e699c3e95464e",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 1,
+          "before": "import type {Product, ProductInput} from './contracts';\n"
+        },
+        {
+          "start": 26,
+          "count": 2,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/products/contracts.ts": {
+      "afterSha256": "16b38df876a296bcf7278b353f6289f3136830506bee4e1757f54f3b91fbbf88",
+      "beforeSha256": "25d7869d285aa42af07a87cc69f02ac8cb51214c7f6f9adadbbd38764dfac808",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/products/infrastructure/postgres/catalogue.ts": {
+      "afterSha256": "c120480c35a9eb822a44b8337301145180ba700410626ee1465020c4dd98724b",
+      "beforeSha256": "20da6edb1a41c2c271a8125ddcd1625e6593e80a792be49e572ab7d085739556",
+      "inverse": [
+        {
+          "start": 11,
+          "count": 7,
+          "before": " async search(query:string) {\n"
+        },
+        {
+          "start": 22,
+          "count": 3,
+          "before": "  return (await currentTransaction().query<Product>(select+` WHERE p.\"deletedAt\" IS NULL${scope} AND (lower(p.\"productCode\") LIKE lower($1) ESCAPE '\\\\' OR lower(p.\"productName\") LIKE lower($1) ESCAPE '\\\\') ORDER BY p.\"createdAt\" DESC,p.id DESC LIMIT 30`,[pattern])).rows;\n"
+        }
+      ]
+    },
+    "tools/stock-transfers/postgres.test.cjs": {
+      "afterSha256": "5bca94689a5a464b44bf0c5861e5fac40d693ff141a6af5395faffdf8d0d6978",
+      "beforeSha256": "a5959f172c2fd8408466a793af6506c4adcd31f8b92c8a31173fa059a382af89",
+      "inverse": [
+        {
+          "start": 343,
+          "count": 35,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
