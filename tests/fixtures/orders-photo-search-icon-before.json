@@ -1,0 +1,109 @@
+{
+  "edits": {
+    "src/modules/orders/ui/OrderListImageSearch.tsx": {
+      "beforeSha256": "d61ba690b5bb71207ec778444e870b4082a6eb814c3cee87bc97c731c0310b07",
+      "afterSha256": "29acd91d57d05632824a4494a44d806e648454a5933df1559d755e320ca865d0",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 0,
+          "before": "import { PictureOutlined } from \"@ant-design/icons\";\n"
+        },
+        {
+          "start": 104,
+          "count": 9,
+          "before": ""
+        },
+        {
+          "start": 116,
+          "count": 1,
+          "before": "  if (!lookup.enabled) return null;\n  return <div>\n"
+        },
+        {
+          "start": 122,
+          "count": 3,
+          "before": "    <Button icon={<PictureOutlined/>} onClick={() => file.current?.click()}>Search by photo</Button>\n  </div>;\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderListPage.tsx": {
+      "beforeSha256": "4b50b18e1a050ac5d9d40e64ec387333eea7ceea3823ef2b78e6884f14f5dbfc",
+      "afterSha256": "2d1a1043d39253131c2c909b30e9f737a20cc3690162ba7568b05601fe66fa2e",
+      "inverse": [
+        {
+          "start": 248,
+          "count": 1,
+          "before": "                className={styles.searchInput}\n"
+        },
+        {
+          "start": 250,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 259,
+          "count": 0,
+          "before": "              <OrderImageSearchButton lookup={imageSearch}/>\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/orderListImageSearch.module.css": {
+      "beforeSha256": "80d6542928ba1a37ff2b19dc097058aa07b3418f16ebe7b99ae4a0c7e53fa5a5",
+      "afterSha256": "4f333c67300f6599b9f2a9d064c74fc848fdb3d289b9fc39e9e79c2dd04f6dd3",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 34,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/orders.module.css": {
+      "beforeSha256": "39c78084366bd1f64cfe08e34bea4d618ef1eebe830957f771f7bed9883b5e5a",
+      "afterSha256": "319e1845bdff9f98ca8158e0300d548d37f74eca127cab898c1a39744f8df1de",
+      "inverse": [
+        {
+          "start": 70,
+          "count": 6,
+          "before": ""
+        }
+      ]
+    },
+    "tools/order-list/responsive-browser.cjs": {
+      "beforeSha256": "5c221e032cac74fcecb503408cc93e8d792612d685fc6f81e04cf1b21e3e9a93",
+      "afterSha256": "d4601bf528b273c45bd066615a5599b23ba90c9be8adb20cf8d0984ea9370f12",
+      "inverse": [
+        {
+          "start": 53,
+          "count": 1,
+          "before": "  const reads = [], writes = [], photos = [], unexpected = [], errors = [];\n"
+        },
+        {
+          "start": 77,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 118,
+          "count": 10,
+          "before": ""
+        },
+        {
+          "start": 146,
+          "count": 17,
+          "before": ""
+        },
+        {
+          "start": 340,
+          "count": 29,
+          "before": ""
+        },
+        {
+          "start": 373,
+          "count": 1,
+          "before": "    console.log(`PASS ${browser.browserType().name()} ${width}px Orders center crop, full previews, delivery controls, filters and pagination`);\n"
+        }
+      ]
+    }
+  }
+}

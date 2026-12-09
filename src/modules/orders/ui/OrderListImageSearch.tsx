@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { PictureOutlined } from "@ant-design/icons";
 import { Alert, Button, Image, Space, Spin, Typography } from "antd";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 import { maxOrderSearchImageBytes, type OrderImageMatch } from "../order-image-search-contract";
@@ -103,18 +102,27 @@ export function useOrderImageSearch() {
 }
 
 type Lookup = ReturnType<typeof useOrderImageSearch>;
+const photoSearchLabel = "Search by photo";
+const photoSearchIcon = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <path d="M3 9V7a3 3 0 0 1 3-3h2l1.5-1.5h5L16 4h2a3 3 0 0 1 3 3v2M3 15v2a3 3 0 0 0 3 3h3" />
+    <circle cx="12" cy="11.75" r="3.15" />
+    <circle cx="18.5" cy="17.75" r="1.65" fill="currentColor" stroke="none" />
+  </svg>
+);
 
 export function OrderImageSearchButton({lookup}: {lookup:Lookup}) {
   const file = useRef<HTMLInputElement>(null);
-  if (!lookup.enabled) return null;
-  return <div>
+  return <>
     <input type="file" hidden accept="image/*" ref={file} onChange={event => {
       const chosen = event.currentTarget.files?.[0];
       event.currentTarget.value = "";
       if (chosen) void lookup.search(chosen);
     }}/>
-    <Button icon={<PictureOutlined/>} onClick={() => file.current?.click()}>Search by photo</Button>
-  </div>;
+    <button type="button" className={styles.searchButton} aria-label={photoSearchLabel} title={photoSearchLabel}
+      onClick={() => file.current?.click()}>{photoSearchIcon}</button>
+  </>;
 }
 
 export function OrderImageSearchResults({lookup}: {lookup:Lookup}) {
