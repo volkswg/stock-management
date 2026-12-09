@@ -1,6 +1,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --dropdown-chevron-inset: 14px;
+  --dropdown-chevron-size: 12px;
+  --dropdown-chevron-gap: 8px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -40,6 +43,39 @@ body {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+/* Single-row native selects keep their native picker, keyboard and form behavior. */
+body select:not([multiple]):is(:not([size]), [size="1"]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2 4.5 6 8.5 10 4.5' stroke='%2365746b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--dropdown-chevron-inset) center;
+  background-size: var(--dropdown-chevron-size) var(--dropdown-chevron-size);
+  padding-inline-end: calc(var(--dropdown-chevron-inset) + var(--dropdown-chevron-size) + var(--dropdown-chevron-gap));
+}
+
+body select:not([multiple]):is(:not([size]), [size="1"]):dir(rtl) {
+  background-position: left var(--dropdown-chevron-inset) center;
+}
+
+@media (forced-colors: active) {
+  body select:not([multiple]):is(:not([size]), [size="1"]) {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: var(--dropdown-chevron-inset);
+  }
+}
+
+/* Match trailing spacing for Ant Design dropdowns, including the clear affordance. */
+.ant-select.ant-select-show-arrow,
+.ant-select.ant-select-allow-clear,
+button.ant-btn.ant-dropdown-trigger:has(.anticon-down) {
+  padding-inline-end: var(--dropdown-chevron-inset);
+}
+
+.ant-select.ant-select-allow-clear:not(.ant-select-has-feedback) .ant-select-clear {
+  inset-inline-end: var(--dropdown-chevron-inset);
 }
 
 .app-breadcrumb-shell {
