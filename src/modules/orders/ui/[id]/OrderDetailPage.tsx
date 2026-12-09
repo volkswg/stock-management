@@ -112,6 +112,9 @@ export function OrderDetailPage({ orderId, shipmentPicker }: {
           borderRadius: 6,
           fontFamily: "Arial, Helvetica, sans-serif",
         },
+        components: {
+          Segmented: { itemSelectedBg: "#157347", itemSelectedColor: "#fff" },
+        },
       }}
     >
       <div className={styles.appShell}>
@@ -194,6 +197,9 @@ function OrderContent({
   const [quantityType, setQuantityType] = useState<OrderItemQuantityType>(
     OrderItemQuantityType.Quote,
   );
+  const [expandedImageSections, setExpandedImageSections] = useState<string[]>(["products"]);
+  const showQuantitySwitch =
+    order.productImages.length > 0 && expandedImageSections.includes("products");
   const [productDrafts, setProductDrafts] = useState<
     Record<string, ProductImageDraft>
   >({});
@@ -423,7 +429,8 @@ function OrderContent({
       <Card className={styles.imageCard} styles={{ body: { padding: 0 } }}>
         <Collapse
           className={styles.imageCollapse}
-          defaultActiveKey={["products"]}
+          activeKey={expandedImageSections}
+          onChange={setExpandedImageSections}
           ghost
           items={[
             {
@@ -464,39 +471,76 @@ function OrderContent({
                   onClick={(event) => event.stopPropagation()}
                   onKeyDown={(event) => event.stopPropagation()}
                 >
-                  <Text
-                    className={styles.imageHeaderStatus}
-                    type="secondary"
-                    aria-hidden={productChanges.length === 0}
-                    style={{ visibility: productChanges.length > 0 ? "visible" : "hidden" }}
-                  >
-                    Unsaved
-                  </Text>
-                  <OrderProductImageUpload
-                    key={order.id}
-                    orderId={order.id}
-                    onUploaded={(images) =>
-                      onOrderChange((current) =>
-                        current?.id === order.id
-                          ? {
-                              ...current,
-                              productImages: [...current.productImages, ...images.filter(image =>
-                                !current.productImages.some(existing => existing.id === image.id),
-                              )],
-                            }
-                          : current,
-                      )
-                    }
-                  />
-                  <Button
-                    type="primary"
-                    icon={<SaveOutlined />}
-                    loading={savingProducts}
-                    disabled={productChanges.length === 0 || invalidProductChanges}
-                    onClick={() => void saveProducts()}
-                  >
-                    Save
-                  </Button>
+                  {showQuantitySwitch ? (
+                    <Segmented<OrderItemQuantityType>
+                      aria-label="Product quantity view"
+                      className={styles.quantityMode}
+                      options={[
+                        {
+                          label: (
+                            <span>
+                              Quote
+                              <ProductDirtyIndicator dirty={productChanges.some(
+                                ({ changes }) => changes.quoteQuantity !== undefined,
+                              )} />
+                            </span>
+                          ),
+                          value: OrderItemQuantityType.Quote,
+                        },
+                        {
+                          label: (
+                            <span>
+                              Delivered
+                              <ProductDirtyIndicator dirty={productChanges.some(
+                                ({ changes }) => changes.deliveredQuantity !== undefined,
+                              )} />
+                            </span>
+                          ),
+                          value: OrderItemQuantityType.Delivered,
+                        },
+                      ]}
+                      value={quantityType}
+                      disabled={savingProducts}
+                      onChange={setQuantityType}
+                    />
+                  ) : null}
+                  <div className={styles.imageHeaderButtons}>
+                    <Text
+                      className={styles.imageHeaderStatus}
+                      type="secondary"
+                      aria-hidden={productChanges.length === 0}
+                      style={{ visibility: productChanges.length > 0 ? "visible" : "hidden" }}
+                    >
+                      Unsaved
+                    </Text>
+                    <OrderProductImageUpload
+                      key={order.id}
+                      orderId={order.id}
+                      triggerClassName={styles.imageAddButton}
+                      onUploaded={(images) =>
+                        onOrderChange((current) =>
+                          current?.id === order.id
+                            ? {
+                                ...current,
+                                productImages: [...current.productImages, ...images.filter(image =>
+                                  !current.productImages.some(existing => existing.id === image.id),
+                                )],
+                              }
+                            : current,
+                        )
+                      }
+                    />
+                    <Button
+                      className={styles.imageSaveButton}
+                      type="primary"
+                      icon={<SaveOutlined />}
+                      loading={savingProducts}
+                      disabled={productChanges.length === 0 || invalidProductChanges}
+                      onClick={() => void saveProducts()}
+                    >
+                      Save
+                    </Button>
+                  </div>
                 </div>
               ),
               children: (
@@ -509,37 +553,7 @@ function OrderContent({
                   ) : null}
                   {order.productImages.length > 0 ? (
                     <>
-                      <div className={styles.quantityToolbar}>
-                        <Segmented<OrderItemQuantityType>
-                          className={styles.quantityMode}
-                          options={[
-                            {
-                              label: (
-                                <span>
-                                  Quote
-                                  <ProductDirtyIndicator dirty={productChanges.some(
-                                    ({ changes }) => changes.quoteQuantity !== undefined,
-                                  )} />
-                                </span>
-                              ),
-                              value: OrderItemQuantityType.Quote,
-                            },
-                            {
-                              label: (
-                                <span>
-                                  Delivered
-                                  <ProductDirtyIndicator dirty={productChanges.some(
-                                    ({ changes }) => changes.deliveredQuantity !== undefined,
-                                  )} />
-                                </span>
-                              ),
-                              value: OrderItemQuantityType.Delivered,
-                            },
-                          ]}
-                          value={quantityType}
-                          disabled={savingProducts}
-                          onChange={setQuantityType}
-                        />
+                      <div className={styles.photoSizeToolbar}>
                         <label className={styles.photoSizeControl}>
                           <span>Photo size</span>
                           <input
