@@ -1,0 +1,123 @@
+{
+  "edits": {
+    "src/modules/orders/ui/OrderProductImageUpload.tsx": {
+      "beforeSha256": "91c412d5e349d906fed64ae73ea9c4cd42f85461f1c6344b032a96ac664ac6d3",
+      "afterSha256": "613c8f290481c188bbc68615e3d10557eb0d0175a31968728043b03a4767f3ca",
+      "inverse": [
+        {
+          "start": 22,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 26,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 117,
+          "count": 2,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/[id]/OrderDetailPage.tsx": {
+      "beforeSha256": "dac25ff989235ca68e787b1851bf6c387277d15bde73262b2eef90bad07facf8",
+      "afterSha256": "b01f646bf3f67bb5468594b77e09be6224c64b7ba6bedaf2cef7c9f48140f7d8",
+      "inverse": [
+        {
+          "start": 114,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 199,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 431,
+          "count": 2,
+          "before": "          defaultActiveKey={[\"products\"]}\n"
+        },
+        {
+          "start": 473,
+          "count": 70,
+          "before": "                  <Text\n                    className={styles.imageHeaderStatus}\n                    type=\"secondary\"\n                    aria-hidden={productChanges.length === 0}\n                    style={{ visibility: productChanges.length > 0 ? \"visible\" : \"hidden\" }}\n                  >\n                    Unsaved\n                  </Text>\n                  <OrderProductImageUpload\n                    key={order.id}\n                    orderId={order.id}\n                    onUploaded={(images) =>\n                      onOrderChange((current) =>\n                        current?.id === order.id\n                          ? {\n                              ...current,\n                              productImages: [...current.productImages, ...images.filter(image =>\n                                !current.productImages.some(existing => existing.id === image.id),\n                              )],\n                            }\n                          : current,\n                      )\n                    }\n                  />\n                  <Button\n                    type=\"primary\"\n                    icon={<SaveOutlined />}\n                    loading={savingProducts}\n                    disabled={productChanges.length === 0 || invalidProductChanges}\n                    onClick={() => void saveProducts()}\n                  >\n                    Save\n                  </Button>\n"
+        },
+        {
+          "start": 555,
+          "count": 1,
+          "before": "                      <div className={styles.quantityToolbar}>\n                        <Segmented<OrderItemQuantityType>\n                          className={styles.quantityMode}\n                          options={[\n                            {\n                              label: (\n                                <span>\n                                  Quote\n                                  <ProductDirtyIndicator dirty={productChanges.some(\n                                    ({ changes }) => changes.quoteQuantity !== undefined,\n                                  )} />\n                                </span>\n                              ),\n                              value: OrderItemQuantityType.Quote,\n                            },\n                            {\n                              label: (\n                                <span>\n                                  Delivered\n                                  <ProductDirtyIndicator dirty={productChanges.some(\n                                    ({ changes }) => changes.deliveredQuantity !== undefined,\n                                  )} />\n                                </span>\n                              ),\n                              value: OrderItemQuantityType.Delivered,\n                            },\n                          ]}\n                          value={quantityType}\n                          disabled={savingProducts}\n                          onChange={setQuantityType}\n                        />\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/[id]/orderDetail.module.css": {
+      "beforeSha256": "41b722b7907aaa62fba2a3dad56fef0d0a6af7489ee7f967d2d0a5afa18a6358",
+      "afterSha256": "85b47c428ee83c7cc32372609d90d253b59b0b9c0ee7eb1c60c4cba2cab06b24",
+      "inverse": [
+        {
+          "start": 180,
+          "count": 1,
+          "before": ".quantityToolbar {\n"
+        },
+        {
+          "start": 182,
+          "count": 0,
+          "before": "  flex-wrap: wrap;\n"
+        },
+        {
+          "start": 183,
+          "count": 0,
+          "before": "  justify-content: space-between;\n  gap: 12px;\n"
+        },
+        {
+          "start": 293,
+          "count": 11,
+          "before": ".imageHeaderActions {\n"
+        },
+        {
+          "start": 306,
+          "count": 0,
+          "before": "  justify-content: flex-end;\n"
+        },
+        {
+          "start": 307,
+          "count": 10,
+          "before": "  max-width: 100%;\n"
+        },
+        {
+          "start": 376,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 378,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 397,
+          "count": 3,
+          "before": "  .imageHeaderActions {\n    display: grid;\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n    width: 100%;\n"
+        },
+        {
+          "start": 402,
+          "count": 24,
+          "before": "  .imageHeaderActions > :global(.ant-btn) {\n    width: 100%;\n    height: 40px;\n"
+        }
+      ]
+    },
+    "tests/native-postgres/order-seller-ui.test.mjs": {
+      "beforeSha256": "007a4c030757e6c7c13836aa4bc5170dfc07e4bf3174248fb202ee9c9306b220",
+      "afterSha256": "54ab6d7949ea7a9ea7372243afd1a2f6102ebf328095d80fc311c4ccea8c0c4c",
+      "inverse": [
+        {
+          "start": 215,
+          "count": 45,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

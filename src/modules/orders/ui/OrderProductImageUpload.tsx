@@ -20,9 +20,11 @@ const allowedImages = new Set(["image/jpeg", "image/png", "image/webp"]);
 export function OrderProductImageUpload({
   orderId,
   onUploaded,
+  triggerClassName,
 }: {
   orderId: string;
   onUploaded: (images: OrderProductImage[]) => void;
+  triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<UploadFile[]>([]);
@@ -113,6 +115,8 @@ export function OrderProductImageUpload({
     <>
       {messageContextHolder}
       <Button
+        aria-label="Add images"
+        className={triggerClassName}
         icon={<PlusOutlined />}
         onClick={() => {
           setError(undefined);

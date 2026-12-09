@@ -213,3 +213,48 @@ test('a shipment already in transit remains linked and its edit icon is disabled
  assert.equal(x.select(),undefined);
  assert.deepEqual(x.calls,[]);
 });
+
+test('Product images keeps the quantity switch in its header and drafts across mode changes and collapse',async()=>{
+ let order={
+  id:'synthetic-quantities',seller:'Synthetic',status:'complete',totalPrice:42,remark:'',
+  createdAt:'2026-11-25T00:00:00Z',updatedAt:'2026-11-25T00:00:00Z',shipmentId:null,shipment:null,billImages:[],
+  productImages:[{id:'product-1',imageUrl:'https://example.invalid/product',productCode:'',quoteQuantity:'12',deliveredQuantity:'9'}],
+ };
+ const saves=[];
+ const h=componentHarness('src/modules/orders/ui/[id]/OrderDetailPage.tsx',{
+  api:{updateOrderProducts:async(id,items)=>{
+   saves.push({id,items:plain(items)});
+   return {items:[{id:'product-1',productCode:'',quoteQuantity:'14',deliveredQuantity:'11',updatedAt:'now'}]};
+  }},
+  load:(file,options)=>load(file,{...options,source:readFileSync(file,'utf8')+'\nexport { OrderContent };'}),
+ });
+ const props=()=>({order,shipmentPicker:{},onOrderChange:update=>{order=update(order);}});
+ h.mount(h.module.OrderContent,props());
+ const collapse=()=>elements(h.render(h.module.OrderContent,props()),'Collapse')[0];
+ const section=()=>collapse().props.items.find(item=>item.key==='products');
+ const toggle=()=>elements(section().extra,'Segmented')[0];
+ const input=()=>elements(section().children,'OrderItemQuantity')[0];
+ const save=()=>elements(section().extra,'Button').find(b=>b.props.children==='Save');
+ const dirty=(mode)=>elements(toggle().props.options.find(o=>o.value===mode).label,'ProductDirtyIndicator')[0].props.dirty;
+ assert.equal(elements(section().children,'Segmented').length,0);
+ assert.equal(elements(section().children,'input').find(x=>x.props.type==='range').props.value,224);
+ assert.equal(toggle().props.value,'quote');
+ assert.equal(input().props.quantity,12);
+ input().props.onChange(14);
+ toggle().props.onChange('delivered');
+ assert.equal(input().props.quantity,9);
+ input().props.onChange(11);
+ assert.ok(dirty('quote')&&dirty('delivered'));
+ assert.equal(saves.length,0);
+ collapse().props.onChange(['bills']);
+ assert.equal(toggle(),undefined);
+ collapse().props.onChange(['bills','products']);
+ assert.equal(toggle().props.value,'delivered');
+ assert.equal(input().props.quantity,11);
+ toggle().props.onChange('quote');
+ assert.equal(input().props.quantity,14);
+ assert.equal(save().props.disabled,false);
+ save().props.onClick();await flush();
+ assert.deepEqual(saves,[{id:order.id,items:[{id:'product-1',quoteQuantity:14,deliveredQuantity:11}]}]);
+ assert.equal(save().props.disabled,true);
+});
