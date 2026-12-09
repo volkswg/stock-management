@@ -1,7 +1,7 @@
 {
   "edits": {
     ".env.example": {
-      "afterSha256": "feeb2d911c0fce90241c1b9d05d3d16379d6ca36760dd7ae8a25021ae2a736dd",
+      "afterSha256": "f19bb6075d9d423eb475c42f454dc38e78d92312142e3b6d5ed1eaa710d2d5f5",
       "beforeSha256": "0d45d26906a1e41125261153bc3159da4e0b8b505a25054b85bf98e48fbd2979",
       "inverse": [
         {
@@ -12,136 +12,161 @@
       ]
     },
     "docs/ai-product-naming.md": {
-      "afterSha256": "e24d801d013293f19405c24d6e2c28d8e6368e6576126328b2fb7b585440bbe2",
+      "afterSha256": "c46dfdcb99946b61a3d4a1a944ed80b671dcbfa06e63610ac51ebba927ae10f5",
       "beforeSha256": "756a25c41056b85e94e9d2c2c910ee6633f7e7d0a0014026fc0bfb1f68aeb40f",
       "inverse": [
         {
           "start": 8,
-          "count": 20,
+          "count": 29,
           "before": ""
         },
         {
-          "start": 47,
+          "start": 56,
           "count": 7,
           "before": "   | `STOCK_AI_BRIDGE_TOKEN_FILE` | Absolute path to the connector token file |\n   | `STOCK_AI_GATEWAY_TOKEN_FILE` | Absolute path to the OpenClaw gateway token file |\n   | `STOCK_AI_QUOTA_DB` | Absolute path to a persistent SQLite file in a private directory |\n   | `STOCK_AI_BRIDGE_PORT` | Loopback listener port, default 8790 |\n   | `STOCK_AI_GATEWAY_PORT` | Loopback OpenClaw port, default 19790 |\n   | `STOCK_AI_DAILY_LIMIT` | Global request cap per UTC day, default 30 |\n   | `STOCK_AI_MINUTE_LIMIT` | Global request cap per clock minute, default 4 |\n"
         },
         {
-          "start": 68,
-          "count": 7,
+          "start": 77,
+          "count": 6,
           "before": "| `STOCK_PRODUCT_NAME_ENABLED` | Set `true` only during the feature rollout |\n| `STOCK_PRODUCT_NAME_ORIGIN` | Exact HTTPS origin of the canonical app, without a trailing slash |\n| `STOCK_PRODUCT_NAME_URL` | HTTPS bridge URL ending in `/product-drafts/live` |\n| `STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL` | Set `true` temporarily to accept the production Quick Tunnel |\n| `STOCK_PRODUCT_NAME_TOKEN` | The bridge token, stored as a Production Secret |\n"
         },
         {
-          "start": 84,
+          "start": 92,
           "count": 1,
           "before": "immediate isolation and redeploy with `STOCK_PRODUCT_NAME_ENABLED=false`.\n"
         },
         {
-          "start": 94,
+          "start": 102,
           "count": 2,
           "before": "| Product naming | `STOCK_AI_BRIDGE_PORT=8791` | `STOCK_PRODUCT_NAME_URL=https://<tunnel-host>/product-drafts/live` |\n| Movement identification | `STOCK_MOVEMENT_AI_PORT=8793` | `STOCK_MOVEMENT_AI_URL=https://<tunnel-host>/movement-suggestions` |\n"
         },
         {
-          "start": 132,
+          "start": 140,
           "count": 3,
           "before": "The app derives the authenticated `/order-photo-search` route from the\nexisting Movement AI URL. Orders and Movement share the existing tunnel,\n"
         },
         {
-          "start": 155,
+          "start": 163,
           "count": 1,
           "before": "`STOCK_ORDER_PHOTO_SHEET_TOOL` and `STOCK_ORDER_PHOTO_CATALOG_PATH` to the\n"
         },
         {
-          "start": 179,
+          "start": 187,
           "count": 5,
           "before": "`STOCK_MOVEMENT_AI_TOKEN_FILE`, `STOCK_MOVEMENT_AI_GATEWAY_TOKEN_FILE`,\n`STOCK_MOVEMENT_AI_QUOTA_DB`, `STOCK_MOVEMENT_AI_PORT` (8792), and\n`STOCK_MOVEMENT_AI_GATEWAY_PORT` (19790). `STOCK_MOVEMENT_AI_DAILY_LIMIT`\n(default 30, UTC) and `STOCK_MOVEMENT_AI_MINUTE_LIMIT` (default 4) count\n"
         },
         {
-          "start": 185,
+          "start": 193,
           "count": 1,
           "before": "The preview injects only deployment-scoped `STOCK_PREVIEW_MOVEMENT_AI_URL`\n"
         },
         {
-          "start": 187,
+          "start": 195,
           "count": 3,
           "before": "`STOCK_PREVIEW_MOVEMENT_AI_TOKEN`, with\n`STOCK_UAT_HOSTED_BROWSER=reviewed-preview-movement-ai-uat-v1`. No project-wide\n"
         },
         {
-          "start": 203,
+          "start": 211,
           "count": 4,
           "before": "The connector uses `STOCK_MOVEMENT_AI_ENABLED=true`, `STOCK_MOVEMENT_AI_ORIGIN`,\n`STOCK_MOVEMENT_AI_URL` (HTTPS `/movement-suggestions`) and a dedicated\n`STOCK_MOVEMENT_AI_TOKEN` stored as a Production Secret. Set\n`STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL=true` only while using a temporary\n"
         },
         {
-          "start": 209,
+          "start": 217,
           "count": 1,
           "before": "Run a separate Mac sidecar with `STOCK_MOVEMENT_AI_ENVIRONMENT=production` and\n"
         }
       ]
     },
     "src/modules/inventory/infrastructure/movement-ai-bridge.ts": {
-      "afterSha256": "0ebaffc2622b34dbb35a5c6bd46e569a362efffa8965b609c30fad0fd366b1d0",
+      "afterSha256": "490684c5f15e3ad560b31724e7f67d5a26c395a86f56a04af75d0b0affc0db06",
       "beforeSha256": "f19f783ddfd4cfc9810440327be647bf67d47666f1ba153ffd5450e0769150c4",
       "inverse": [
         {
-          "start": 15,
+          "start": 2,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 10,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 20,
           "count": 1,
           "before": "    : process.env.STOCK_MOVEMENT_AI_ENABLED !== \"true\" || !!process.env.STOCK_UAT_HOSTED_BROWSER) return;\n"
         },
         {
-          "start": 17,
+          "start": 22,
           "count": 7,
           "before": "  const address = preview ? process.env.STOCK_PREVIEW_MOVEMENT_AI_URL : process.env.STOCK_MOVEMENT_AI_URL;\n  const token = preview ? process.env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN : process.env.STOCK_MOVEMENT_AI_TOKEN;\n  const origin = preview ? `https://${host}` : process.env.STOCK_MOVEMENT_AI_ORIGIN;\n"
         },
         {
-          "start": 25,
+          "start": 30,
           "count": 9,
           "before": "  if (!preview && (token === process.env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN || token === process.env.STOCK_PRODUCT_NAME_TOKEN ||\n      address === process.env.STOCK_PREVIEW_MOVEMENT_AI_URL)) return;\n"
         },
         {
-          "start": 42,
+          "start": 47,
           "count": 1,
           "before": "    if (!preview && (quick ? process.env.STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL !== \"true\"\n"
         },
         {
-          "start": 56,
-          "count": 1,
-          "before": "  if (process.env.STOCK_ORDER_IMAGE_SEARCH_ENABLED !== \"true\") return;\n"
+          "start": 61,
+          "count": 2,
+          "before": "  if (process.env.STOCK_ORDER_IMAGE_SEARCH_ENABLED !== \"true\") return;\n  const connection = movementAIConnection();\n"
         }
       ]
     },
     "src/modules/products/infrastructure/openclaw-name-suggestion.ts": {
-      "afterSha256": "dffcbd6d9f949bf8ee89b748862b8f93c3097279b0fe05c63111f5f18a865c5c",
+      "afterSha256": "a3ccdd7655f9107f34f96814e873576c3a0a3ede4dd331fe05f044862430583e",
       "beforeSha256": "1741783ff24ee6cf235987d8eaa8ced2e46b558d30fae12327e045f75214a6f8",
       "inverse": [
         {
-          "start": 12,
+          "start": 3,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 13,
           "count": 8,
           "before": "  if (preview ? !deployment?.endsWith(\".vercel.app\") : process.env.STOCK_PRODUCT_NAME_ENABLED !== \"true\") return;\n  const address = preview ? process.env.STOCK_PREVIEW_PRODUCT_NAME_URL : process.env.STOCK_PRODUCT_NAME_URL;\n  const token = preview ? process.env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN : process.env.STOCK_PRODUCT_NAME_TOKEN;\n  const origin = preview ? `https://${deployment}` : process.env.STOCK_PRODUCT_NAME_ORIGIN;\n"
         },
         {
-          "start": 35,
+          "start": 36,
           "count": 1,
           "before": "    if (quickTunnel && process.env.STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL !== \"true\") return;\n"
         },
         {
-          "start": 38,
+          "start": 39,
           "count": 2,
           "before": "    if (token === process.env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN) return;\n"
         }
       ]
     },
     "src/proxy.ts": {
-      "afterSha256": "d39cd31c1c01967798d678018c97fd4df13c881b460738787061257c7e86ff20",
+      "afterSha256": "818e8ca76da14bd42be8aa8952cfd93ca78b6b0125cff68b443f2442dd004faf",
       "beforeSha256": "1cb0e2716a68115f24cf4de98d649f95404f76732ffa6d8ee07fbd4dd1a8dce8",
       "inverse": [
         {
-          "start": 18,
+          "start": 1,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 19,
           "count": 1,
           "before": " const orderImageSearch=movementAI&&process.env.STOCK_ORDER_IMAGE_SEARCH_ENABLED==='true';\n"
+        },
+        {
+          "start": 24,
+          "count": 1,
+          "before": " const movementAIPath=/^\\/api\\/movements\\/UAT-TRANSFER-AI-[A-Z0-9-]+\\/items\\/UAT-TRANSFER-AI-[A-Z0-9-]+\\/product-suggestion$/.test(path);\n"
         }
       ]
     },
     "tests/native-postgres/movement-ai.test.cjs": {
-      "afterSha256": "81188682329197ed0b9df34fc5b18f7f3f25a146c0197e50b59b76f9feafa850",
+      "afterSha256": "9f3446182c08386e9ecb2df7e316d909d0ed3f08db4d3cd8afe4e3dbe1384b8f",
       "beforeSha256": "164bb07d1c29758e60e208f0d0a127e06fcd97acc5776ad6206ec3165924e695",
       "inverse": [
         {
@@ -165,24 +190,24 @@
           "before": "   ['STOCK_MOVEMENT_AI_ENABLED','false'],\n   ['STOCK_MOVEMENT_AI_TOKEN',env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN],\n   ['STOCK_MOVEMENT_AI_TOKEN',env.STOCK_PRODUCT_NAME_TOKEN],\n   ['STOCK_PREVIEW_MOVEMENT_AI_URL',env.STOCK_MOVEMENT_AI_URL],\n   ['STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL','false'],\n   ['STOCK_MOVEMENT_AI_URL','http://synthetic.trycloudflare.com/movement-suggestions'],\n   ['STOCK_MOVEMENT_AI_URL','https://inventory.example.com/local'],\n   ['STOCK_MOVEMENT_AI_URL','https://localhost/movement-suggestions'],\n"
         },
         {
-          "start": 79,
-          "count": 21,
+          "start": 85,
+          "count": 45,
           "before": ""
         },
         {
-          "start": 124,
+          "start": 148,
           "count": 3,
           "before": "   STOCK_MOVEMENT_AI_ENABLED:'true',STOCK_MOVEMENT_AI_ORIGIN:origin,\n   STOCK_MOVEMENT_AI_URL:'https://testbridge.trycloudflare.com/movement-suggestions',\n   STOCK_MOVEMENT_AI_TOKEN:'d'.repeat(64),STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL:'true',\n"
         },
         {
-          "start": 147,
+          "start": 171,
           "count": 1,
           "before": "  process.env.STOCK_MOVEMENT_AI_ENABLED='false';\n"
         }
       ]
     },
     "tests/native-postgres/product-name-suggestion.test.mjs": {
-      "afterSha256": "04f889f9de8addab996cfb469187242b53207bc5c6348963eb0073c9777def21",
+      "afterSha256": "d152ed297aaa5815a5b7f2dbf54e2a2879b2a4dda0ac6ba250c3ed61efe53036",
       "beforeSha256": "4f8594cdad7c1c269a53b4bb65ac5d1a03396b73403ff6a756e0088ae63c6b17",
       "inverse": [
         {
@@ -196,38 +221,43 @@
           "before": "  STOCK_PRODUCT_NAME_ENABLED: \"true\",\n  STOCK_PRODUCT_NAME_ORIGIN: productionOrigin,\n  STOCK_PRODUCT_NAME_URL: \"https://names.example.com/product-drafts/live\",\n  STOCK_PRODUCT_NAME_TOKEN: \"b\".repeat(64),\n"
         },
         {
-          "start": 94,
+          "start": 49,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 95,
           "count": 1,
           "before": "  assert.equal(calls[0].url, env.STOCK_PREVIEW_PRODUCT_NAME_URL);\n"
         },
         {
-          "start": 130,
+          "start": 131,
           "count": 2,
           "before": "    { STOCK_PREVIEW_PRODUCT_NAME_TOKEN: \"\" },\n    { STOCK_PREVIEW_PRODUCT_NAME_URL: \"https://synthetic.trycloudflare.com/other\" },\n"
         },
         {
-          "start": 163,
+          "start": 164,
           "count": 2,
           "before": "  assert.equal(p.calls[0].url, production.STOCK_PRODUCT_NAME_URL);\n  assert.equal(p.calls[0].options.headers.Authorization, `Bearer ${production.STOCK_PRODUCT_NAME_TOKEN}`);\n"
         },
         {
-          "start": 186,
+          "start": 187,
           "count": 3,
           "before": "  for (const overrides of [{ STOCK_PRODUCT_NAME_ENABLED: \"false\" },\n    { STOCK_PRODUCT_NAME_TOKEN: \"\" }, { STOCK_PRODUCT_NAME_URL: env.STOCK_PREVIEW_PRODUCT_NAME_URL },\n    { STOCK_PRODUCT_NAME_URL: \"https://127.0.0.1/product-drafts/live\" }]) {\n"
         },
         {
-          "start": 207,
+          "start": 208,
           "count": 2,
           "before": "  const temporary = { ...production, STOCK_PRODUCT_NAME_URL: env.STOCK_PREVIEW_PRODUCT_NAME_URL,\n    STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL: \"true\" };\n"
         },
         {
-          "start": 211,
+          "start": 212,
           "count": 1,
           "before": "  const reused = setup({ ...temporary, STOCK_PRODUCT_NAME_TOKEN: env.STOCK_PREVIEW_PRODUCT_NAME_TOKEN });\n"
         },
         {
-          "start": 217,
-          "count": 15,
+          "start": 218,
+          "count": 25,
           "before": ""
         }
       ]
@@ -396,6 +426,27 @@
           "start": 86,
           "count": 1,
           "before": "    await start();\n"
+        }
+      ]
+    },
+    "tests/native-postgres/product-uat-gateway.test.cjs": {
+      "afterSha256": "96cd12d2a8d246246983a397b86e3ad5a4565ea7d8268be08e78f16055b9cf98",
+      "beforeSha256": "6891d1d41e3b00bd9dad372900164770bbe2e0b29ab5c78a22d461d8aea8f628",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 6,
+          "count": 1,
+          "before": "function load(env){const exports={};vm.runInNewContext(code,{exports,process:{env},URL,Headers,decodeURIComponent,require(name){assert.equal(name,'next/server');return{NextResponse:{next:(options)=>({next:true,options}),json:(body,options)=>({body,...options})}}}});return exports.proxy;}\n"
+        },
+        {
+          "start": 38,
+          "count": 13,
+          "before": ""
         }
       ]
     }

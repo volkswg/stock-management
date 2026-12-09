@@ -104,6 +104,30 @@ test('old Movement and Orders names work during the rename and an explicit new f
  }
 });
 
+test('the JSON switch enables Movement and Orders independently and rejects invalid values',()=>{
+ const saved=process.env;
+ process.env={
+  VERCEL_ENV:'production',AI_MOVEMENT_ORIGIN:'https://inventra.example.com',
+  AI_MOVEMENT_URL:'https://bridge.example.com/movement-suggestions',AI_MOVEMENT_TOKEN:'d'.repeat(64),
+  AI_MOVEMENT_ENABLED:'true',AI_ORDER_PHOTO_SEARCH_ENABLED:'true',
+ };
+ try {
+  process.env.AI_FEATURE=JSON.stringify({movement:false,order_photo_search:true});
+  assert.equal(movementAIConnection(),undefined);
+  assert.equal(orderImageSearchConnection()?.endpoint.pathname,'/order-photo-search');
+  process.env.AI_FEATURE=JSON.stringify({movement:true});
+  assert.equal(movementAIConnection()?.endpoint.pathname,'/movement-suggestions');
+  assert.equal(orderImageSearchConnection(),undefined);
+  for(const value of ['{','[]','null','{"movement":"true","order_photo_search":1}']) {
+   process.env.AI_FEATURE=value;
+   assert.equal(movementAIConnection(),undefined);
+   assert.equal(orderImageSearchConnection(),undefined);
+  }
+ } finally {
+  process.env=saved;
+ }
+});
+
 test('production HTTP configuration and guards reject unapproved requests before model or database access',async()=>{
  const route=require('../../src/app/api/movements/[id]/items/[itemId]/product-suggestion/route.ts');
  const saved={...process.env}, oldFetch=global.fetch;

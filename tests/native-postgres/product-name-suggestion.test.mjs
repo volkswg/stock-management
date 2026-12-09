@@ -47,6 +47,7 @@ function setup(overrides = {}, reply = (challenge, payload) => ({
   const reads = [];
   const connection = load("src/modules/products/infrastructure/openclaw-name-suggestion.ts", {
     "server-only": {}, "node:crypto": { randomBytes },
+    "@/config/ai-features": load("src/config/ai-features.ts", {}),
     "@/shared/lib/drive-photo-preview": load("src/shared/lib/drive-photo-preview.ts", {}),
   }, {
     process: { env: { ...env, ...overrides } },
@@ -229,4 +230,14 @@ test("old product naming settings still work and retained preview tokens cannot 
   assert.equal((await disabled.probe().json()).enabled, false);
   const overlapping = setup({ ...production, STOCK_PREVIEW_PRODUCT_NAME_TOKEN: production.AI_PRODUCT_NAME_TOKEN });
   assert.equal((await overlapping.probe().json()).enabled, false);
+});
+
+test("the JSON switch controls product naming in production and preview", async () => {
+  const enabled = setup({ ...production, AI_PRODUCT_NAME_ENABLED: "false", AI_FEATURE: '{"product_name":true}' });
+  assert.equal((await enabled.probe().json()).enabled, true);
+  const disabled = setup({ ...production, AI_FEATURE: '{"movement":true}' });
+  assert.equal((await disabled.probe().json()).enabled, false);
+  const previewOff = setup({ AI_FEATURE: '{"product_name":false}' });
+  assert.equal((await previewOff.probe().json()).enabled, false);
+  assert.equal(previewOff.calls.length, 0);
 });

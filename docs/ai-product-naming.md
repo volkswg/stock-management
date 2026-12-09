@@ -14,18 +14,27 @@ identification and the shared model quota, and `AI_ORDER_PHOTO_*` for Orders
 photo search. The Vercel settings are listed in `.env.example`. The Mac
 settings below identify the worker ports, token files, and database or catalog paths.
 
-The app and Mac workers accept the previous `STOCK_*` names during the
-migration. A defined `AI_*` value takes precedence, including a setting with
-the value `false`. Update the active Vercel environment and the Mac launch
+Set `AI_FEATURE` in the Vercel environment. The value below enables all three features.
+
+```json
+{"movement":true,"product_name":true,"order_photo_search":true}
+```
+
+Use JSON booleans. Only keys set to `true` are enabled. Orders photo search
+can be enabled independently while using the Movement bridge. An omitted feature
+is disabled, and malformed JSON disables all three. Configure separate
+Production and Preview values as needed and redeploy after changing them.
+
+When `AI_FEATURE` is absent, existing per-feature switches continue to work.
+For URLs, tokens, and Mac worker settings, a defined `AI_*` value takes
+precedence over the previous `STOCK_*` name. Update Vercel and the Mac launch
 configuration separately using the same values. Keep bridge tokens in their
 existing secret stores and reuse the same Mac quota files. Deploy the
-alias-aware code before removing old variable names, then verify all three
-features before removing the aliases from the environment.
+alias-aware code and verify the features before removing old variable names
+from the environment.
 
 The former `STOCK_AI_*` settings on the Mac belong to product naming. For
 example, `STOCK_AI_BRIDGE_PORT` becomes `AI_PRODUCT_NAME_BRIDGE_PORT`.
-The Orders feature flag moves from `STOCK_ORDER_IMAGE_SEARCH_ENABLED` to
-`AI_ORDER_PHOTO_SEARCH_ENABLED`.
 
 ## Prepare the connector
 
@@ -66,7 +75,6 @@ and charges each accepted model attempt against its persistent quota.
 
 | Vercel environment | Value |
 | --- | --- |
-| `AI_PRODUCT_NAME_ENABLED` | Set `true` only during the feature rollout |
 | `AI_PRODUCT_NAME_ORIGIN` | Exact HTTPS origin of the canonical app, without a trailing slash |
 | `AI_PRODUCT_NAME_URL` | HTTPS bridge URL ending in `/product-drafts/live` |
 | `AI_PRODUCT_NAME_ALLOW_QUICK_TUNNEL` | Set `true` temporarily to accept the production Quick Tunnel |
@@ -82,7 +90,7 @@ link still saves the product. Follow the
 [application release procedure](database-migration.md#cloud-application-only-release)
 for the exact reviewed source, then do a separately authorized release check
 on the intended host. To disable the feature, stop the dedicated bridge for
-immediate isolation and redeploy with `AI_PRODUCT_NAME_ENABLED=false`.
+immediate isolation and redeploy with `product_name` set to `false` in `AI_FEATURE`.
 
 ## Shared production tunnel
 
@@ -130,7 +138,7 @@ matches. Items without product names or codes are eligible. Inventra verifies
 the returned order, item, and photo references before displaying up to twelve
 orders to review.
 
-Enable Orders photo search with `AI_ORDER_PHOTO_SEARCH_ENABLED=true`. The app
+Set `order_photo_search` to `true` in `AI_FEATURE` to enable Orders photo search. The app
 derives the authenticated `/order-photo-search` route from `AI_MOVEMENT_URL`
 in production and from `AI_MOVEMENT_PREVIEW_URL` in the isolated preview. Orders and Movement share the existing tunnel,
 access token, and model call quota. Each batch of up to seven sheets uses one
@@ -201,7 +209,7 @@ the scoped UAT fixtures. No live provider calls are required for offline checks.
 ### Production activation
 
 Enable only the reviewed production build on the canonical Inventra origin.
-The connector uses `AI_MOVEMENT_ENABLED=true`, `AI_MOVEMENT_ORIGIN`,
+Set `movement` to `true` in `AI_FEATURE`. The connector uses `AI_MOVEMENT_ORIGIN`,
 `AI_MOVEMENT_URL` (HTTPS `/movement-suggestions`) and a dedicated
 `AI_MOVEMENT_TOKEN` stored as a Production Secret. Set
 `AI_MOVEMENT_ALLOW_QUICK_TUNNEL=true` only while using a temporary

@@ -1,5 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import { aiFeatureEnabled } from "@/config/ai-features";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 import type { Candidate, Clues, Usage } from "../application/suggest-movement-product";
 import { movementAIFixturePhoto } from "../movement-ai-contracts";
@@ -7,13 +8,17 @@ import { movementAIFixturePhoto } from "../movement-ai-contracts";
 type Connection = { origin: string; endpoint: URL; token: string; environment: "preview" | "production" };
 
 export function movementAIConnection(): Connection | undefined {
+  if (aiFeatureEnabled("movement", process.env)) return movementBridgeConnection();
+}
+
+function movementBridgeConnection(): Connection | undefined {
   const environment = process.env.VERCEL_ENV;
   const host = process.env.VERCEL_URL;
   const preview = environment === "preview";
   if (environment !== "production" && !preview) return;
   if (preview ? process.env.STOCK_UAT_HOSTED_BROWSER !== "reviewed-preview-movement-ai-uat-v1" ||
       !host || !/^stock-management-[a-z0-9]+-volkswgs-projects\.vercel\.app$/.test(host)
-    : (process.env.AI_MOVEMENT_ENABLED ?? process.env.STOCK_MOVEMENT_AI_ENABLED) !== "true" || !!process.env.STOCK_UAT_HOSTED_BROWSER) return;
+    : !!process.env.STOCK_UAT_HOSTED_BROWSER) return;
 
   const address = preview
     ? process.env.AI_MOVEMENT_PREVIEW_URL ?? process.env.STOCK_PREVIEW_MOVEMENT_AI_URL
@@ -54,8 +59,8 @@ export function movementPhotoForAI(source: string, width: 400 | 800, environment
 }
 
 export function orderImageSearchConnection() {
-  if ((process.env.AI_ORDER_PHOTO_SEARCH_ENABLED ?? process.env.STOCK_ORDER_IMAGE_SEARCH_ENABLED) !== "true") return;
-  const connection = movementAIConnection();
+  if (!aiFeatureEnabled("order_photo_search", process.env)) return;
+  const connection = process.env.AI_FEATURE === undefined ? movementAIConnection() : movementBridgeConnection();
   if (connection) return { ...connection, endpoint: new URL("/order-photo-search", connection.endpoint) };
 }
 

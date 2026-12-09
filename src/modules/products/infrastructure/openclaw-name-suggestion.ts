@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
+import { aiFeatureEnabled } from "@/config/ai-features";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 
 type Connection = { endpoint: URL; origin: string; token: string; environment: "preview" | "production" };
@@ -10,7 +11,7 @@ export function productNameConnection(): Connection | undefined {
   if (environment !== "preview" && environment !== "production") return;
   const preview = environment === "preview";
   const deployment = process.env.VERCEL_URL;
-  if (preview ? !deployment?.endsWith(".vercel.app") : (process.env.AI_PRODUCT_NAME_ENABLED ?? process.env.STOCK_PRODUCT_NAME_ENABLED) !== "true") return;
+  if (!aiFeatureEnabled("product_name", process.env) || (preview && !deployment?.endsWith(".vercel.app"))) return;
   const address = preview
     ? process.env.AI_PRODUCT_NAME_PREVIEW_URL ?? process.env.STOCK_PREVIEW_PRODUCT_NAME_URL
     : process.env.AI_PRODUCT_NAME_URL ?? process.env.STOCK_PRODUCT_NAME_URL;
