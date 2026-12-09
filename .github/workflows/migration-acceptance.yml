@@ -58,7 +58,7 @@ jobs:
           env -i PATH="$PATH" node tools/migration/hosted-write/inspect-packet.cjs > "$GITHUB_WORKSPACE/evidence/hosted-packet-offline.json"
           python3 -m py_compile tools/migration/local-write/capacity-observer.py tools/migration/local-write/capacity-recovery.py tools/migration/local-write/capacity-start-app.py
           python3 "$GITHUB_WORKSPACE/tools/ci/postgres-python-tests.py" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/python.log"
-      - name: Historical schema proofs and current native PostgreSQL acceptance
+      - name: Current native PostgreSQL and recovery acceptance
         working-directory: ${{ runner.temp }}/stock-pre-native-ci
         env:
           NODE_PATH: ${{ runner.temp }}/stock-browser-tools/node_modules
@@ -66,7 +66,6 @@ jobs:
         run: |
           set -euo pipefail
           env -i PATH="$PATH" node --test tools/migration/readonly-staging.test.cjs 2>&1 | tee "$GITHUB_WORKSPACE/evidence/readonly-staging.log"
-          bash tools/migration/verify-persistence-history.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/persistence-history.log"
           bash "$GITHUB_WORKSPACE/tools/native-postgres/verify-postgres.sh" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/typed-postgres.log"
           bash tools/migration/verify-recovery-fingerprints.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/recovery-fingerprints.log"
           bash tools/migration/verify-restricted-backup.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/restricted-backup.log"

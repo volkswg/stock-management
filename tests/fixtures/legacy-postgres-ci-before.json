@@ -1,0 +1,31 @@
+{
+  "edits": {
+    ".github/workflows/migration-acceptance.yml": {
+      "beforeSha256": "138f3cbac0c00ba477b8c0eaf1bccdba3940fb139280842dcc4ecd40bd6d1cb0",
+      "afterSha256": "cee0a5686b0b1e2c0455f4c2e12ace9fb97cf074f379d8ed2d956742a6b1eb41",
+      "inverse": [
+        {
+          "start": 60,
+          "count": 1,
+          "before": "      - name: Historical schema proofs and current native PostgreSQL acceptance\n"
+        },
+        {
+          "start": 68,
+          "count": 0,
+          "before": "          bash tools/migration/verify-persistence-history.sh 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/persistence-history.log\"\n"
+        }
+      ]
+    },
+    "docs/refactoring/progress.md": {
+      "beforeSha256": "94180b2a72fd9838b928b29ac8ce419b7738772af90bb8d3a4ae598d68b4e529",
+      "afterSha256": "54f3fd635594b3c6e0252e30f925b73ffcb1488cf9d36efe0718273edf3b7427",
+      "inverse": [
+        {
+          "start": 64,
+          "count": 16,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
