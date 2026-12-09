@@ -49,6 +49,18 @@
   width: 100%;
 }
 
+.uploadLabel {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.uploadCount {
+  color: #52665d;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .formActions {
   display: flex;
   justify-content: flex-end;
