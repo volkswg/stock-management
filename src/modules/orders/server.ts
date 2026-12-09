@@ -161,6 +161,21 @@ export async function createOrderFromUploadedImages({ storage, images, seller, t
         item: input => createOrderItem({ ...input, storage }),
     }, images: verified, seller, totalPrice, remark, createdBy: "web", createId: createSortableId });
 }
+export async function addOrderItemsFromUploadedImages({ storage, orderId, images }: {
+    storage: Storage;
+    orderId: string;
+    images: UploadedOrderCreationImage[];
+}) {
+    if (!(await orderExists({ storage, orderId }))) return { outcome: "not_found" } as const;
+    const verified = await verifiedOrderImages(images);
+    if (!verified) return { outcome: "invalid_upload" } as const;
+    // The request command commits the complete batch and its replay response together.
+    const items = [];
+    for (const { url: imageUrl } of verified) {
+        items.push(await createOrderItem({ storage, orderId, imageUrl, createdBy: "web" }));
+    }
+    return { outcome: "added", items } as const;
+}
 export async function createOrderWithImages({ googleDriveService, storage, images, seller, totalPrice, remark, createdBy, }: {
     googleDriveService: IGoogleDriveService;
     storage: Storage;

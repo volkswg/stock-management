@@ -105,7 +105,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 async function createFromReferences(request: Request): Promise<NextResponse> {
   let value: unknown;
   try { value = await request.json(); } catch { return invalidInput(); }
-  if (!isRecord(value) || !Array.isArray(value.images) || value.images.length < 2 || value.images.length > 20 ||
+  if (!isRecord(value) || !Array.isArray(value.images) || value.images.length < 2 ||
       (value.seller !== undefined && (typeof value.seller !== "string" || value.seller.trim().length > 100)) ||
       (value.remark !== undefined && (typeof value.remark !== "string" || value.remark.length > 1000)) ||
       (value.totalPrice !== undefined && value.totalPrice !== null && (typeof value.totalPrice !== "number" || !Number.isFinite(value.totalPrice) || value.totalPrice < 0))) return invalidInput();
@@ -116,7 +116,7 @@ async function createFromReferences(request: Request): Promise<NextResponse> {
         !/^order-image:[a-f0-9-]{36}$/.test(image.uploadKey) || (image.imageType !== "bill" && image.imageType !== "product")) return invalidInput();
     images.push({ id: image.id, url: image.url, uploadKey: image.uploadKey, imageType: image.imageType });
   }
-  if (["bill", "product"].some(type => !images.some(image => image.imageType === type) || images.filter(image => image.imageType === type).length > MAX_IMAGES_PER_TYPE)) return invalidInput();
+  if (!images.some(image => image.imageType === "bill") || !images.some(image => image.imageType === "product")) return invalidInput();
   try {
     const order = await createOrderFromUploadedImages({ storage: createBusinessDatabase(), images,
       seller: typeof value.seller === "string" ? value.seller.trim() : undefined,

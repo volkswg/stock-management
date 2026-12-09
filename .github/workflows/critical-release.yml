@@ -1,0 +1,63 @@
+name: Critical release acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full current main commit SHA to verify (no deployment)
+        required: true
+        type: string
+      base_sha:
+        description: Full source SHA currently serving the production domain
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  critical-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Validate exact current main source and live baseline input
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == 'refs/heads/main' && "$GITHUB_SHA" == "$SOURCE_SHA" ]]
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Require a complete presentation-only diff from the live baseline
+        env:
+          HEAD_SHA: ${{ inputs.source_sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          node tools/ci/database-scope.mjs --critical-release > evidence/release-scope.json
+          cat evidence/release-scope.json
+      - name: Install locked dependencies
+        run: npx --yes yarn@1.22.22 install --frozen-lockfile --non-interactive
+      - name: Critical app regressions, lint and types
+        run: |
+          set -euo pipefail
+          node tools/ci/app-tests.mjs 2>&1 | tee evidence/regression.log
+          npm run lint 2>&1 | tee evidence/lint.log
+          npm run typecheck 2>&1 | tee evidence/typecheck.log
+      - name: Credential-free build and route and bundle checks
+        run: |
+          set -euo pipefail
+          bash tools/migration/verify-build.sh 2>&1 | tee evidence/build.log
+      - name: Preserve critical release evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-critical-${{ inputs.source_sha }}
+          path: evidence/
+          retention-days: 14
+          if-no-files-found: error

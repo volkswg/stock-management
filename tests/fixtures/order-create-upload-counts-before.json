@@ -1,0 +1,100 @@
+{
+  "edits": {
+    "src/app/api/orders/with-images/route.ts": {
+      "beforeSha256": "69b046b988a375639b2e3a29b23d7c01b72f3ee973bdce70cd39fa0cdcb70056",
+      "afterSha256": "6a32f095f46a22694cb42823167b0b80d5cdae3c580028e7b0ce72ad6e929b39",
+      "inverse": [
+        {
+          "start": 107,
+          "count": 1,
+          "before": "  if (!isRecord(value) || !Array.isArray(value.images) || value.images.length < 2 || value.images.length > 20 ||\n"
+        },
+        {
+          "start": 118,
+          "count": 1,
+          "before": "  if ([\"bill\", \"product\"].some(type => !images.some(image => image.imageType === type) || images.filter(image => image.imageType === type).length > MAX_IMAGES_PER_TYPE)) return invalidInput();\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/create/OrderCreatePage.tsx": {
+      "beforeSha256": "959e773fed8b9f585d1b47058b1482b91b798fdaabc91e1c2183f682649c6824",
+      "afterSha256": "7cdb004063c94acc33ee74ab88110b402ed118343d470c1f5608eeb55811b6e8",
+      "inverse": [
+        {
+          "start": 323,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 326,
+          "count": 8,
+          "before": "      label={label}\n"
+        },
+        {
+          "start": 354,
+          "count": 0,
+          "before": "        maxCount={10}\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/create/orderCreate.module.css": {
+      "beforeSha256": "a43c9b3b87cf065814cc881bed539281c4ce3d9a7ac067187da4e74081245845",
+      "afterSha256": "35c74a0d14a5e1e0e70580f578995134352fb84cf4d8d8c5af908904931a8330",
+      "inverse": [
+        {
+          "start": 51,
+          "count": 12,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/order-image-uploads.test.mjs": {
+      "beforeSha256": "89297ecb71faede0da84d261576be218be5b2218dc7d58abbccec567d1922779",
+      "afterSha256": "9b01c06aec64a862bd1751b27cb28f69268cabe815b1bf456df3830dc2b87759",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 86,
+          "count": 9,
+          "before": "  assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), witness.files[file]);\n"
+        },
+        {
+          "start": 102,
+          "count": 32,
+          "before": ""
+        },
+        {
+          "start": 297,
+          "count": 50,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/order-image-uploads.test.cjs": {
+      "beforeSha256": "b69f2385d61210f0d92a7fccac05417c7b74079d24abd396577a50dd32948ec5",
+      "afterSha256": "03ab5746eff2431b075f3bde9b5e5fd56db8924afeb6f4e23bb665858dc68271",
+      "inverse": [
+        {
+          "start": 127,
+          "count": 14,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/acceptance.sh": {
+      "beforeSha256": "aa44b07b4c2aa0154952796a636616a7168df9e43bf94f1fd98bd9c15dc4ee5e",
+      "afterSha256": "ffea3be6a78ac8feb8aba491db3f3401106e649a5d614c4de1e1e828a64c4d09",
+      "inverse": [
+        {
+          "start": 364,
+          "count": 5,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

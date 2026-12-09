@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { webcrypto, createHash } from 'node:crypto';
 import ts from 'typescript';
 import namingHistory from '../helpers/sales-naming-history.cjs';
+import receivingHistory from '../helpers/receiving-history.cjs';
 import { dirname, resolve } from 'node:path';
 const plain = value => JSON.parse(JSON.stringify(value));
 async function waitFor(predicate) { for (let n = 0; n < 250; n++) { if (predicate()) return; await new Promise(resolve => setTimeout(resolve, 2)); } assert.ok(predicate(), "Expected async operation did not start"); }
@@ -37,9 +38,10 @@ const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 function browser(post, store = storage(), postgres = true, source) {
   const posts = [];
   const api = load('src/modules/orders/ui/api.ts', { ...(source === undefined ? {} : { source }), globals: { sessionStorage: store, fetch: async (url, init) => {
-    assert.equal(url, '/api/orders' + (init.method === 'HEAD' ? '' : '/with-images'));
+    if (init.method === 'HEAD') assert.equal(url, '/api/orders');
+    else assert.match(url, /^\/api\/orders\/(?:with-images|[^/]+\/images)$/);
     if (init.method === 'HEAD') return new Response(null, { headers: postgres ? { 'x-stock-revision': '"stock-v2-23"' } : {} });
-    posts.push(init); return post(init, posts.length);
+    posts.push(init); return post(init, posts.length, url);
   } } });
   return { ...api, posts, store };
 }
@@ -83,14 +85,54 @@ test('the older global pending namespace still blocks a replacement operation wi
 test('server multipart support and shared retry/fingerprint/upload function bodies remain unchanged', () => {
   const file = 'src/app/api/orders/with-images/route.ts';
   const witness = JSON.parse(readFileSync('tests/fixtures/receipt-payment-retirement-before.json', 'utf8'));
-  assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), witness.files[file]);
+  const original = receivingHistory.beforeReceiving(file, readFileSync(file));
+  assert.equal(createHash('sha256').update(original).digest('hex'), witness.files[file]);
+  const exceptReferenceCreation = text => {
+    const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const body = tree.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'createFromReferences')?.body;
+    assert.ok(body);
+    return text.slice(0, body.getStart(tree)) + text.slice(body.getEnd());
+  };
+  assert.equal(exceptReferenceCreation(readFileSync(file, 'utf8')), exceptReferenceCreation(original.toString()));
   const api = 'src/modules/orders/ui/api.ts';
   const before = ts.createSourceFile(api, namingHistory.beforeSalesNaming(api).toString(), ts.ScriptTarget.Latest, true);
   const after = ts.createSourceFile(api, readFileSync(api, 'utf8'), ts.ScriptTarget.Latest, true);
-  for (const name of ['fingerprintOrderCreation', 'orderCreationRevision', 'submitOrderCreation', 'readPendingOrder', 'savePendingOrder', 'getPendingOrderCreationNotice', 'readImageUpload', 'uploadOrderCreationImage']) {
+  for (const name of ['fingerprintOrderCreation', 'orderCreationRevision', 'submitOrderCreation', 'readPendingOrder', 'savePendingOrder', 'getPendingOrderCreationNotice', 'readImageUpload']) {
     const body = tree => tree.statements.find(statement => ts.isFunctionDeclaration(statement) && statement.name?.text === name)?.body?.getText(tree);
     assert.equal(typeof body(before), 'string', name); assert.equal(body(after), body(before), name);
   }
+});
+
+test('the JSON route accepts more than 10 references of each type without changing legacy multipart limits', async () => {
+  const writes = [];
+  const forbidden = () => assert.fail('Reference creation must not upload bytes again');
+  const { POST } = load('src/app/api/orders/with-images/route.ts', { imports: {
+    '@/composition/staging-upload-cleanup': { withStagingUploadCleanup: forbidden },
+    '@/composition/postgres/route': { withPersistence: handler => handler },
+    'next/server': { NextResponse: { json: Response.json } },
+    '@/config': { getConfig: forbidden },
+    '@/infrastructure/files/google-drive': { createGoogleDriveServiceFromConfig: forbidden },
+    '@/composition/postgres/service': { createBusinessDatabase: () => ({}) },
+    '@/modules/orders/server': {
+      createOrderWithImages: forbidden, uploadOrderCreationImage: forbidden,
+      createOrderFromUploadedImages: async input => { writes.push(plain(input.images)); return { id: 'SYNTHETIC_ORDER' }; },
+    },
+  } });
+  const images = Array.from({ length: 25 }, (_, i) => ({
+    id: uuid(i + 1), url: `https://example.invalid/${i}`, imageType: i < 12 ? 'bill' : 'product', uploadKey: 'order-image:' + uuid(i + 1),
+  }));
+  const send = (body, headers) => POST(new Request('https://example.invalid/api/orders/with-images', { method: 'POST', headers, body }));
+  const json = images => send(JSON.stringify({ images }), { 'Content-Type': 'application/json' });
+  assert.equal((await json(images)).status, 201);
+  assert.deepEqual(writes, [images]);
+  for (const bad of [images.filter(image => image.imageType === 'product'), [...images, { ...images[0], id: 'bad' }]]) {
+    assert.equal((await json(bad)).status, 400);
+  }
+  const legacy = new FormData();
+  legacy.append('billImages', image('bill'));
+  for (let i = 0; i < 11; i++) legacy.append('productImages', image(`legacy-${i}`));
+  assert.equal((await send(legacy)).status, 400);
+  assert.equal(writes.length, 1);
 });
 
 test('row protocol keeps uncertain order creation retryable without pinning the Orders collection',async()=>{
@@ -253,4 +295,167 @@ test('failed selection stays blocked until the same file is explicitly retried',
   fields = elements(tree, 'ImageUploadField'); assert.match(fields[0].props.imageStates.b.error, /unconfirmed/);
   fields[0].props.onRetry(selected[0]); await flush(); tree = h.render();
   await elements(tree, 'Form')[0].props.onFinish({}); assert.equal(created, 1); assert.equal(attempts, 2); h.unmount();
+});
+
+test('bill and product counters count only completed selected uploads, including selections above the old cap', async () => {
+  const gate = deferred(), creates = [], uploads = [];
+  const h = componentHarness('src/modules/orders/ui/create/OrderCreatePage.tsx', { load, api: {
+    MAX_ORDER_IMAGE_BYTES: 4_000_000, getPendingOrderCreationNotice: () => undefined,
+    uploadOrderCreationImage: async (file, imageType) => {
+      uploads.push(file.name);
+      if (file.name.startsWith('product-12.')) await gate.promise;
+      const id = uuid(uploads.indexOf(file.name) + 1);
+      return { imageType, id, url: `https://example.invalid/${file.name}`, uploadKey: 'order-image:' + id };
+    },
+    createOrderFromUploadedImages: async input => { creates.push(input); return { order: { id: 'SYNTHETIC_ORDER' } }; },
+  } });
+  const files = type => Array.from({ length: 12 }, (_, i) => ({
+    uid: type + '-' + (i + 1), originFileObj: image(type + '-' + (i + 1)),
+  }));
+  const bills = files('bill'), products = files('product');
+  const section = field => field.type(field.props);
+  const progress = (field, label) => {
+    const status = elements(section(field).props.label, 'span').find(span => span.props.role === 'status');
+    assert.equal(status.props['aria-label'], label + ' upload progress');
+    return status.props.children;
+  };
+  let tree = h.mount(h.module.OrderCreatePage), fields = elements(tree, 'ImageUploadField');
+  assert.equal(progress(fields[0], 'Bill images'), '0 uploaded');
+  assert.equal(progress(fields[1], 'Product images'), '0 uploaded');
+  for (const field of fields) assert.equal(elements(section(field), 'Upload.Dragger')[0].props.maxCount, undefined);
+  fields[0].props.onChange(bills);
+  fields[1].props.onChange(products);
+  await flush();
+  tree = h.render();
+  fields = elements(tree, 'ImageUploadField');
+  assert.equal(progress(fields[0], 'Bill images'), '12 of 12 uploaded');
+  assert.equal(progress(fields[1], 'Product images'), '11 of 12 uploaded');
+  await elements(tree, 'Form')[0].props.onFinish({});
+  assert.equal(creates.length, 0);
+  fields[0].props.onChange(bills.slice(1));
+  gate.resolve();
+  await flush();
+  tree = h.render();
+  fields = elements(tree, 'ImageUploadField');
+  assert.equal(progress(fields[0], 'Bill images'), '11 of 11 uploaded');
+  assert.equal(progress(fields[1], 'Product images'), '12 of 12 uploaded');
+  await elements(tree, 'Form')[0].props.onFinish({});
+  assert.equal(creates.length, 1);
+  assert.equal(creates[0].images.filter(item => item.imageType === 'bill').length, 11);
+  assert.equal(creates[0].images.filter(item => item.imageType === 'product').length, 12);
+  assert.equal(uploads.length, 24);
+  h.unmount();
+});
+
+const detailRefs = () => refs().filter(image => image.imageType === 'product');
+const itemList = (orderId, images) => images.map((image, i) => ({
+  id: String(i + 41), orderId, imageUrl: image.url, createdAt: '2026-12-09T00:00:00Z',
+  quoteQuantity: '', deliveredQuantity: '', productCode: '',
+}));
+
+test('Order Detail reuses the per-photo upload endpoint, scoped away from a pending new order', async () => {
+  const b = browser((init, n, url) => {
+    assert.equal(url, '/api/orders/with-images');
+    assert.equal(init.body.get('operation'), 'upload');
+    return Response.json({ image: receipt(init, n) }, { status: 201 });
+  });
+  await assert.rejects(b.uploadOrderItemImage('ORDER/ONE', image('large', 4_000_001)), /4 MB/);
+  b.store.setItem(pendingOrderKey, JSON.stringify({ version: 1, fingerprint: 'a'.repeat(64), key: 'order-create:' + uuid(9), phase: 'pending', retrySafe: true }));
+  const first = await b.uploadOrderItemImage('ORDER/ONE', image('product'));
+  const again = await b.uploadOrderItemImage('ORDER/ONE', image('product'));
+  const other = await b.uploadOrderItemImage('ORDER/TWO', image('product'));
+  assert.deepEqual(plain(first), plain(again)); assert.notEqual(first.uploadKey, other.uploadKey);
+  assert.equal(b.posts.length, 2);
+  assert.ok(b.store.getItem(pendingOrderKey));
+});
+
+test('an unconfirmed Order Detail save retries the same JSON and key after reload without uploading again', async () => {
+  const orderId = 'ORDER/ONE', refs = detailRefs();
+  const first = browser((init, _, url) => {
+    assert.equal(url, '/api/orders/ORDER%2FONE/images');
+    assert.deepEqual(JSON.parse(init.body), { images: refs });
+    assert.equal(init.headers['Content-Type'], 'application/json');
+    assert.equal(init.headers['x-stock-edit-protocol'], 'row-v1');
+    throw Error('Synthetic response lost after commit');
+  });
+  await assert.rejects(first.addOrderItemsFromUploads(orderId, refs), /Check saved items/);
+  const reloaded = browser((init, _, url) => {
+    assert.equal(url, '/api/orders/ORDER%2FONE/images');
+    return Response.json({ items: itemList(orderId, refs) }, { status: 201 });
+  }, first.store);
+  assert.equal(reloaded.pendingOrderItemCount(orderId), 1);
+  assert.equal(reloaded.pendingOrderItemCount('ORDER/TWO'), 0);
+  await assert.rejects(reloaded.addOrderItemsFromUploads(orderId, [{ ...refs[0], url: 'https://example.invalid/changed' }]), /previous item save/);
+  assert.equal(reloaded.posts.length, 0);
+  assert.deepEqual(plain(await reloaded.addOrderItemsFromUploads(orderId)), itemList(orderId, refs));
+  assert.equal(reloaded.posts.length, 1);
+  assert.equal(reloaded.posts[0].body, first.posts[0].body);
+  assert.equal(reloaded.posts[0].headers['Idempotency-Key'], first.posts[0].headers['Idempotency-Key']);
+  assert.equal(reloaded.pendingOrderItemCount(orderId), 0);
+});
+
+test('Order Detail retains identity on an invalid acknowledgement and clears only a definitive rejection', async () => {
+  const orderId = 'ORDER', refs = detailRefs();
+  const b = browser(() => Response.json({ items: itemList('DIFFERENT_ORDER', refs) }, { status: 201 }));
+  await assert.rejects(b.addOrderItemsFromUploads(orderId, refs), /unconfirmed/);
+  assert.equal(b.pendingOrderItemCount(orderId), 1);
+  const rejected = browser(init => {
+    assert.equal(init.headers['Idempotency-Key'], b.posts[0].headers['Idempotency-Key']);
+    return Response.json({ code: 'order_attachment_rejected', error: 'Photo no longer available.' }, { status: 400 });
+  }, b.store);
+  await assert.rejects(rejected.addOrderItemsFromUploads(orderId), /no longer available/);
+  assert.equal(rejected.pendingOrderItemCount(orderId), 0);
+});
+
+test('Order Detail selection uploads first, offers per-photo retry, and locks double-click saves', async () => {
+  const refs = detailRefs(), gate = deferred(), saves = [], uploaded = [], attempts = [];
+  const h = componentHarness('src/modules/orders/ui/OrderProductImageUpload.tsx', { load, api: {
+    MAX_ORDER_IMAGE_BYTES: 4_000_000,
+    pendingOrderItemCount: () => 0,
+    uploadOrderItemImage: async (orderId, file) => {
+      assert.equal(orderId, 'O1'); attempts.push(file.name);
+      if (attempts.length === 1) throw Error('Synthetic photo failure');
+      return refs[0];
+    },
+    addOrderItemsFromUploads: async (orderId, refs) => { saves.push({ orderId, refs }); return gate.promise; },
+  } });
+  const modal = tree => elements(tree, 'Modal')[0];
+  let tree = h.mount(h.module.OrderProductImageUpload, { orderId: 'O1', onUploaded: items => uploaded.push(items) });
+  elements(tree, 'Button')[0].props.onClick();
+  tree = h.render();
+  const picker = elements(tree, 'Upload.Dragger')[0];
+  assert.equal(picker.props.beforeUpload(image('large', 4_000_001)), 'LIST_IGNORE');
+  const file = { uid: 'photo', name: 'product.jpeg', originFileObj: image('product') };
+  picker.props.onChange({ fileList: [file] });
+  await flush();
+  tree = h.render();
+  assert.equal(modal(tree).props.okButtonProps.disabled, true);
+  const failedPicker = elements(tree, 'Upload.Dragger')[0];
+  const retry = elements(failedPicker.props.itemRender(null, file), 'Button')[0];
+  retry.props.onClick(); await flush();
+  tree = h.render();
+  assert.deepEqual(attempts, ['product.jpeg', 'product.jpeg']);
+  assert.equal(modal(tree).props.okText, 'Add items');
+  assert.equal(modal(tree).props.okButtonProps.disabled, false);
+  modal(tree).props.onOk(); modal(tree).props.onOk();
+  assert.deepEqual(plain(saves), [{ orderId: 'O1', refs }]);
+  gate.resolve(itemList('O1', refs)); await flush();
+  assert.deepEqual(plain(uploaded), [itemList('O1', refs)]);
+  assert.equal(modal(h.render()).props.open, false);
+});
+
+test('a reopened Order Detail modal offers Check saved items without reselecting photos', async () => {
+  const calls = [], refs = detailRefs();
+  const h = componentHarness('src/modules/orders/ui/OrderProductImageUpload.tsx', { load, api: {
+    pendingOrderItemCount: () => 1,
+    addOrderItemsFromUploads: async (orderId, refs) => { calls.push([orderId, refs]); return itemList(orderId, detailRefs()); },
+  } });
+  const tree = h.mount(h.module.OrderProductImageUpload, { orderId: 'O1', onUploaded: items => assert.deepEqual(items, itemList('O1', refs)) });
+  elements(tree, 'Button')[0].props.onClick();
+  const open = h.render();
+  assert.equal(elements(open, 'Upload.Dragger').length, 0);
+  const modal = elements(open, 'Modal')[0];
+  assert.equal(modal.props.okText, 'Check saved items');
+  modal.props.onOk(); await flush();
+  assert.deepEqual(calls, [['O1', undefined]]);
 });

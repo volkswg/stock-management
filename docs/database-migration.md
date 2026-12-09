@@ -316,10 +316,14 @@ and [Vercel deployments](https://vercel.com/docs/deployments).
 
 ### Prepare the packet without changing production
 
-1. Use connected read-only tools to obtain GitHub main/source commit and tree IDs,
-   complete changed-path comparison from the live source, and successful
-   `.github/workflows/migration-acceptance.yml` CI for the same source or exact tree.
-   Do not hand-author CI success. If needed run its manual exact-SHA entrypoint first.
+1. Use connected read-only tools to obtain GitHub main/source commit and tree IDs
+   and the complete changed-path comparison from the live source. For a known
+   UI-only release, run [Critical release acceptance](refactoring/verification.md#production-release-checks)
+   with that live SHA and exact merged SHA. Verify the successful run and read
+   `release-scope.json` from its `release-critical-<source_sha>` artifact. If the
+   scope is ineligible or uncertain, use successful
+   `.github/workflows/migration-acceptance.yml` CI for the same source or exact
+   tree. Do not hand-author CI success or substitute a PR app-check result.
 2. Inspect Vercel project `prj_XH4nEje5cicuBuucGumuHgr73l1E` in team
    `team_bkDqHUBMbLyAXmwZqvCmovcu`, its current READY production deployment,
    canonical alias `inventra-beta-one.vercel.app` and active firewall. Read only
@@ -331,7 +335,10 @@ and [Vercel deployments](https://vercel.com/docs/deployments).
    input contract is exported as the synthetic example in
    `tools/cloud/workflow.test.mjs`; example IDs/CI status are never production evidence.
    `source` has `sha`, `tree`, `mainSha`, `baseSha` (the live source), `changedPaths`; `ci` has `repository`,
-   `workflowPath`, `sha`, `tree`, `status`, `conclusion`.
+   `workflowPath`, `sha`, `tree`, `status`, `conclusion`. For the critical
+   workflow, set `ci.scope` to the artifact's verified `release-scope.json`.
+   The packet rechecks that this evidence matches the current live source,
+   exact merged source and tree, and every path in the deployment diff.
 4. Run:
 
    ```sh

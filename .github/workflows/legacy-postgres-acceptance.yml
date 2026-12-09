@@ -1,0 +1,55 @@
+name: Legacy PostgreSQL acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full published commit SHA for the eight historical PostgreSQL rehearsals
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  postgres-history:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Validate selected source
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.source_sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Install locked dependencies and verify exact source
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          mkdir evidence
+          git rev-parse HEAD > evidence/source-sha.txt
+          npx --yes yarn@1.22.22 install --frozen-lockfile --non-interactive
+          npm install --prefix "$RUNNER_TEMP/stock-browser-tools" --no-package-lock --ignore-scripts playwright@1.62.1
+          test -x /usr/bin/google-chrome
+          python3 tools/native-postgres/history-copy.py "$RUNNER_TEMP/stock-legacy-postgres"
+      - name: Rehearse eight archived PostgreSQL schema transitions
+        working-directory: ${{ runner.temp }}/stock-legacy-postgres
+        env:
+          NODE_PATH: ${{ runner.temp }}/stock-browser-tools/node_modules
+          STOCK_CHROMIUM_EXECUTABLE: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          bash tools/migration/verify-persistence-history.sh schema 2>&1 | tee "$GITHUB_WORKSPACE/evidence/persistence-history.log"
+      - name: Preserve synthetic historical evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: legacy-postgres-synthetic-${{ inputs.source_sha }}
+          path: evidence/
+          retention-days: 14
+          if-no-files-found: error

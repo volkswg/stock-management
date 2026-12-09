@@ -15,7 +15,12 @@ def edits():
 def before_receiving(name, data):
     from unused_compatibility_history import edits as historical_edits, restore
     data = restore(name, data, historical_edits("shared-openclaw-client-before.json").get(name))
+    data = restore(name, data, historical_edits("order-detail-photo-size-before.json").get(name))
+    data = restore(name, data, historical_edits("order-detail-upload-flow-before.json").get(name))
+    data = restore(name, data, historical_edits("order-create-upload-counts-before.json").get(name))
+    data = restore(name, data, historical_edits("critical-release-acceptance-before.json").get(name))
     data = restore(name, data, historical_edits("orders-photo-search-icon-before.json").get(name))
+    data = restore(name, data, historical_edits("legacy-postgres-ci-before.json").get(name))
     data = restore(name, data, historical_edits("ai-environment-prefix-before.json").get(name))
     data = restore(name, data, historical_edits("shared-dropdown-inset-before.json").get(name))
     data = restore(name, data, historical_edits("orders-single-divider-before.json").get(name))

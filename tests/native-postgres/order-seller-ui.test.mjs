@@ -88,3 +88,53 @@ test('an old completed price/remark reply preserves the current seller in the ac
  child.props.onUpdated({status:'complete',seller:'',totalPrice:50,remark:'Saved',updatedAt:'latest'});
  assert.equal(order.seller,'','An explicit empty seller is still a deliberate clear');
 });
+
+const photoSizeKey='stock-order-detail-photo-size:v1';
+function orderPhotoSettings(storage) {
+ const order={
+  id:'synthetic-detail', seller:'Synthetic order', status:'complete', totalPrice:42, remark:'',
+  createdAt:'2026-11-25T00:00:00Z', updatedAt:'2026-11-25T00:00:00Z', shipmentId:null, shipment:null,
+  billImages:[{id:'bill',imageUrl:'https://example.invalid/bill',createdAt:'2026-11-25T00:00:00Z'}],
+  productImages:[{id:'product',imageUrl:'https://example.invalid/product',productCode:'',quoteQuantity:'2',deliveredQuantity:'2'}],
+ };
+ const h=componentHarness('src/modules/orders/ui/[id]/OrderDetailPage.tsx',{
+  globals:{window:{localStorage:storage}},
+  load:(file,options)=>load(file,{...options,source:readFileSync(file,'utf8')+'\nexport { OrderContent };'}),
+ });
+ h.mount(h.module.OrderContent,{order,shipmentPicker:{},onOrderChange:()=>assert.fail('Photo sizing must not edit the order')});
+ return {
+  slider:()=>elements(h.render(),'input').find(input=>input.props.type==='range'),
+  gallery:name=>elements(h.render(),'OrderImageGallery').find(gallery=>gallery.props.ariaLabel===name),
+ };
+}
+
+test('Order Detail resizes only product photo cards and remembers the size on a new mount',()=>{
+ const values=new Map();
+ const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ const first=orderPhotoSettings(storage);
+ assert.equal(first.slider().props.value,224);
+ assert.equal(first.gallery('Product images').props.cardWidth,224);
+ assert.equal(first.gallery('Bill images').props.cardWidth,undefined);
+ const {min,max,step,onChange}=first.slider().props;
+ assert.deepEqual({min,max,step},{min:160,max:352,step:16});
+ onChange({currentTarget:{valueAsNumber:336}});
+ assert.equal(first.slider().props.value,336);
+ assert.equal(first.gallery('Product images').props.cardWidth,336);
+ assert.equal(first.gallery('Bill images').props.cardWidth,undefined);
+ assert.equal(values.get(photoSizeKey),'336');
+ const reopened=orderPhotoSettings(storage);
+ assert.equal(reopened.gallery('Product images').props.cardWidth,336);
+});
+
+test('invalid or blocked local storage cannot break the Order Detail slider',()=>{
+ for(const bad of ['1000','unit label','225']){
+  const fallback=orderPhotoSettings({getItem:()=>bad});
+  assert.equal(fallback.slider().props.value,224);
+ }
+ const unavailable=()=>{throw new Error('Storage blocked');};
+ const blocked=orderPhotoSettings({getItem:unavailable,setItem:unavailable});
+ blocked.slider().props.onChange({currentTarget:{valueAsNumber:176}});
+ assert.equal(blocked.gallery('Product images').props.cardWidth,176);
+ blocked.slider().props.onChange({currentTarget:{valueAsNumber:10000}});
+ assert.equal(blocked.gallery('Product images').props.cardWidth,176);
+});

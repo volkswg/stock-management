@@ -125,3 +125,62 @@ test('an intentional repeated image selection keeps two references without a dup
  const response=await route(orderRequest(randomUUID(),[bill,bill,product]));assert.equal(response.status,201,await response.clone().text());
  const {order}=await response.json();assert.equal((await owner.query('SELECT count(*)::int n FROM stock_operational.order_bills WHERE "orderId"=$1',[order.id])).rows[0].n,2);assert.equal(uploads,before);
 });
+
+test('current order creation commits more than 10 separate uploads per type',async()=>{
+ const images=[];
+ for(const type of ['bill','product'])for(let i=0;i<12;i++) images.push(await upload(type));
+ const before=await count('orders'),beforeUploads=uploads, id=randomUUID();
+ const response=await route(orderRequest(id,images));assert.equal(response.status,201,await response.clone().text());
+ const {order}=await response.json();
+ for(const [type,table] of [['bill','order_bills'],['product','order_items']]){
+  const {rows}=await owner.query(`SELECT "imageMediaId"::text id FROM stock_operational.${table} WHERE "orderId"=$1`,[order.id]);
+  assert.deepEqual(rows.map(row=>row.id).sort(),images.filter(image=>image.imageType===type).map(image=>image.id).sort());
+ }
+ const replay=await route(orderRequest(id,images));assert.equal(replay.status,201);assert.equal((await replay.json()).order.id,order.id);
+ assert.equal(await count('orders'),before+1);assert.equal(uploads,beforeUploads);
+});
+
+test('current Order Detail durably replays lost and concurrent attachment saves without duplicate items or Drive uploads',async()=>{
+ const attach=require('../../src/app/api/orders/[id]/images/route.ts').POST;
+ const response=await route(orderRequest(randomUUID(),[await upload('bill'),await upload('product')]));
+ assert.equal(response.status,201,await response.clone().text());
+ const {order}=await response.json(), images=[await upload('product'),await upload('product')], id='order-items:'+randomUUID();
+ const beforeUploads=uploads, beforeOrders=await count('orders'), beforeBills=await count('order_bills');
+ const rows=async()=>(await owner.query('SELECT t.id::text,"imageMediaId"::text media FROM stock_operational.order_items t WHERE "orderId"=$1 ORDER BY t.id',[order.id])).rows;
+ const otherOrders=async()=>(await owner.query('SELECT count(*)::int n FROM stock_operational.order_items WHERE "orderId"<>$1',[order.id])).rows[0].n;
+ const before=await rows(), beforeOthers=await otherOrders();
+ const params={params:Promise.resolve({id:order.id})};
+ const send=(key=id,refs=images,context=params)=>{
+  const path='/api/orders/'+encodeURIComponent(order.id)+'/images';
+  return attach(new Request('https://example.test'+path,{method:'POST',headers:{...auth,'Content-Type':'application/json','Idempotency-Key':key,'x-stock-edit-protocol':'row-v1'},body:JSON.stringify({images:refs})}),context);
+ };
+
+ assert.equal((await send('')).status,428);
+ for(const invalid of [
+  [images[0],null], [images[0],images[0]], [images[0],{...images[1],imageType:'bill'}],
+  [images[0],{...images[1],url:'https://example.invalid/forged'}], [images[0],{...images[1],uploadKey:key()}],
+ ]) {
+  const bad=await send('order-items:'+randomUUID(),invalid);
+  assert.equal(bad.status,400,await bad.clone().text());
+  assert.equal((await bad.json()).code,'order_attachment_rejected');
+ }
+ assert.deepEqual(await rows(),before);
+
+ loseCommit=true;
+ const lost=await send();
+ assert.equal(lost.status,503,await lost.clone().text());
+ assert.equal((await rows()).length,before.length+images.length);
+ const replay=await Promise.all([send(),send()]);
+ assert.ok(replay.every(result=>result.status===201));
+ const [first,second]=await Promise.all(replay.map(result=>result.json()));
+ assert.deepEqual(first,second);
+ assert.deepEqual(first.items.map(item=>item.imageUrl),images.map(image=>image.url));
+ const added=(await rows()).filter(row=>!before.some(previous=>previous.id===row.id));
+ assert.deepEqual(added,first.items.map((item,i)=>({id:item.id,media:images[i].id})));
+ assert.equal((await send(id,[...images].reverse())).status,409);
+ assert.deepEqual(await rows(),[...before,...added]);
+ assert.equal(await otherOrders(),beforeOthers);
+ assert.equal(await count('orders'),beforeOrders);
+ assert.equal(await count('order_bills'),beforeBills);
+ assert.equal(uploads,beforeUploads);
+});
