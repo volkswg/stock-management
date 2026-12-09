@@ -1,0 +1,156 @@
+{
+  "edits": {
+    "docs/architecture/migration-map.md": {
+      "beforeSha256": "c419f1557c396dd02824641ebe2a9bbf98c63593c5783913a2146176da71ff34",
+      "afterSha256": "26075bbfbc4e1542b5552013ef6752a002cdf9af6f181ff7f5a6b8cc4cb28758",
+      "inverse": [
+        {
+          "start": 80,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "docs/architecture/rules.md": {
+      "beforeSha256": "e404311654f6e07f31e2aaa0daa088ef5ce328d6ca5f2d4fdbbba5fba556345b",
+      "afterSha256": "e07ac22d5208c2198426095029bcb4582884dd098659e71e9fd4f0268911d125",
+      "inverse": [
+        {
+          "start": 21,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "eslint/external-infrastructure-boundaries.mjs": {
+      "beforeSha256": "e3e97d4c9b6183120e85376ef5e4d5142544306ae37764e28f5747dc1d6615b6",
+      "afterSha256": "14bae281a1be999324d870dce293d6e33c4f1b2a6e8c9124d160b7a8bf8dca91",
+      "inverse": [
+        {
+          "start": 58,
+          "count": 9,
+          "before": "'no-restricted-globals':['error','process']}}];\n"
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/movement-ai-bridge.ts": {
+      "beforeSha256": "490684c5f15e3ad560b31724e7f67d5a26c395a86f56a04af75d0b0affc0db06",
+      "afterSha256": "83ffb1f84d88cd7c5fb7d153dff5ae480ba88d78805de746be930c3d2b20e3b3",
+      "inverse": [
+        {
+          "start": 1,
+          "count": 0,
+          "before": "import { randomBytes } from \"node:crypto\";\n"
+        },
+        {
+          "start": 2,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 6,
+          "count": 0,
+          "before": "\ntype Connection = { origin: string; endpoint: URL; token: string; environment: \"preview\" | \"production\" };\n"
+        },
+        {
+          "start": 27,
+          "count": 0,
+          "before": "  if (!address || !origin || !token || !/^[a-f0-9]{64}$/.test(token)) return;\n"
+        },
+        {
+          "start": 37,
+          "count": 4,
+          "before": "  try {\n    const endpoint = new URL(address), app = new URL(origin);\n    if (app.protocol !== \"https:\" || app.origin !== origin || app.port ||\n        endpoint.protocol !== \"https:\" || endpoint.origin === origin || endpoint.port || endpoint.username ||\n        endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== \"/movement-suggestions\") return;\n    const quick = /^[a-z0-9-]+\\.trycloudflare\\.com$/.test(endpoint.hostname);\n    if (preview && !quick) return;\n    if (!preview && (quick ? (process.env.AI_MOVEMENT_ALLOW_QUICK_TUNNEL ?? process.env.STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL) !== \"true\"\n      : !/^(?:[a-z0-9-]+\\.)+[a-z]{2,63}$/.test(endpoint.hostname) ||\n        /(?:^|\\.)(?:trycloudflare\\.com|localhost|local|internal|test|example|invalid)$/.test(endpoint.hostname))) return;\n    return { origin, endpoint, token, environment };\n  } catch { return; }\n"
+        },
+        {
+          "start": 121,
+          "count": 3,
+          "before": "  const challenge = randomBytes(16).toString(\"hex\");\n  const deadline = AbortSignal.any([signal, AbortSignal.timeout(34_000)]);\n"
+        },
+        {
+          "start": 128,
+          "count": 1,
+          "before": "    response = await fetch(connection.endpoint, {\n      method: \"POST\", headers: {\n        Authorization: `Bearer ${connection.token}`, \"Content-Type\": \"application/json\", \"X-Stock-Movement-AI-Challenge\": challenge,\n      },\n      body: JSON.stringify(body), cache: \"no-store\", redirect: \"error\", signal: deadline,\n    });\n"
+        }
+      ]
+    },
+    "src/modules/products/infrastructure/openclaw-name-suggestion.ts": {
+      "beforeSha256": "a3ccdd7655f9107f34f96814e873576c3a0a3ede4dd331fe05f044862430583e",
+      "afterSha256": "97f3c818ce0e67ebe0a23fb200902f21b0d8dd330ce951f7b275b0fde0bdca91",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 0,
+          "before": "import { randomBytes } from \"node:crypto\";\n"
+        },
+        {
+          "start": 3,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 5,
+          "count": 0,
+          "before": "\ntype Connection = { endpoint: URL; origin: string; token: string; environment: \"preview\" | \"production\" };\n"
+        },
+        {
+          "start": 19,
+          "count": 0,
+          "before": "  if (!address || !origin || !token || !/^[a-f0-9]{64}$/.test(token)) return;\n\n  let endpoint: URL;\n  try {\n    endpoint = new URL(address);\n    const publicUrl = new URL(origin);\n    if (publicUrl.protocol !== \"https:\" || publicUrl.origin !== origin || publicUrl.port) return;\n  } catch {\n    return;\n  }\n  if (endpoint.protocol !== \"https:\" || endpoint.origin === origin || endpoint.pathname !== \"/product-drafts/live\" ||\n      endpoint.port || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) return;\n  const quickTunnel = /^[a-z0-9-]+\\.trycloudflare\\.com$/.test(endpoint.hostname);\n  if (preview && !quickTunnel) return;\n"
+        },
+        {
+          "start": 20,
+          "count": 0,
+          "before": "    if (quickTunnel && (process.env.AI_PRODUCT_NAME_ALLOW_QUICK_TUNNEL ?? process.env.STOCK_PRODUCT_NAME_ALLOW_QUICK_TUNNEL) !== \"true\") return;\n    if (!quickTunnel && (!/^(?:[a-z0-9-]+\\.)+[a-z]{2,63}$/.test(endpoint.hostname) ||\n      /(?:^|\\.)(?:trycloudflare\\.com|localhost|local|internal|test|example|invalid)$/.test(endpoint.hostname))) return;\n"
+        },
+        {
+          "start": 24,
+          "count": 4,
+          "before": "  return { endpoint, token, origin, environment };\n"
+        },
+        {
+          "start": 47,
+          "count": 4,
+          "before": "  const challenge = randomBytes(16).toString(\"hex\");\n  const response = await fetch(connection.endpoint, {\n    method: \"POST\",\n    headers: {\n      Authorization: `Bearer ${connection.token}`,\n      \"Content-Type\": \"application/json\",\n      [connection.environment === \"preview\" ? \"X-Stock-Poc-Challenge\" : \"X-Stock-Name-Challenge\"]: challenge,\n    },\n    body: JSON.stringify({ details, imageUrl }),\n    cache: \"no-store\",\n    redirect: \"error\",\n    signal: AbortSignal.any([signal, AbortSignal.timeout(35_000)]),\n"
+        },
+        {
+          "start": 52,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/movement-ai.test.cjs": {
+      "beforeSha256": "9f3446182c08386e9ecb2df7e316d909d0ed3f08db4d3cd8afe4e3dbe1384b8f",
+      "afterSha256": "a23ab13c8a9496c7ad38f94fd2116f89ce0ae4a9c26158fb28cbcf9867fcdf56",
+      "inverse": [
+        {
+          "start": 40,
+          "count": 34,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/product-name-suggestion.test.mjs": {
+      "beforeSha256": "d152ed297aaa5815a5b7f2dbf54e2a2879b2a4dda0ac6ba250c3ed61efe53036",
+      "afterSha256": "5ff767c649707299f69b18a3e058821dd075f11c4c0e3c828c5bd41d6923a451",
+      "inverse": [
+        {
+          "start": 47,
+          "count": 1,
+          "before": "  const connection = load(\"src/modules/products/infrastructure/openclaw-name-suggestion.ts\", {\n"
+        },
+        {
+          "start": 49,
+          "count": 15,
+          "before": ""
+        },
+        {
+          "start": 68,
+          "count": 0,
+          "before": "    async fetch(url, options) {\n      calls.push({ url: String(url), options });\n      assert.equal(options.redirect, \"error\");\n      const result = reply(options.headers[\"X-Stock-Poc-Challenge\"] ?? options.headers[\"X-Stock-Name-Challenge\"], JSON.parse(options.body));\n      return result instanceof Response ? result : Response.json(result);\n    },\n"
+        }
+      ]
+    }
+  }
+}

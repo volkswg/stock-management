@@ -78,6 +78,10 @@ Google OAuth/service-account helpers remain for Drive, not Sheets business reads
 Root LINE/Loyverse transport retains provider protocols/factories and the opt-in
 rich-menu script. Source cleanup does not authorize a real provider invocation.
 
+`infrastructure/external/openclaw` shares bridge validation and HTTP requests for
+Product naming, Movement identification and Orders photo search. The feature
+adapters select environment settings and validate their own responses.
+
 ## Products and movement shop IDs
 
 Product Master is released, not a pending UAT-only feature. Products owns

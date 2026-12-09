@@ -45,18 +45,27 @@ function setup(overrides = {}, reply = (challenge, payload) => ({
 }), getItem = async () => ({ imageUrl: photo })) {
   const calls = [];
   const reads = [];
-  const connection = load("src/modules/products/infrastructure/openclaw-name-suggestion.ts", {
+  const bridge = load("src/infrastructure/external/openclaw/bridge-client.ts", {
     "server-only": {}, "node:crypto": { randomBytes },
+  }, {
+    async fetch(url, options) {
+      calls.push({ url: String(url), options });
+      assert.equal(options.redirect, "error");
+      assert.equal(options.cache, "no-store");
+      const header = overrides.VERCEL_ENV === "production" ? "X-Stock-Name-Challenge" : "X-Stock-Poc-Challenge";
+      const challenge = options.headers[header];
+      assert.match(challenge, /^[a-f0-9]{32}$/);
+      const result = reply(challenge, JSON.parse(options.body));
+      return result instanceof Response ? result : Response.json(result);
+    },
+  });
+  const connection = load("src/modules/products/infrastructure/openclaw-name-suggestion.ts", {
+    "server-only": {},
+    "@/infrastructure/external/openclaw/bridge-client": bridge,
     "@/config/ai-features": load("src/config/ai-features.ts", {}),
     "@/shared/lib/drive-photo-preview": load("src/shared/lib/drive-photo-preview.ts", {}),
   }, {
     process: { env: { ...env, ...overrides } },
-    async fetch(url, options) {
-      calls.push({ url: String(url), options });
-      assert.equal(options.redirect, "error");
-      const result = reply(options.headers["X-Stock-Poc-Challenge"] ?? options.headers["X-Stock-Name-Challenge"], JSON.parse(options.body));
-      return result instanceof Response ? result : Response.json(result);
-    },
   });
   const { GET, POST } = load("src/app/api/products/name-suggestion/route.ts", {
     "@/modules/products/infrastructure/openclaw-name-suggestion": connection,

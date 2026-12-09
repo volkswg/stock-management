@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'shared-openclaw-client-before.json');
   data = restore(name, data, 'order-detail-photo-size-before.json');
   data = restore(name, data, 'order-detail-upload-flow-before.json');
   data = restore(name, data, 'order-create-upload-counts-before.json');

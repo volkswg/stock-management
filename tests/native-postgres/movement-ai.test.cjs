@@ -38,6 +38,40 @@ test('no clear match never auto-selects a candidate and does not invent usage', 
 
 const { movementAIConnection, movementPhotoForAI, orderImageSearchConnection } = require('../../src/modules/inventory/infrastructure/movement-ai-bridge.ts');
 const { movementAIIdsAllowed } = require('../../src/modules/inventory/movement-ai-contracts.ts');
+
+test('movement and order catalog requests retain their paths, authentication and response challenge', async t => {
+  const { readMovementAIClues, searchOrderPhotoCatalog } = require('../../src/modules/inventory/infrastructure/movement-ai-bridge.ts');
+  const origin = 'https://inventra.example.com';
+  const token = 'a'.repeat(64);
+  const host = 'https://bridge.example.com';
+  const connection = { origin, token, environment: 'production', endpoint: new URL('/movement-suggestions', host) };
+  const catalogConnection = { ...connection, endpoint: new URL('/order-photo-search', host) };
+  const photo = 'synthetic-photo';
+  const controller = new AbortController();
+  const calls = [];
+  t.mock.method(global, 'fetch', async (url, options) => {
+    const { phase, photo: sentPhoto } = JSON.parse(options.body);
+    calls.push(url.href);
+    assert.equal(sentPhoto, photo);
+    assert.equal(options.method, 'POST');
+    assert.equal(options.cache, 'no-store');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers.Authorization, `Bearer ${token}`);
+    assert.equal(options.headers['Content-Type'], 'application/json');
+    const challenge = options.headers['X-Stock-Movement-AI-Challenge'];
+    assert.match(challenge, /^[a-f0-9]{32}$/);
+    const value = phase === 'clues' ? { code: 'SKU', terms: ['Chair'] } : {
+      references: [{ orderId: 'ORDER-1', itemId: 'ITEM-1', imageUrl: 'https://drive.google.com/file/d/Fixture/view' }],
+      unavailablePhotos: 0,
+    };
+    return Response.json({ source: 'stock-movement-bridge', challenge: calls.length === 3 ? 'incorrect' : challenge, phase, value });
+  });
+  assert.deepEqual((await readMovementAIClues(connection, photo, controller.signal)).value, { code: 'SKU', terms: ['chair'] });
+  assert.equal((await searchOrderPhotoCatalog(catalogConnection, photo, controller.signal)).references[0].orderId, 'ORDER-1');
+  await assert.rejects(searchOrderPhotoCatalog(catalogConnection, photo, controller.signal), { code: 'bridge_response_invalid' });
+  assert.deepEqual(calls, [`${host}/movement-suggestions`, `${host}/order-photo-search`, `${host}/order-photo-search`]);
+});
+
 test('production bridge is opt-in, origin-bound, separate from preview and product naming, and rejects fixture photos',()=>{
  const saved={...process.env};
  const env={
