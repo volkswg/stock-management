@@ -365,7 +365,7 @@ STOCK_CURRENT_LOCATION_TYPE=1 native_run np_order_delivery_filters tools/order-l
 # Keep the earlier image tests on their pinned source. Exercise the expanded JSON
 # creation flow separately with the real current route and fake Drive.
 pg createdb -U postgres -T np_receiving_restore np_order_image_batch
-STOCK_CURRENT_LOCATION_TYPE=1 native_run np_order_image_batch --test-name-pattern='current order creation commits more than 10 separate uploads per type' tools/native-postgres/order-image-uploads.test.cjs
+STOCK_CURRENT_LOCATION_TYPE=1 native_run np_order_image_batch --test-name-pattern='current order creation commits more than 10 separate uploads per type|current Order Detail durably replays' tools/native-postgres/order-image-uploads.test.cjs
 
 # Verify the browser route on a disposable released schema with mocked Drive.
 pg createdb -U postgres -T np_receiving_restore np_web_movement_item

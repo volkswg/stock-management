@@ -5,10 +5,12 @@ import { getConfig } from "@/config";
 import { createGoogleDriveServiceFromConfig } from "@/infrastructure/files/google-drive";
 import { createBusinessDatabase } from "@/composition/postgres/service";
 import {
+  addOrderItemsFromUploadedImages,
   createOrderBill,
   createOrderItem,
   orderExists,
 } from "@/modules/orders/server";
+import type { UploadedOrderCreationImage } from "@/modules/orders/contracts";
 
 export const runtime = "nodejs";
 
@@ -31,6 +33,9 @@ async function POSTOperation(
       );
     }
 
+    if (request.headers.get("content-type")?.split(";")[0] === "application/json") {
+      return await addUploadedItems(request, orderId);
+    }
     const upload = await readImageUpload(request);
     if (!upload) {
       return NextResponse.json(
@@ -89,6 +94,40 @@ async function POSTOperation(
       { status: 500 },
     );
   }
+}
+
+function attachmentRejected(error: string, status = 400) {
+  return NextResponse.json({ error, code: "order_attachment_rejected" }, { status });
+}
+
+async function addUploadedItems(request: Request, orderId: string): Promise<NextResponse> {
+  const value: unknown = await request.json().catch(() => undefined);
+  if (!value || typeof value !== "object" || !("images" in value) ||
+      !Array.isArray(value.images) || !value.images.length) {
+    return attachmentRejected("Select at least one uploaded product photo.");
+  }
+
+  const images: UploadedOrderCreationImage[] = [];
+  const keys = new Set<string>();
+  for (const image of value.images as unknown[]) {
+    if (!image || typeof image !== "object" || !("id" in image) || !("url" in image) ||
+        !("imageType" in image) || !("uploadKey" in image)) {
+      return attachmentRejected("Select only completed product photo uploads.");
+    }
+    const { id, url, imageType, uploadKey } = image;
+    if (typeof id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) ||
+        typeof url !== "string" || url.length === 0 || url.length > 4096 || imageType !== "product" ||
+        typeof uploadKey !== "string" || !/^order-image:[a-f0-9-]{36}$/.test(uploadKey) || keys.has(uploadKey)) {
+      return attachmentRejected("Select distinct, completed product photo uploads.");
+    }
+    keys.add(uploadKey);
+    images.push({ id, url, imageType, uploadKey });
+  }
+
+  const result = await addOrderItemsFromUploadedImages({ storage: createBusinessDatabase(), orderId, images });
+  if (result.outcome === "not_found") return attachmentRejected("Order not found.", 404);
+  if (result.outcome === "invalid_upload") return attachmentRejected("A photo upload is missing or no longer available. Review the selected photos.");
+  return NextResponse.json({ items: result.items }, { status: 201 });
 }
 
 async function readImageUpload(
