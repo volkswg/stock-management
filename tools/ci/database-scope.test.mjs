@@ -62,21 +62,51 @@ test('complete Git comparison uses the merge base, includes renames and fails cl
   try {
     git('init', '-q', '-b', 'main');
     write('supabase/fixture.sql', '-- synthetic fixture\n');
-    commit('base');
+    const live = commit('base');
     git('branch', 'feature');
     write('supabase/base-only.sql', '-- landed on base, not this PR\n');
     const base = commit('base advances');
     git('switch', '-q', 'feature');
     write(css, '.tile {}\n');
     const ui = commit('change UI');
+    const release = { criticalRelease: true };
     assert.equal(scopeFromGit(base, ui, dir).required, false);
     assert.equal(scopeFromGit('f'.repeat(40), ui, dir).required, true);
     assert.equal(scopeFromGit(base, base, dir).required, true);
+    assert.deepEqual(scopeFromGit(live, ui, dir, release).witness, {
+      version: 1, profile: 'critical', baseSha: live, sourceSha: ui,
+      tree: git('rev-parse', 'HEAD^{tree}'), changedPaths: [css],
+    });
+    assert.equal(scopeFromGit(base, ui, dir, release).required, true, 'a divergent live source is not eligible');
+    assert.equal(scopeFromGit(ui, ui, dir, release).required, true, 'an empty comparison is not eligible');
+    assert.equal(scopeFromGit('f'.repeat(40), ui, dir, release).required, true, 'unknown live source is not eligible');
+    write('src/app/api/orders/route.ts', '// a prior unreleased backend change\n');
+    const api = commit('change API');
+    write(css, '.tile { color: red; }\n');
+    const moreUi = commit('change only UI in the latest commit');
+    assert.equal(scopeFromGit(api, moreUi, dir, release).required, false);
+    assert.equal(scopeFromGit(live, moreUi, dir, release).required, true, 'the complete production diff includes the API change');
     git('mv', 'supabase/fixture.sql', 'src/modules/orders/ui/moved.css');
     assert.equal(scopeFromGit(base, commit('move database file'), dir).required, true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('critical release CI verifies main and scope, runs the core app checks and emits separate evidence', () => {
+  const yaml = readFileSync('.github/workflows/critical-release.yml', 'utf8');
+  assert.match(yaml, /^  workflow_dispatch:/m);
+  assert.doesNotMatch(yaml, /^  (?:pull_request|workflow_call|push|schedule):/m);
+  assert.match(yaml, /"\$GITHUB_REF" == 'refs\/heads\/main' && "\$GITHUB_SHA" == "\$SOURCE_SHA"/);
+  assert.match(yaml, /ref: \$\{\{ inputs\.source_sha \}\}\s+fetch-depth: 0/);
+  assert.match(yaml, /HEAD_SHA: \$\{\{ inputs\.source_sha \}\}\s+BASE_SHA: \$\{\{ inputs\.base_sha \}\}/);
+  assert.match(yaml, /node tools\/ci\/database-scope\.mjs --critical-release > evidence\/release-scope\.json/);
+  assert.ok(yaml.indexOf('--critical-release') < yaml.indexOf('yarn@'));
+  for (const command of ['node tools/ci/app-tests.mjs', 'npm run lint', 'npm run typecheck', 'bash tools/migration/verify-build.sh']) {
+    assert.ok(yaml.includes(command), command);
+  }
+  assert.match(yaml, /name: release-critical-\$\{\{ inputs\.source_sha \}\}/);
+  assert.doesNotMatch(yaml, /secrets\.|VERCEL_TOKEN|SUPABASE_ACCESS_TOKEN|--postgres-release|verify-postgres\.sh|verify-recovery-fingerprints\.sh/);
 });
 
 test('fast PR checks call the full suite only after scope selection, and manual releases keep exact evidence', () => {

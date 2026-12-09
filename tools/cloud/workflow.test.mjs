@@ -38,6 +38,31 @@ test('a successful manual Sheets history run is not production CI evidence',()=>
  f.ci.workflowPath='.github/workflows/legacy-sheets-acceptance.yml';
  assert.throws(()=>stagePacket(f),/Exact source\/tree CI evidence is required/);
 });
+function criticalFixture(){
+ const f=fixture();
+ f.ci.workflowPath='.github/workflows/critical-release.yml';
+ f.ci.scope={version:1,profile:'critical',sourceSha:B,baseSha:A,tree:TREE,changedPaths:[...f.source.changedPaths].sort()};
+ return f;
+}
+test('critical acceptance is valid for the exact UI-only release and live diff',()=>{
+ const f=criticalFixture();
+ assert.equal(stagePacket(f).manifest.ciProfile,'critical');
+ assert.equal(stagePacket(fixture()).manifest.ciProfile,'full');
+ for(const change of [
+  f=>delete f.ci.scope,
+  f=>f.ci.scope.profile='full',
+  f=>f.ci.sha='d'.repeat(40),
+  f=>f.ci.scope.sourceSha='d'.repeat(40),
+  f=>f.ci.scope.tree='d'.repeat(40),
+  f=>f.ci.scope.baseSha='d'.repeat(40),
+  f=>f.source.changedPaths.push('src/modules/orders/ui/Orders.tsx'),
+  f=>f.ci.scope.changedPaths.push('src/modules/orders/ui/Orders.tsx'),
+  f=>{f.source.changedPaths=['src/app/api/orders/route.ts'];f.ci.scope.changedPaths=[...f.source.changedPaths];},
+  f=>{f.source.changedPaths=['tools/migration/verify-build.sh'];f.ci.scope.changedPaths=[...f.source.changedPaths];},
+ ]){
+  const f=criticalFixture();change(f);assert.throws(()=>stagePacket(f),/Critical release evidence/);
+ }
+});
 function ready(){const f=fixture(),p=stagePacket(f);return {f:{...f,binding:p.manifest.afterBinding,protectedDeploymentVerified:true,staged:{id:'dpl_NEW',projectId:TARGET.project,target:'production',readyState:'READY',autoAssignCustomDomains:false,regions:['hnd1'],meta:{githubCommitSha:B,stockReleasePreviousDeployment:'dpl_OLD'}}},p};}
 test('ready packet requires exact protected build and current baseline; keeps approval separate from preparation',()=>{
  const {f,p}=ready(),result=readyPacket(f,p.manifest);

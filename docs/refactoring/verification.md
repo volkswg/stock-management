@@ -39,11 +39,28 @@ changes omit that job. The scope check compares the complete Git diff from the
 merge base and runs full acceptance for missing history or unclassified paths.
 For a database or recovery PR, wait for both jobs to pass.
 
-A manual run of Migration acceptance verifies the supplied SHA with the
-required PostgreSQL and recovery checks. Its workflow path, job and artifact
-prefix still provide exact-source evidence for the
+### Production release checks
+
+For a presentation-only release, use
+[Critical release acceptance](../../.github/workflows/critical-release.yml).
+Pass the full SHA currently serving production as `base_sha` and the current
+merged `main` SHA as `source_sha`. It compares the complete live-to-release
+diff before installing dependencies, then runs the fast app regressions, lint,
+type checking, and the credential-free build with route and bundle checks.
+It does not run PostgreSQL, historical migration replays, or recovery drills.
+The workflow refuses missing, divergent, empty or unclassified comparisons.
+
+```sh
+gh workflow run critical-release.yml --ref main -f source_sha=FULL_COMMIT_SHA -f base_sha=LIVE_COMMIT_SHA
+```
+
+Use [Migration acceptance](../../.github/workflows/migration-acceptance.yml)
+for database, API, runtime configuration, dependency, CI, backup and recovery
+changes, or whenever the critical workflow refuses the scope. The full
+`synthetic-acceptance` job and its recovery evidence are unchanged. A green
+app-only PR check or a legacy Sheets run is not production release evidence.
+For either eligible workflow, follow the
 [production release procedure](../database-migration.md#cloud-application-only-release).
-A green app-only PR check or a legacy Sheets run cannot replace that evidence.
 
 ### Legacy Google Sheets acceptance
 
@@ -84,7 +101,7 @@ publish the reusable environment, then start a new task when necessary; existing
 Cloud tasks retain their own setup. See the [official environment guide](https://learn.chatgpt.com/docs/environments/cloud-environments).
 
 When local Cloud execution is blocked, publish the source and use the existing
-**Migration acceptance** workflow. Its manual entrypoint takes a full40-character
+**Migration acceptance** workflow. Its manual entrypoint takes a full 40-character
 `source_sha` and checks out exactly that commit. The workflow contains no production
 credentials and never deploys. The app PR checks still run automatically. An authenticated Cloud GitHub CLI can run:
 
