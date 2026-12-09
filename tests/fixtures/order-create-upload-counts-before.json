@@ -84,6 +84,17 @@
           "before": ""
         }
       ]
+    },
+    "tools/native-postgres/acceptance.sh": {
+      "beforeSha256": "aa44b07b4c2aa0154952796a636616a7168df9e43bf94f1fd98bd9c15dc4ee5e",
+      "afterSha256": "ffea3be6a78ac8feb8aba491db3f3401106e649a5d614c4de1e1e828a64c4d09",
+      "inverse": [
+        {
+          "start": 364,
+          "count": 5,
+          "before": ""
+        }
+      ]
     }
   }
 }
