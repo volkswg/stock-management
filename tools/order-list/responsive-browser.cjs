@@ -116,6 +116,16 @@ async function verify(browser, width) {
     await seller.waitFor();
     assert.equal(await cards.count(), 10);
     assert.equal(await page.getByRole("table").count(), 0, "Both layouts use the same cards");
+    const photoButton = page.getByRole("button", { name: "Search by photo", exact: true });
+    await photoButton.waitFor();
+    // Ant animates its input padding when feature discovery adds the suffix.
+    // Wait before measuring anything below the toolbar, since its height also moves.
+    await page.waitForFunction(() => {
+      const button = document.querySelector('button[aria-label="Search by photo"]');
+      const wrapper = button?.closest(".ant-input-affix-wrapper");
+      return wrapper && getComputedStyle(wrapper).paddingInlineEnd === "0px" &&
+        getComputedStyle(wrapper).paddingBlockEnd === "0px";
+    });
     const first = await cards.nth(0).boundingBox(), second = await cards.nth(1).boundingBox();
     if (width >= 1024) {
       assert.equal(first.y, second.y);
@@ -134,14 +144,6 @@ async function verify(browser, width) {
       return select.clientWidth - parseFloat(css.paddingInlineStart) - parseFloat(css.paddingInlineEnd) >= widestNumber - 1;
     });
     assert.ok(pageSizeNumbersFit, "The page-size control still fits its three-digit option");
-    const photoButton = page.getByRole("button", { name: "Search by photo", exact: true });
-    await photoButton.waitFor();
-    // Ant animates its input padding when feature discovery adds the suffix.
-    await page.waitForFunction(() => {
-      const button = document.querySelector('button[aria-label="Search by photo"]');
-      const wrapper = button?.closest(".ant-input-affix-wrapper");
-      return wrapper && getComputedStyle(wrapper).paddingInlineEnd === "0px";
-    });
     const buttonLayout = await photoButton.evaluate(button => {
       const box = button.getBoundingClientRect();
       const wrapper = button.closest(".ant-input-affix-wrapper");

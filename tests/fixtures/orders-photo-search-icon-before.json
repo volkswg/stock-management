@@ -71,7 +71,7 @@
     },
     "tools/order-list/responsive-browser.cjs": {
       "beforeSha256": "5c221e032cac74fcecb503408cc93e8d792612d685fc6f81e04cf1b21e3e9a93",
-      "afterSha256": "010bd0af5d3a9760a62b8e0d0ee2da0de678d65941dd9462958e408d18d9ed91",
+      "afterSha256": "d4601bf528b273c45bd066615a5599b23ba90c9be8adb20cf8d0984ea9370f12",
       "inverse": [
         {
           "start": 53,
@@ -84,17 +84,22 @@
           "before": ""
         },
         {
-          "start": 136,
-          "count": 25,
+          "start": 118,
+          "count": 10,
           "before": ""
         },
         {
-          "start": 338,
+          "start": 146,
+          "count": 17,
+          "before": ""
+        },
+        {
+          "start": 340,
           "count": 29,
           "before": ""
         },
         {
-          "start": 371,
+          "start": 373,
           "count": 1,
           "before": "    console.log(`PASS ${browser.browserType().name()} ${width}px Orders center crop, full previews, delivery controls, filters and pagination`);\n"
         }
