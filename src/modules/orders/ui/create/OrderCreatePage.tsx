@@ -321,9 +321,17 @@ function ImageUploadField({
   imageStates: Record<string, ImageState | undefined>;
   onRetry(file: UploadFile): void;
 }) {
+  const uploadedCount = files.filter(file => imageStates[file.uid]?.status === "done").length;
   return (
     <Form.Item
-      label={label}
+      label={
+        <span className={styles.uploadLabel}>
+          <span>{label}</span>
+          <span className={styles.uploadCount} role="status" aria-label={`${label} upload progress`}>
+            {files.length ? `${uploadedCount} of ${files.length} uploaded` : "0 uploaded"}
+          </span>
+        </span>
+      }
       required
       validateStatus={error ? "error" : undefined}
       help={error}
@@ -344,7 +352,6 @@ function ImageUploadField({
         disabled={disabled}
         fileList={files.map(file => ({ ...file, status: imageStates[file.uid]?.status, error: imageStates[file.uid]?.error }))}
         listType="picture"
-        maxCount={10}
         multiple
         onChange={({ fileList }) => onChange(fileList)}
         itemRender={(node, file) => <div>{node}{imageStates[file.uid]?.status === "error" ? <div>

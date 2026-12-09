@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { webcrypto, createHash } from 'node:crypto';
 import ts from 'typescript';
 import namingHistory from '../helpers/sales-naming-history.cjs';
+import receivingHistory from '../helpers/receiving-history.cjs';
 import { dirname, resolve } from 'node:path';
 const plain = value => JSON.parse(JSON.stringify(value));
 async function waitFor(predicate) { for (let n = 0; n < 250; n++) { if (predicate()) return; await new Promise(resolve => setTimeout(resolve, 2)); } assert.ok(predicate(), "Expected async operation did not start"); }
@@ -83,7 +84,15 @@ test('the older global pending namespace still blocks a replacement operation wi
 test('server multipart support and shared retry/fingerprint/upload function bodies remain unchanged', () => {
   const file = 'src/app/api/orders/with-images/route.ts';
   const witness = JSON.parse(readFileSync('tests/fixtures/receipt-payment-retirement-before.json', 'utf8'));
-  assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), witness.files[file]);
+  const original = receivingHistory.beforeReceiving(file, readFileSync(file));
+  assert.equal(createHash('sha256').update(original).digest('hex'), witness.files[file]);
+  const exceptReferenceCreation = text => {
+    const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const body = tree.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'createFromReferences')?.body;
+    assert.ok(body);
+    return text.slice(0, body.getStart(tree)) + text.slice(body.getEnd());
+  };
+  assert.equal(exceptReferenceCreation(readFileSync(file, 'utf8')), exceptReferenceCreation(original.toString()));
   const api = 'src/modules/orders/ui/api.ts';
   const before = ts.createSourceFile(api, namingHistory.beforeSalesNaming(api).toString(), ts.ScriptTarget.Latest, true);
   const after = ts.createSourceFile(api, readFileSync(api, 'utf8'), ts.ScriptTarget.Latest, true);
@@ -91,6 +100,38 @@ test('server multipart support and shared retry/fingerprint/upload function bodi
     const body = tree => tree.statements.find(statement => ts.isFunctionDeclaration(statement) && statement.name?.text === name)?.body?.getText(tree);
     assert.equal(typeof body(before), 'string', name); assert.equal(body(after), body(before), name);
   }
+});
+
+test('the JSON route accepts more than 10 references of each type without changing legacy multipart limits', async () => {
+  const writes = [];
+  const forbidden = () => assert.fail('Reference creation must not upload bytes again');
+  const { POST } = load('src/app/api/orders/with-images/route.ts', { imports: {
+    '@/composition/staging-upload-cleanup': { withStagingUploadCleanup: forbidden },
+    '@/composition/postgres/route': { withPersistence: handler => handler },
+    'next/server': { NextResponse: { json: Response.json } },
+    '@/config': { getConfig: forbidden },
+    '@/infrastructure/files/google-drive': { createGoogleDriveServiceFromConfig: forbidden },
+    '@/composition/postgres/service': { createBusinessDatabase: () => ({}) },
+    '@/modules/orders/server': {
+      createOrderWithImages: forbidden, uploadOrderCreationImage: forbidden,
+      createOrderFromUploadedImages: async input => { writes.push(plain(input.images)); return { id: 'SYNTHETIC_ORDER' }; },
+    },
+  } });
+  const images = Array.from({ length: 25 }, (_, i) => ({
+    id: uuid(i + 1), url: `https://example.invalid/${i}`, imageType: i < 12 ? 'bill' : 'product', uploadKey: 'order-image:' + uuid(i + 1),
+  }));
+  const send = (body, headers) => POST(new Request('https://example.invalid/api/orders/with-images', { method: 'POST', headers, body }));
+  const json = images => send(JSON.stringify({ images }), { 'Content-Type': 'application/json' });
+  assert.equal((await json(images)).status, 201);
+  assert.deepEqual(writes, [images]);
+  for (const bad of [images.filter(image => image.imageType === 'product'), [...images, { ...images[0], id: 'bad' }]]) {
+    assert.equal((await json(bad)).status, 400);
+  }
+  const legacy = new FormData();
+  legacy.append('billImages', image('bill'));
+  for (let i = 0; i < 11; i++) legacy.append('productImages', image(`legacy-${i}`));
+  assert.equal((await send(legacy)).status, 400);
+  assert.equal(writes.length, 1);
 });
 
 test('row protocol keeps uncertain order creation retryable without pinning the Orders collection',async()=>{
@@ -253,4 +294,54 @@ test('failed selection stays blocked until the same file is explicitly retried',
   fields = elements(tree, 'ImageUploadField'); assert.match(fields[0].props.imageStates.b.error, /unconfirmed/);
   fields[0].props.onRetry(selected[0]); await flush(); tree = h.render();
   await elements(tree, 'Form')[0].props.onFinish({}); assert.equal(created, 1); assert.equal(attempts, 2); h.unmount();
+});
+
+test('bill and product counters count only completed selected uploads, including selections above the old cap', async () => {
+  const gate = deferred(), creates = [], uploads = [];
+  const h = componentHarness('src/modules/orders/ui/create/OrderCreatePage.tsx', { load, api: {
+    MAX_ORDER_IMAGE_BYTES: 4_000_000, getPendingOrderCreationNotice: () => undefined,
+    uploadOrderCreationImage: async (file, imageType) => {
+      uploads.push(file.name);
+      if (file.name.startsWith('product-12.')) await gate.promise;
+      const id = uuid(uploads.indexOf(file.name) + 1);
+      return { imageType, id, url: `https://example.invalid/${file.name}`, uploadKey: 'order-image:' + id };
+    },
+    createOrderFromUploadedImages: async input => { creates.push(input); return { order: { id: 'SYNTHETIC_ORDER' } }; },
+  } });
+  const files = type => Array.from({ length: 12 }, (_, i) => ({
+    uid: type + '-' + (i + 1), originFileObj: image(type + '-' + (i + 1)),
+  }));
+  const bills = files('bill'), products = files('product');
+  const section = field => field.type(field.props);
+  const progress = (field, label) => {
+    const status = elements(section(field).props.label, 'span').find(span => span.props.role === 'status');
+    assert.equal(status.props['aria-label'], label + ' upload progress');
+    return status.props.children;
+  };
+  let tree = h.mount(h.module.OrderCreatePage), fields = elements(tree, 'ImageUploadField');
+  assert.equal(progress(fields[0], 'Bill images'), '0 uploaded');
+  assert.equal(progress(fields[1], 'Product images'), '0 uploaded');
+  for (const field of fields) assert.equal(elements(section(field), 'Upload.Dragger')[0].props.maxCount, undefined);
+  fields[0].props.onChange(bills);
+  fields[1].props.onChange(products);
+  await flush();
+  tree = h.render();
+  fields = elements(tree, 'ImageUploadField');
+  assert.equal(progress(fields[0], 'Bill images'), '12 of 12 uploaded');
+  assert.equal(progress(fields[1], 'Product images'), '11 of 12 uploaded');
+  await elements(tree, 'Form')[0].props.onFinish({});
+  assert.equal(creates.length, 0);
+  fields[0].props.onChange(bills.slice(1));
+  gate.resolve();
+  await flush();
+  tree = h.render();
+  fields = elements(tree, 'ImageUploadField');
+  assert.equal(progress(fields[0], 'Bill images'), '11 of 11 uploaded');
+  assert.equal(progress(fields[1], 'Product images'), '12 of 12 uploaded');
+  await elements(tree, 'Form')[0].props.onFinish({});
+  assert.equal(creates.length, 1);
+  assert.equal(creates[0].images.filter(item => item.imageType === 'bill').length, 11);
+  assert.equal(creates[0].images.filter(item => item.imageType === 'product').length, 12);
+  assert.equal(uploads.length, 24);
+  h.unmount();
 });

@@ -125,3 +125,17 @@ test('an intentional repeated image selection keeps two references without a dup
  const response=await route(orderRequest(randomUUID(),[bill,bill,product]));assert.equal(response.status,201,await response.clone().text());
  const {order}=await response.json();assert.equal((await owner.query('SELECT count(*)::int n FROM stock_operational.order_bills WHERE "orderId"=$1',[order.id])).rows[0].n,2);assert.equal(uploads,before);
 });
+
+test('current order creation commits more than 10 separate uploads per type',async()=>{
+ const images=[];
+ for(const type of ['bill','product'])for(let i=0;i<12;i++) images.push(await upload(type));
+ const before=await count('orders'),beforeUploads=uploads, id=randomUUID();
+ const response=await route(orderRequest(id,images));assert.equal(response.status,201,await response.clone().text());
+ const {order}=await response.json();
+ for(const [type,table] of [['bill','order_bills'],['product','order_items']]){
+  const {rows}=await owner.query(`SELECT "imageMediaId"::text id FROM stock_operational.${table} WHERE "orderId"=$1`,[order.id]);
+  assert.deepEqual(rows.map(row=>row.id).sort(),images.filter(image=>image.imageType===type).map(image=>image.id).sort());
+ }
+ const replay=await route(orderRequest(id,images));assert.equal(replay.status,201);assert.equal((await replay.json()).order.id,order.id);
+ assert.equal(await count('orders'),before+1);assert.equal(uploads,beforeUploads);
+});
