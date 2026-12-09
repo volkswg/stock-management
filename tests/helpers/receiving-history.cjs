@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'shared-openclaw-client-before.json');
   data = restore(name, data, 'orders-photo-search-icon-before.json');
   data = restore(name, data, 'ai-environment-prefix-before.json');
   data = restore(name, data, 'shared-dropdown-inset-before.json');

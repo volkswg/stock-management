@@ -1,11 +1,9 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
 import { aiFeatureEnabled } from "@/config/ai-features";
+import { createOpenClawBridgeRequest, openClawBridgeConnection, type OpenClawBridgeConnection as Connection } from "@/infrastructure/external/openclaw/bridge-client";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 import type { Candidate, Clues, Usage } from "../application/suggest-movement-product";
 import { movementAIFixturePhoto } from "../movement-ai-contracts";
-
-type Connection = { origin: string; endpoint: URL; token: string; environment: "preview" | "production" };
 
 export function movementAIConnection(): Connection | undefined {
   if (aiFeatureEnabled("movement", process.env)) return movementBridgeConnection();
@@ -27,7 +25,6 @@ function movementBridgeConnection(): Connection | undefined {
     ? process.env.AI_MOVEMENT_PREVIEW_TOKEN ?? process.env.STOCK_PREVIEW_MOVEMENT_AI_TOKEN
     : process.env.AI_MOVEMENT_TOKEN ?? process.env.STOCK_MOVEMENT_AI_TOKEN;
   const origin = preview ? `https://${host}` : process.env.AI_MOVEMENT_ORIGIN ?? process.env.STOCK_MOVEMENT_AI_ORIGIN;
-  if (!address || !origin || !token || !/^[a-f0-9]{64}$/.test(token)) return;
 
   if (!preview) {
     const otherTokens = [
@@ -38,18 +35,10 @@ function movementBridgeConnection(): Connection | undefined {
     if (otherTokens.includes(token) || previewUrls.includes(address)) return;
   }
 
-  try {
-    const endpoint = new URL(address), app = new URL(origin);
-    if (app.protocol !== "https:" || app.origin !== origin || app.port ||
-        endpoint.protocol !== "https:" || endpoint.origin === origin || endpoint.port || endpoint.username ||
-        endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== "/movement-suggestions") return;
-    const quick = /^[a-z0-9-]+\.trycloudflare\.com$/.test(endpoint.hostname);
-    if (preview && !quick) return;
-    if (!preview && (quick ? (process.env.AI_MOVEMENT_ALLOW_QUICK_TUNNEL ?? process.env.STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL) !== "true"
-      : !/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/.test(endpoint.hostname) ||
-        /(?:^|\.)(?:trycloudflare\.com|localhost|local|internal|test|example|invalid)$/.test(endpoint.hostname))) return;
-    return { origin, endpoint, token, environment };
-  } catch { return; }
+  return openClawBridgeConnection({
+    address, origin, token, environment, pathname: "/movement-suggestions",
+    allowProductionQuickTunnel: (process.env.AI_MOVEMENT_ALLOW_QUICK_TUNNEL ?? process.env.STOCK_MOVEMENT_AI_ALLOW_QUICK_TUNNEL) === "true",
+  });
 }
 
 export function movementPhotoForAI(source: string, width: 400 | 800, environment: "preview" | "production") {
@@ -130,18 +119,14 @@ function bridgeFailure(data: BridgeError, phase: BridgeInput["phase"]) {
 }
 
 async function request(connection: Connection, body: BridgeInput, signal: AbortSignal): Promise<{ value: unknown; usage: Usage }> {
-  const challenge = randomBytes(16).toString("hex");
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(34_000)]);
+  const { challenge, deadline, post } = createOpenClawBridgeRequest(connection, {
+    challengeHeader: "X-Stock-Movement-AI-Challenge", signal, timeoutMs: 34_000,
+  });
   const bridgeError = (message: string, status: number, code: string) =>
     new MovementAIServiceError(message, status, code, "ai_bridge", body.phase);
   let response: Response, data;
   try {
-    response = await fetch(connection.endpoint, {
-      method: "POST", headers: {
-        Authorization: `Bearer ${connection.token}`, "Content-Type": "application/json", "X-Stock-Movement-AI-Challenge": challenge,
-      },
-      body: JSON.stringify(body), cache: "no-store", redirect: "error", signal: deadline,
-    });
+    response = await post(body);
     data = await response.json().catch(() => undefined);
     deadline.throwIfAborted();
   } catch {

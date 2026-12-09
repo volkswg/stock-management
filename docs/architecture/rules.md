@@ -19,6 +19,7 @@ Apply these rules to new and migrated code. `src/services/`, `src/externals/` an
 | `infrastructure/external/google-auth` | Shared Google OAuth/service-account token and JWT plumbing retained for Drive | Feature rules, worksheet schema or aggregate feature registry |
 | `infrastructure/files/google-drive` | Drive provider/factory/protocol types, using shared Google auth | Order/movement policy |
 | `infrastructure/external/{line,loyverse}` | Existing provider HTTP/signature/protocol/factory clients, including standalone operational LINE client | Feature journeys, worksheet reports and new providers |
+| `infrastructure/external/openclaw` | Server-only bridge destination validation and authenticated JSON requests | Feature flags, credentials selection, prompts and result mapping |
 | `infrastructure/configuration/postgres` | Read-only private integration-account metadata/credential SQL | Operational registry, public credential APIs, business rules or credential writes |
 | `infrastructure/runtime` | Existing stateful sortable identifier implementation | Feature rules or duplicated sequence state |
 | `composition` | Concrete aggregate construction and named consumer wiring outside feature cores | Business algorithms, browser contracts, generic DI frameworks |
