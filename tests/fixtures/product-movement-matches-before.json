@@ -1,0 +1,26 @@
+{
+  "edits": {
+    "docs/architecture/rules.md": {
+      "beforeSha256": "e07ac22d5208c2198426095029bcb4582884dd098659e71e9fd4f0268911d125",
+      "afterSha256": "b6fc038d18b53c244a14bb1b874aefb59e4d073764d7b59cb7d8c44e3a8d0dda",
+      "inverse": [
+        {
+          "start": 92,
+          "count": 6,
+          "before": ""
+        }
+      ]
+    },
+    "tools/migration/verify-build.sh": {
+      "beforeSha256": "aa84fa7e290531affa016cafeee7b5c600ae260d270a622f3717cb2af65b550b",
+      "afterSha256": "beef119f2950d31b3254daf97fad12cbfe408a2ad06e872d854128e0b5825272",
+      "inverse": [
+        {
+          "start": 28,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

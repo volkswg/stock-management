@@ -1,4 +1,5 @@
 import type {ProductInventory, ProductLinkedMovements, TransferCommand, TransferReview} from './transfer-contracts';
+import type {ProductMovementSearch} from './movement-ai-contracts';
 
 const prefix='stock-transfer-pending:v1:';
 const headers={Accept:'application/json','x-stock-edit-protocol':'row-v1'};
@@ -31,6 +32,17 @@ export function readProductLinkedMovements(id: string, before?: string, signal?:
   const query = new URLSearchParams({view: 'linked-movements'});
   if (before) query.set('before', before);
   return read<{linkedMovements: ProductLinkedMovements | null}>(`/api/products/${encodeURIComponent(id)}/inventory?${query}`, signal);
+}
+const movementSearchPath = (productId: string) => `/api/products/${encodeURIComponent(productId)}/movement-suggestions`;
+export function readProductMovementSearchAvailability(productId: string, signal: AbortSignal) {
+  return read<{enabled: boolean}>(movementSearchPath(productId), signal);
+}
+export async function searchProductMovements(productId: string, before: string | null, signal: AbortSignal): Promise<ProductMovementSearch> {
+  const path = movementSearchPath(productId) + (before ? `?before=${encodeURIComponent(before)}` : '');
+  const response = await fetch(path, {method:'POST', headers, cache:'no-store', signal});
+  const result = await response.json();
+  if (!response.ok) throw new TransferRequestError(result.error || 'Could not search movement photos.');
+  return result;
 }
 async function send(path:string,body:string):Promise<{review:TransferReview}>{
   const existing=pendingTransfer(path);

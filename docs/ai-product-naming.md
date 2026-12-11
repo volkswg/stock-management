@@ -296,6 +296,24 @@ failures from engine rejections/timeouts, the bridge being unreachable, and
 quota limits. Error responses expose only a safe reason, step and engine HTTP
 status when known, never raw provider text or photo links.
 
+### Find unlinked movements from Product Master
+
+Open an active Product Master record with a saved Drive reference photo and
+choose **Find matching movements** under **Linked movement items**. The bridge
+compares up to 28 unlinked movement photos per page. **Search more** checks the
+next page and keeps the ranked suggestions. Each page with readable candidates
+uses one call from the Movement AI quota.
+
+Choose **Review match** to see the photos and confirm the link. Inventra checks
+that the movement is still unlinked and its revision still matches the
+suggestion. Later searches for that product use its main photo and up to two
+distinct photos from currently linked movements. Unlinking an item removes its
+photo from the eligible angles unless another current link shares it.
+
+Roll out the Vercel application, `tools/movement-ai-bridge.mjs`, and
+`tools/order-photo-catalog.mjs` together. The existing Mac sheet compositor,
+Movement feature flag, and tunnel route serve this search.
+
 The Mac release must install both `tools/movement-ai-bridge.mjs` and
 `tools/movement-ai-photos.mjs`. Restart only the movement-sidecar instance with
 its existing port, credential files and quota database. No tunnel, LINE or

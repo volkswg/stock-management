@@ -45,9 +45,12 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
         return;
       }
       const productCatalog = request.messages[0].content.includes("Product Master reference photos");
+      const movementCatalog = request.messages[0].content.includes("unlinked movement items");
       const catalog = request.messages[0].content.includes("Examine every tile");
       const partsCount = request.messages[1].content.filter(part => part.type === "image_url").length;
-      const content = productCatalog
+      const content = movementCatalog
+        ? JSON.stringify({ matches: [{ id: "1", score: 70 }, { id: "2", score: 98 }, { id: "3", score: 95 }, { id: "999", score: 100 }] })
+        : productCatalog
         ? JSON.stringify({ matches: partsCount === 8
           ? [{ id: "1", score: 80 }, { id: "4", score: 88 }, { id: "2", score: 95 }, { id: "3", score: 20 }, { id: "999", score: 100 }]
           : [{ id: "8", score: 82 }] })
@@ -100,7 +103,8 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
         if(url.origin===${JSON.stringify("http://127.0.0.1:"+gateway)}) {
           const request=JSON.parse(init.body);
           const productCatalog=request.messages[0].content.includes("Product Master reference photos");
-          if(engineTimeout !== (productCatalog ? 40_000 : 22_000)) throw new Error("Unexpected model deadline");
+          const movementCatalog=request.messages[0].content.includes("unlinked movement items");
+          if(engineTimeout !== (productCatalog ? 40_000 : movementCatalog ? 34_000 : 22_000)) throw new Error("Unexpected model deadline");
           return original(input,init);
         }
         if(url.origin!=="https://drive.google.com")throw new Error("No real network in the bridge test");
@@ -234,6 +238,34 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     assert.ok(upstreamCalls.every(call => call.model === "openclaw/inventra-movement" && call.max_tokens === 4096));
     assert.deepEqual(upstreamCalls.map(call => call.messages[1].content.filter(part => part.type === "image_url").length).sort(), [2, 8]);
     assert.equal((await post(productQuery)).status, 429, "A request cannot search part of the Product Master after the quota is used");
+    await stop(proc);
+
+    await writeFile(nativeTool, `#!${process.execPath}
+const fs = require("fs");
+const tiles = JSON.parse(fs.readFileSync(0, "utf8"));
+fs.writeFileSync(process.argv[2], Buffer.from([255,216,255,224,255,217]));
+console.log(JSON.stringify(tiles.map(tile => tile.id)));
+`, {mode:0o700});
+    upstreamCalls.length = 0;
+    proc = await launch("reverse-movement-quota.sqlite");
+    const movementQuery = {
+      phase: "movement-catalog",
+      references: ["https://drive.google.com/thumbnail?id=Main&sz=w800", "https://drive.google.com/thumbnail?id=Side&sz=w400"],
+      candidates: ["https://drive.google.com/thumbnail?id=First&sz=w240", "https://drive.google.com/thumbnail?id=Second&sz=w240",
+        "https://drive.google.com/thumbnail?id=Unavailable&sz=w240"],
+    };
+    assert.equal((await post(movementQuery, "wrong")).status, 401);
+    assert.equal((await post(movementQuery, bridgeKey, "/order-photo-search")).status, 400);
+    assert.equal((await post({ ...movementQuery, candidates: ["https://example.test/photo"] })).status, 400);
+    assert.equal(upstreamCalls.length, 0);
+    const movementResult = await post(movementQuery);
+    assert.equal(movementResult.status, 200);
+    assert.deepEqual((await movementResult.json()).value, {
+      matches: [{id: "2", score: 98}, {id: "1", score: 70}], unavailablePhotos: 1, referenceCount: 2,
+    });
+    assert.equal(upstreamCalls.length, 1);
+    assert.equal(upstreamCalls[0].model, "openclaw/inventra-movement");
+    assert.equal(upstreamCalls[0].messages[1].content.filter(part => part.type === "image_url").length, 3);
   } finally {
     if (proc) await stop(proc);
     await new Promise(resolve => upstream.close(resolve));

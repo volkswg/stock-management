@@ -41,7 +41,7 @@ function movementBridgeConnection(): Connection | undefined {
   });
 }
 
-export function movementPhotoForAI(source: string, width: 400 | 800, environment: "preview" | "production") {
+export function movementPhotoForAI(source: string, width: 240 | 400 | 800, environment: "preview" | "production") {
   if (environment === "preview" && movementAIFixturePhoto.test(source)) return source;
   const { preview, driveViewer } = drivePhotoPreview(source, width);
   return driveViewer ? preview : "";
@@ -69,12 +69,17 @@ type BridgeInput = { phase: "clues" | "catalog" | "product-catalog"; photo: stri
   phase: "rank";
   photo: string;
   candidates: { id: string; label: string; photo: string }[];
+} | {
+  phase: "movement-catalog";
+  references: string[];
+  candidates: string[];
 };
 type BridgeError = { error?: unknown; photoKind?: unknown; engineHttpStatus?: unknown };
 
 function bridgeFailure(data: BridgeError, phase: BridgeInput["phase"]) {
   const photo = data.photoKind === "reference" ? "a Product Master reference photo" : "the movement photo";
-  const step = phase === "rank" || phase === "product-catalog" ? "comparing the product photos" : "reading the movement photo";
+  const step = phase === "movement-catalog" ? "comparing unlinked movement photos"
+    : phase === "rank" || phase === "product-catalog" ? "comparing the product photos" : "reading the movement photo";
   const http = typeof data.engineHttpStatus === "number" && Number.isInteger(data.engineHttpStatus) &&
     data.engineHttpStatus >= 400 && data.engineHttpStatus <= 599 ? data.engineHttpStatus : undefined;
   const fromPhoto = (message: string, status: number, code: string) =>
@@ -120,9 +125,9 @@ function bridgeFailure(data: BridgeError, phase: BridgeInput["phase"]) {
 }
 
 async function request(connection: Connection, body: BridgeInput, signal: AbortSignal): Promise<{ value: unknown; usage: Usage }> {
-  const productCatalog = connection.environment === "production" && body.phase === "product-catalog";
+  const longSearch = connection.environment === "production" && (body.phase === "product-catalog" || body.phase === "movement-catalog");
   const { challenge, deadline, post } = createOpenClawBridgeRequest(connection, {
-    challengeHeader: "X-Stock-Movement-AI-Challenge", signal, timeoutMs: productCatalog ? 55_000 : 34_000,
+    challengeHeader: "X-Stock-Movement-AI-Challenge", signal, timeoutMs: longSearch ? 55_000 : 34_000,
   });
   const bridgeError = (message: string, status: number, code: string) =>
     new MovementAIServiceError(message, status, code, "ai_bridge", body.phase);
@@ -139,7 +144,7 @@ async function request(connection: Connection, body: BridgeInput, signal: AbortS
   if (!response.ok) {
     if (valid) throw bridgeFailure(data, body.phase);
     if (response.status === 429) throw new MovementAICapacityExceeded();
-    if (productCatalog && response.status === 504) {
+    if (longSearch && response.status === 504) {
       throw bridgeError("The movement AI bridge did not answer in time. You can still search manually.", 504, "bridge_timeout");
     }
     throw bridgeError(`The movement AI bridge returned HTTP ${response.status}. You can still search manually.`, 502, "bridge_http_error");
@@ -175,6 +180,30 @@ export async function rankMovementAICandidates(connection: Connection, photo: st
 export type OrderPhotoReference = { orderId: string; itemId: string; imageUrl: string };
 
 export type ProductPhotoReference = { productId: string; imageUrl: string };
+
+export async function searchUnlinkedMovementPhotos(connection: Connection, references: string[], candidates: string[], signal: AbortSignal) {
+  const { value } = await request(connection, { phase: "movement-catalog", references, candidates }, signal);
+  const result = value as { matches?: unknown; unavailablePhotos?: unknown; referenceCount?: unknown } | null;
+  const validMatch = (match: unknown): match is { id: string; score: number } => {
+    if (!match || typeof match !== "object" || !("id" in match) || !("score" in match)) return false;
+    return typeof match.id === "string" && /^[1-9][0-9]?$/.test(match.id) && Number(match.id) <= candidates.length &&
+      typeof match.score === "number" && Number.isInteger(match.score) && match.score >= 40 && match.score <= 100;
+  };
+  if (!Array.isArray(result?.matches) || result.matches.length > 12 || !result.matches.every(validMatch) ||
+      new Set(result.matches.map(({ id }) => id)).size !== result.matches.length ||
+      typeof result.unavailablePhotos !== "number" || !Number.isInteger(result.unavailablePhotos) ||
+      result.unavailablePhotos < 0 || result.unavailablePhotos > candidates.length ||
+      typeof result.referenceCount !== "number" || !Number.isInteger(result.referenceCount) ||
+      result.referenceCount < 0 || result.referenceCount > references.length ||
+      (result.referenceCount === 0 && (result.matches.length || result.unavailablePhotos !== candidates.length))) {
+    throw bridgeFailure({ error: "engine_response_invalid" }, "movement-catalog");
+  }
+  return {
+    matches: result.matches.map(({ id, score }) => ({ position: Number(id) - 1, score })).sort((a, b) => b.score - a.score),
+    unavailablePhotos: result.unavailablePhotos,
+    referenceCount: result.referenceCount,
+  };
+}
 
 export async function searchMovementProductPhotos(connection: Connection, photo: string, signal: AbortSignal) {
   const { value, usage } = await request(connection, { phase: "product-catalog", photo }, signal);

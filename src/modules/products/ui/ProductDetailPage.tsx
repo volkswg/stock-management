@@ -50,7 +50,8 @@ export function ProductDetailPage({productId}:{productId:string}){
       ]}/>
      </Space></Card>
      <Card title={<h2 className={styles.sectionTitle}>Linked movement items</h2>}>
-      <ProductLinkedMovements key={`${product.id}:${refresh}`} productId={product.id}/>
+      <ProductLinkedMovements key={`${product.id}:${refresh}`} productId={product.id}
+        matchProduct={!product.deletedAt && photo.driveViewer ? {name:product.productName,imageUrl:product.imageUrl} : undefined}/>
      </Card>
      <Card title="Received stock"><ProductReceiptStock key={product.id+':'+refresh} productId={product.id}/></Card>
     </>:null}

@@ -7,6 +7,7 @@ import utc from 'dayjs/plugin/utc';
 import {drivePhotoPreview} from '@/shared/lib/drive-photo-preview';
 import type {ProductLinkedMovement, TransferCommand, TransferReview} from '../transfer-contracts';
 import {pendingTransfer, readProductLinkedMovements, readTransfer, retryTransfer, saveTransfer, transferPath} from '../transfer-browser';
+import {ProductMovementSuggestions} from './ProductMovementSuggestions';
 import styles from './linkedMovements.module.css';
 
 dayjs.extend(utc);
@@ -42,7 +43,7 @@ function hasPendingUnlink(path: string, productId: string) {
   return true;
 }
 
-export function ProductLinkedMovements({productId}: {productId: string}) {
+export function ProductLinkedMovements({productId, matchProduct}: {productId: string; matchProduct?: {name:string; imageUrl:string}}) {
   const [rows, setRows] = useState<ProductLinkedMovement[]>([]);
   const [totalQuantity, setTotalQuantity] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -134,6 +135,7 @@ export function ProductLinkedMovements({productId}: {productId: string}) {
   }
 
   return <div className={styles.content}>
+    {matchProduct ? <ProductMovementSuggestions productId={productId} product={matchProduct} onLinked={() => load()}/> : null}
     <Typography.Text type="secondary">Items linked to this product, whether or not their stock transfer has been posted.</Typography.Text>
     {available && totalQuantity !== null ? <div className={styles.total}>
       <Typography.Text type="secondary">Total linked quantity</Typography.Text>

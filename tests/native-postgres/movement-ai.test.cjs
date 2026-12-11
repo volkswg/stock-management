@@ -152,6 +152,31 @@ test('the Product Master bridge has a longer deadline, preserves usage and rejec
   assert.deepEqual(deadlines, [55_000, 55_000, 55_000]);
 });
 
+test('Product Master movement suggestions accept only distinct results from the submitted page', async t => {
+  const { searchUnlinkedMovementPhotos } = require('../../src/modules/inventory/infrastructure/movement-ai-bridge.ts');
+  const connection = { endpoint: new URL('https://bridge.example.com/movement-suggestions'),
+    environment: 'production', origin: 'https://inventra.example.com', token: 'd'.repeat(64) };
+  const references = ['main-angle', 'confirmed-side-angle'];
+  const candidates = ['first-photo', 'second-photo'];
+  let matches = [{ id: '1', score: 61 }, { id: '2', score: 94 }];
+  t.mock.method(global, 'fetch', async (url, options) => {
+    assert.equal(url, connection.endpoint);
+    assert.deepEqual(JSON.parse(options.body), { phase: 'movement-catalog', references, candidates });
+    return Response.json({ phase: 'movement-catalog', source: 'stock-movement-bridge',
+      challenge: options.headers['X-Stock-Movement-AI-Challenge'],
+      value: { matches, unavailablePhotos: 0, referenceCount: 2 } });
+  });
+  const search = () => searchUnlinkedMovementPhotos(connection, references, candidates, new AbortController().signal);
+  assert.deepEqual(await search(), {
+    matches: [{ position: 1, score: 94 }, { position: 0, score: 61 }],
+    unavailablePhotos: 0, referenceCount: 2,
+  });
+  matches = [{ id: '3', score: 99 }];
+  await assert.rejects(search(), { code: 'engine_response_invalid' });
+  matches = [{ id: '1', score: 90 }, { id: '1', score: 91 }];
+  await assert.rejects(search(), { code: 'engine_response_invalid' });
+});
+
 test('production bridge is opt-in, origin-bound, separate from preview and product naming, and rejects fixture photos',()=>{
  const saved={...process.env};
  const env={
@@ -244,6 +269,7 @@ test('the JSON switch enables Movement and Orders independently and rejects inva
 
 test('production HTTP configuration and guards reject unapproved requests before model or database access',async()=>{
  const route=require('../../src/app/api/movements/[id]/items/[itemId]/product-suggestion/route.ts');
+ const reverse=require('../../src/app/api/products/[id]/movement-suggestions/route.ts');
  const saved={...process.env}, oldFetch=global.fetch;
  const origin='https://inventra.example.com', identity='6b3a71df-6586-4fc0-9da7-2ed384f5941a';
  const commit='a'.repeat(40), ref='syntheticproductionx', project='prj_Synthetic';
@@ -270,9 +296,16 @@ test('production HTTP configuration and guards reject unapproved requests before
   const post=(caller,body,c=ctx)=>route.POST(new Request(endpoint,{method:'POST',headers:{origin:caller},...(body?{body}:{})}),c);
   assert.equal((await post('https://external.invalid')).status,403);
   assert.equal((await post(origin,'{}')).status,400);
+  const product={params:Promise.resolve({id:'9007199254740993'})};
+  const searchUrl=origin+'/api/products/9007199254740993/movement-suggestions';
+  assert.deepEqual(await (await reverse.GET(new Request(searchUrl),product)).json(),{enabled:true});
+  assert.equal((await reverse.POST(new Request(searchUrl,{method:'POST',headers:{origin:'https://external.invalid'}}),product)).status,403);
+  assert.equal((await reverse.POST(new Request(searchUrl,{method:'POST',headers:{origin},body:'{"references":["https://invalid.example"]}'}),product)).status,400);
+  assert.equal((await reverse.POST(new Request(searchUrl+'?before=bad%20cursor',{method:'POST',headers:{origin}}),product)).status,400);
   assert.equal((await post(origin,undefined,{params:Promise.resolve({id:'UAT-TRANSFER-AI-DEMO',itemId:'UAT-TRANSFER-AI-ITEM'})})).status,404);
   process.env.VERCEL_GIT_COMMIT_SHA='b'.repeat(40);
   assert.equal((await get()).status,401,'Unbound deployment cannot advertise production AI');
+  assert.equal((await reverse.POST(new Request(searchUrl,{method:'POST',headers:{origin}}),product)).status,503);
   assert.equal((await post(origin)).status,503);
   // Vercel represents an empty POST as a present, immediately closed stream.
   const streamRequest=bytes=>new Request(endpoint,{
