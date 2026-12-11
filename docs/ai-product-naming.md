@@ -241,6 +241,28 @@ and keep LINE running. Before activation, verify preview/production route
 separation, rejected requests, the source binding and the exact app rollback.
 Do not verify by sending live photos to the model.
 
+### Movement thinking level
+
+Production Movement requests target the `inventra-movement` OpenClaw agent.
+Set that agent's `thinkingDefault` to `high` before switching the Mac worker.
+The agent inherits the profile's model and shared provider authentication.
+Product naming and order photo search still use the profile's default agent.
+
+On the Mac, verify that `main` is the current default and that the
+`inventra-movement` agent ID is available. Use the existing `stock-prod` profile
+and the same state and config path as its gateway. Preview the setting change
+with `--dry-run`, then apply these settings together.
+
+```sh
+openclaw --profile stock-prod config set --batch-json '[
+  {"path":"agents.entries.main.default","value":true},
+  {"path":"agents.entries.inventra-movement","value":{"name":"Inventra Movement","thinkingDefault":"high"}}
+]'
+```
+
+Confirm both agents are listed and the local gateway is ready before switching
+the Movement worker. Its higher output budget includes reasoning tokens. Each
+attempt still uses one model-call slot, and the existing deadline and quotas apply.
 
 ### Movement AI download and engine failures
 

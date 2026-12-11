@@ -111,7 +111,8 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
       const results = await Promise.all(batches.map(async sheets => {
         const images = [{ type: "text", text: orderSearch ? "Uploaded order item photo" : "Saved movement photo" }, upload];
         for (const sheet of sheets) images.push({ type: "image_url", image_url: { url: sheet.photo } });
-        const result = await askOpenClaw(images, orderSearch ? orderCatalogPrompt : productCatalogPrompt, input.phase, lifecycle.signal);
+        const result = await askOpenClaw(images, orderSearch ? orderCatalogPrompt : productCatalogPrompt,
+          { phase: input.phase, signal: lifecycle.signal, orderSearch });
         return { urls: orderCatalogMatches(result.content, sheets), usage: result.usage };
       }));
       const references = new Map();
@@ -154,7 +155,7 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
       return fail(code === "photo_download_timeout" ? 504 : code === "photo_download_failed" ? 502 : 422, code, { photoKind });
     }
 
-    const result = await askOpenClaw(images, prompts[input.phase], input.phase, lifecycle.signal);
+    const result = await askOpenClaw(images, prompts[input.phase], { phase: input.phase, signal: lifecycle.signal, orderSearch });
     const value = output(result.content, input);
     return reply(res, 200, { ...context, value, usage: result.usage });
   } catch (error) {
@@ -189,7 +190,7 @@ function availableCalls(now = Date.now()) {
   return Math.max(0, Math.min(dayRemaining, minuteRemaining));
 }
 
-async function askOpenClaw(images, prompt, phase, signal) {
+async function askOpenClaw(images, prompt, { phase, signal, orderSearch }) {
   signal.throwIfAborted();
   const started = Date.now();
   // A model attempt consumes a slot. Downloads and refused requests do not.
@@ -197,13 +198,16 @@ async function askOpenClaw(images, prompt, phase, signal) {
     throw new GatewayFailure(429, "quota_reached");
   }
   const timeout = AbortSignal.timeout(22_000);
+  const movementIdentification = environment === "production" && !orderSearch;
   let response;
   try {
     response = await fetch(`http://127.0.0.1:${gatewayPort}/v1/chat/completions`, {
       method: "POST",
       headers: { Authorization: gatewayToken.toString(), "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "openclaw", max_tokens: 400,
+        model: movementIdentification ? "openclaw/inventra-movement" : "openclaw",
+        // The output budget includes reasoning tokens as well as the short JSON reply.
+        max_tokens: movementIdentification ? 4096 : 400,
         messages: [{ role: "system", content: prompt }, { role: "user", content: images }],
       }),
       redirect: "error", signal: AbortSignal.any([signal, timeout]),

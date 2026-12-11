@@ -37,7 +37,7 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
       const request = JSON.parse(Buffer.concat(parts));
       const origin = request.messages[1].content[1].image_url.url;
       assert.match(origin, /^data:image\/(png|jpeg);base64,/);
-      assert.ok(request.max_tokens <= 400);
+      assert.ok(request.max_tokens <= 4096);
       upstreamCalls.push(request);
       if (engineStatus !== 200) {
         res.writeHead(engineStatus);
@@ -103,6 +103,8 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     assert.equal(clues.status, 200);
     assert.deepEqual(await clues.json(), { value: { code: "", terms: ["chair"] },
       usage: { inputTokens: 150, outputTokens: 20 }, phase: "clues", challenge, source: "stock-movement-bridge" });
+    assert.equal(upstreamCalls[0].model, "openclaw");
+    assert.equal(upstreamCalls[0].max_tokens, 400);
     const rank = await post({ phase: "rank", photo: input.photo, candidates: [{ id: "13", label: "Red chair", photo: input.photo }] });
     assert.equal(rank.status, 200);
     assert.deepEqual((await rank.json()).value, ["13"]);
@@ -134,6 +136,8 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     assert.equal(transient.status, 502, "Synthetic provider deliberately returns a wrong JSON shape");
     assert.deepEqual(await transient.json(), { phase: "clues", challenge, source: "stock-movement-bridge", error: "engine_response_invalid" });
     assert.equal(upstreamCalls.length, 3, "Retrying Drive triggers one engine call, not two");
+    assert.equal(upstreamCalls[2].model, "openclaw/inventra-movement");
+    assert.equal(upstreamCalls[2].max_tokens, 4096);
     const badReference = await post({ phase: "rank", photo: "https://drive.google.com/thumbnail?id=Transient&sz=w800",
       candidates: [{ id: "13", label: "Chair", photo: "https://drive.google.com/thumbnail?id=Unavailable&sz=w400" }] });
     assert.equal(badReference.status, 504);
@@ -168,6 +172,8 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     assert.equal(orderClues.status,200);
     assert.deepEqual((await orderClues.json()).value,{code:"",terms:["chair"]});
     assert.equal(upstreamCalls[0].messages[1].content[1].image_url.url,upload.photo);
+    assert.equal(upstreamCalls[0].model, "openclaw");
+    assert.equal(upstreamCalls[0].max_tokens, 400);
     const query = {...upload, phase:"catalog"};
     assert.equal((await post(query, bridgeKey, "/order-photo-search")).status,429,
       "The entire catalog must fit the remaining quota before any of it is searched");
@@ -186,6 +192,7 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
       value:{references:[refs[0],refs[7]],unavailablePhotos:1},phase:"catalog",challenge,source:"stock-movement-bridge",
     });
     assert.deepEqual(upstreamCalls.map(call=>call.messages[1].content.filter(part=>part.type==="image_url").length).sort(),[2,8]);
+    assert.ok(upstreamCalls.every(call => call.model === "openclaw" && call.max_tokens === 400));
     const orderQuota = new DatabaseSync(join(temp,"order-catalog-quota.sqlite"),{readOnly:true});
     try { assert.equal(orderQuota.prepare("SELECT calls FROM movement_ai_quota").get().calls,2); }
     finally { orderQuota.close(); }
@@ -208,6 +215,7 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
       usage: { inputTokens: 300, outputTokens: 40 }, phase: "product-catalog", challenge, source: "stock-movement-bridge",
     });
     assert.ok(upstreamCalls.every(call => call.messages[0].content.includes("Product Master reference photos")));
+    assert.ok(upstreamCalls.every(call => call.model === "openclaw/inventra-movement" && call.max_tokens === 4096));
     assert.deepEqual(upstreamCalls.map(call => call.messages[1].content.filter(part => part.type === "image_url").length).sort(), [2, 8]);
     assert.equal((await post(productQuery)).status, 429, "A request cannot search part of the Product Master after the quota is used");
   } finally {
