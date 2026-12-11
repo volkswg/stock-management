@@ -36,6 +36,35 @@ test('no clear match never auto-selects a candidate and does not invent usage', 
   assert.deepEqual(result, { suggestions: [], usage: { calls: 2, inputTokens: null, outputTokens: null } });
 });
 
+test('the same saved media suggests all matching variants without using OpenClaw', async () => {
+  const samePhoto = ['13', '19'].map(id => ({ id, productCode: id, productName: 'Chair', variant: id, imageUrl: '/sample' }));
+  const noModel = async () => assert.fail('A saved-media match needs no model call');
+  const result = await suggestMovementProduct({
+    photo: 'shared-media', findSamePhoto: async () => samePhoto,
+    searchPhotos: noModel, extract: noModel, find: noModel, compare: noModel,
+  });
+  assert.deepEqual(result, { suggestions: samePhoto, usage: { calls: 0, inputTokens: 0, outputTokens: 0 } });
+});
+
+test('a visual catalog match never depends on matching the product name or a readable SKU', async () => {
+  const suggestion = { id: '43', productCode: 'Y-01', productName: 'เสื้อลายขวางสีเหลือง', variant: 'เหลือง', imageUrl: '/sample' };
+  const noTextSearch = async () => assert.fail('A visual match must not depend on a text shortlist');
+  const found = { suggestions: [suggestion], usage: { calls: 2, ...usage }, unavailablePhotos: 1 };
+  const result = await suggestMovementProduct({ photo: 'same-design', findSamePhoto: async () => [],
+    searchPhotos: async () => found, extract: noTextSearch, find: noTextSearch, compare: noTextSearch });
+  assert.deepEqual(result, found);
+});
+
+test('a visible SKU can still match after a visual miss, with all model calls counted', async () => {
+  const result = await suggestMovementProduct({ photo: 'saved', searchPhotos: async () => ({
+    suggestions: [], usage: { calls: 2, ...usage }, unavailablePhotos: 5,
+  }), extract: async () => ({ value: { code: '1', terms: [] }, usage }),
+  find: async () => [chair('1', true)], compare: async () => assert.fail('The exact SKU needs no rank request') });
+  assert.deepEqual(result.suggestions.map(row => row.id), ['1']);
+  assert.deepEqual(result.usage, { calls: 3, inputTokens: 200, outputTokens: 20 });
+  assert.equal(result.unavailablePhotos, 5);
+});
+
 const { movementAIConnection, movementPhotoForAI, orderImageSearchConnection } = require('../../src/modules/inventory/infrastructure/movement-ai-bridge.ts');
 const { movementAIIdsAllowed } = require('../../src/modules/inventory/movement-ai-contracts.ts');
 
@@ -70,6 +99,25 @@ test('movement and order catalog requests retain their paths, authentication and
   assert.equal((await searchOrderPhotoCatalog(catalogConnection, photo, controller.signal)).references[0].orderId, 'ORDER-1');
   await assert.rejects(searchOrderPhotoCatalog(catalogConnection, photo, controller.signal), { code: 'bridge_response_invalid' });
   assert.deepEqual(calls, [`${host}/movement-suggestions`, `${host}/order-photo-search`, `${host}/order-photo-search`]);
+});
+
+test('the Product Master bridge response preserves model usage and rejects invalid product IDs', async t => {
+  const { searchMovementProductPhotos } = require('../../src/modules/inventory/infrastructure/movement-ai-bridge.ts');
+  const connection = { origin: 'https://inventra.example.com', token: 'a'.repeat(64), environment: 'production',
+    endpoint: new URL('https://bridge.example.com/movement-suggestions') };
+  let productId = '9223372036854775807';
+  const imageUrl = 'https://drive.google.com/file/d/Match/view';
+  t.mock.method(global, 'fetch', async (url, options) => {
+    assert.equal(url, connection.endpoint);
+    assert.deepEqual(JSON.parse(options.body), { phase: 'product-catalog', photo: 'synthetic' });
+    return Response.json({ phase: 'product-catalog', source: 'stock-movement-bridge', usage,
+      challenge: options.headers['X-Stock-Movement-AI-Challenge'],
+      value: { references: [{ productId, imageUrl }], calls: 2, unavailablePhotos: 1 } });
+  });
+  const search = () => searchMovementProductPhotos(connection, 'synthetic', new AbortController().signal);
+  assert.deepEqual(await search(), { references: [{ productId, imageUrl }], unavailablePhotos: 1, usage: { calls: 2, ...usage } });
+  productId = '9223372036854775808';
+  await assert.rejects(search(), { code: 'bridge_unavailable' });
 });
 
 test('production bridge is opt-in, origin-bound, separate from preview and product naming, and rejects fixture photos',()=>{

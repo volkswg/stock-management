@@ -109,6 +109,24 @@ test('production catalogue ranks matched active rows only, with no UAT leakage o
  assert.ok((await read({code:'CHAIR-111',terms:[]},'preview')).every(row=>row.productCode.startsWith('UAT-TRANSFER-AI-')));
 });
 
+test('production photo matches preserve variants and recheck active products and current media', async () => {
+ const { transaction } = require('../../src/infrastructure/persistence/postgres/database.ts');
+ const { readMovementSamePhoto, readMovementPhotoMatches } = require('../../src/modules/inventory/infrastructure/postgres/movement-ai.ts');
+ const image = 'https://drive.google.com/file/d/SyntheticYellowStripes/view';
+ const other = 'https://drive.google.com/file/d/SyntheticAnotherTop/view';
+ const { rows: [media] } = await owner.query(`SELECT stock_operational.media_ref_for_url_v1($1)::text AS first,
+   stock_operational.media_ref_for_url_v1($2)::text AS second`, [image, other]);
+ const { rows: products } = await owner.query(`INSERT INTO stock_operational.products("productCode","productName",variant,"referenceImageMediaId","createdBy") VALUES
+   ('PIC-1','เสื้อลายขวาง','S',$1,'synthetic'), ('PIC-2','เสื้อลายขวาง','M',$1,'synthetic'),
+   ('PIC-ARCHIVED','Archived','L',$1,'synthetic'), ('UAT-IGNORE-PHOTO','UAT','L',$1,'synthetic'),
+   ('PIC-CHANGED','Another shirt','M',$2,'synthetic') RETURNING id::text AS "productId","productCode"`, [media.first, media.second]);
+ await owner.query(`UPDATE stock_operational.products SET "deletedAt"=now() WHERE "productCode"='PIC-ARCHIVED'`);
+ const same = await transaction(false, () => readMovementSamePhoto(media.first));
+ assert.deepEqual(same.map(p => p.productCode), ['PIC-1', 'PIC-2']);
+ const ranked = [4, 3, 2, 1, 0].map(i => ({ productId: products[i].productId, imageUrl: image }));
+ assert.deepEqual((await transaction(false, () => readMovementPhotoMatches(ranked))).map(p => p.productCode), ['PIC-2', 'PIC-1']);
+});
+
 test('returns explicit photo or engine errors and never exposes upstream text or retries the bridge',async()=>{
  const before=calls.length;
  try {

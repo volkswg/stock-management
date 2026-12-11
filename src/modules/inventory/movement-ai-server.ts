@@ -1,8 +1,8 @@
 import "server-only";
 import { transaction } from "@/infrastructure/persistence/postgres/database";
 import { suggestMovementProduct } from "./application/suggest-movement-product";
-import { readMovementAICandidates, readMovementAIPhoto } from "./infrastructure/postgres/movement-ai";
-import { movementAIConnection, movementPhotoForAI, rankMovementAICandidates, readMovementAIClues } from "./infrastructure/movement-ai-bridge";
+import { readMovementAICandidates, readMovementAIPhoto, readMovementSamePhoto, readMovementPhotoMatches } from "./infrastructure/postgres/movement-ai";
+import { movementAIConnection, movementPhotoForAI, rankMovementAICandidates, readMovementAIClues, searchMovementProductPhotos } from "./infrastructure/movement-ai-bridge";
 import type { MovementAIResult } from "./movement-ai-contracts";
 
 export { movementAIConnection, MovementAICapacityExceeded, MovementAIServiceError } from "./infrastructure/movement-ai-bridge";
@@ -24,8 +24,9 @@ export async function runMovementAI(connection: Connection, master: string, item
   if (!source) throw new MovementAIUnavailable("Movement item was not found.", 404);
   if (source.posted) throw new MovementAIUnavailable("Reverse the posted transfer before changing the product.", 409);
   const photo = movementPhotoForAI(source.imageUrl, 800, connection.environment);
-  if (!source.photoId || !photo) throw new MovementAIUnavailable("There is no readable saved photo. You can still search manually.", 422);
-  const identity = JSON.stringify([connection.environment, master, item, source.photoId, photo]);
+  const photoId = source.photoId;
+  if (!photoId || !photo) throw new MovementAIUnavailable("There is no readable saved photo. You can still search manually.", 422);
+  const identity = JSON.stringify([connection.environment, master, item, photoId, photo]);
   const cached = cache.get(identity);
   if (cached && Date.now() - cached.at < cacheMs) {
     return { ...cached.value, reused: true as const, usage: { calls: 0, inputTokens: 0, outputTokens: 0 } };
@@ -37,9 +38,19 @@ export async function runMovementAI(connection: Connection, master: string, item
   }
   // Do not hold a database transaction or a writer lock during model work.
   const signal = AbortSignal.timeout(41_000);
+  const production = connection.environment === "production";
   const work = (async () => {
     const result = await suggestMovementProduct({
       photo,
+      findSamePhoto: production ? () => transaction(false, () => readMovementSamePhoto(photoId)) : undefined,
+      searchPhotos: production ? async p => {
+        const visual = await searchMovementProductPhotos(connection, p, signal);
+        return {
+          suggestions: await transaction(false, () => readMovementPhotoMatches(visual.references)),
+          usage: visual.usage,
+          ...(visual.unavailablePhotos ? { unavailablePhotos: visual.unavailablePhotos } : {}),
+        };
+      } : undefined,
       find: async clues => (await transaction(false, () => readMovementAICandidates(clues, connection.environment))).map(row => ({ ...row, photo: movementPhotoForAI(row.imageUrl, 400, connection.environment) })),
       extract: p => readMovementAIClues(connection, p, signal),
       compare: (p, candidates) => rankMovementAICandidates(connection, p, candidates, signal),

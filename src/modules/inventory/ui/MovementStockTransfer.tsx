@@ -206,9 +206,13 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
                     </Button>;
                   })}
                 </div>:<Alert showIcon type="info" title="No match. Search manually."/>}
+                {aiResult.unavailablePhotos ? <Typography.Text type="secondary">
+                  Some Product Master photos could not be checked.
+                </Typography.Text> : null}
                 <Typography.Text type="secondary" className={styles.aiUsage} aria-live="polite">
                   {aiResult.reused?'Reused · no AI call':
-                    `${aiResult.usage.calls} AI ${aiResult.usage.calls===1?'call':'calls'}${aiResult.usage.inputTokens===null?'':` · ${aiResult.usage.inputTokens} in / ${aiResult.usage.outputTokens} out tokens`}`}
+                    aiResult.usage.calls===0&&aiResult.suggestions.length?'Matched saved photo · no AI call':
+                      `${aiResult.usage.calls} AI ${aiResult.usage.calls===1?'call':'calls'}${aiResult.usage.inputTokens===null?'':` · ${aiResult.usage.inputTokens} in / ${aiResult.usage.outputTokens} out tokens`}`}
                 </Typography.Text>
               </>:null}
             </div>:null}

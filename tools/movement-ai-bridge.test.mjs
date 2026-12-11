@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
-import { refreshOrderPhotoCatalog } from "./order-photo-catalog.mjs";
+import { refreshOrderPhotoCatalog, refreshPhotoCatalog } from "./order-photo-catalog.mjs";
 
 const listen = async server => {
   server.listen(0, "127.0.0.1");
@@ -189,11 +189,70 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     const orderQuota = new DatabaseSync(join(temp,"order-catalog-quota.sqlite"),{readOnly:true});
     try { assert.equal(orderQuota.prepare("SELECT calls FROM movement_ai_quota").get().calls,2); }
     finally { orderQuota.close(); }
+    await stop(proc);
+
+    const products = refs.map((item, index) => ({ productId: String(index + 31), imageUrl: item.imageUrl }));
+    await writeFile(join(temp, "movement-product-photos.json"), JSON.stringify({ version: 1, kind: "products", references: products,
+      sheets: products.slice(0, 8).map((item, i) => ({ firstId: i + 1, urls: [item.imageUrl], photo: upload.photo })),
+    }));
+    upstreamCalls.length = 0;
+    proc = await launch("products-catalog-quota.sqlite");
+    const productQuery = { phase: "product-catalog", photo: "https://drive.google.com/thumbnail?id=SyntheticInput&sz=w800" };
+    assert.equal((await post(productQuery, "wrong")).status, 401);
+    assert.equal((await post({ ...productQuery, photo: upload.photo })).status, 400);
+    assert.equal((await post(productQuery, bridgeKey, "/order-photo-search")).status, 400);
+    const matched = await post(productQuery);
+    assert.equal(matched.status, 200);
+    assert.deepEqual(await matched.json(), {
+      value: { references: [products[0], products[7]], unavailablePhotos: 1, calls: 2 },
+      usage: { inputTokens: 300, outputTokens: 40 }, phase: "product-catalog", challenge, source: "stock-movement-bridge",
+    });
+    assert.ok(upstreamCalls.every(call => call.messages[0].content.includes("Product Master reference photos")));
+    assert.deepEqual(upstreamCalls.map(call => call.messages[1].content.filter(part => part.type === "image_url").length).sort(), [2, 8]);
+    assert.equal((await post(productQuery)).status, 429, "A request cannot search part of the Product Master after the quota is used");
   } finally {
     if (proc) await stop(proc);
     await new Promise(resolve => upstream.close(resolve));
     await rm(temp, { recursive: true, force: true });
   }
+});
+
+test("the Product Master catalog indexes photos beyond the first 30 products", async t => {
+  const temp = await mkdtemp(join(tmpdir(), "stock-product-photo-catalog-"));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const tool = join(temp, "compose"), path = join(temp, "products.json");
+  await writeFile(tool, `#!${process.execPath}
+const fs = require("node:fs");
+const tiles = JSON.parse(fs.readFileSync(0, "utf8"));
+fs.copyFileSync(tiles[0].file, process.argv[2]);
+console.log(JSON.stringify(tiles.map(tile => tile.id)));
+`, { mode: 0o700 });
+  const photo = id => `https://drive.google.com/file/d/Synthetic${id}/view`;
+  const first = Array.from({ length: 30 }, (_, index) => ({ id: String(50 - index), productCode: 'SKU', imageUrl: '' }));
+  const reads = [];
+  const fetcher = async value => {
+    const url = new URL(value);
+    if (url.hostname === "drive.google.com") {
+      assert.equal(url.searchParams.get("id"), "Synthetic20");
+      return new Response(Buffer.from([255, 216, 255, 224, 255, 217]), { headers: { "Content-Type": "image/jpeg" } });
+    }
+    assert.equal(url.pathname, "/api/products");
+    assert.equal(url.searchParams.get("paged"), "1");
+    const after = url.searchParams.get("after");
+    reads.push(after);
+    return Response.json(after ? { products: [
+      { id: "20", productCode: "SKU-YELLOW", imageUrl: photo(20) },
+      { id: "19", productCode: "UAT-IGNORED", imageUrl: photo(19) },
+      { id: "18", productCode: "OLD", imageUrl: photo(18), deletedAt: "2026-12-11" },
+    ], nextCursor: null } : { products: first, nextCursor: '21' });
+  };
+  assert.deepEqual(await refreshPhotoCatalog(tool, path, fetcher, "products"), { photos: 1, sheets: 1 });
+  const catalog = JSON.parse(await readFile(path, "utf8"));
+  assert.deepEqual(catalog.references, [{ productId: "20", imageUrl: photo(20) }]);
+  assert.deepEqual(reads, [null, "21"]);
+  await assert.rejects(refreshPhotoCatalog(tool, path, async () => Response.json({ products: first, nextCursor: "21" }), "products"),
+    /Invalid Product Master photo reference/);
+  assert.deepEqual(JSON.parse(await readFile(path, "utf8")), catalog, "An interrupted refresh leaves the previous index usable");
 });
 
 test("Photo catalog reads every page, preserves active references, and reuses complete sheets", async () => {

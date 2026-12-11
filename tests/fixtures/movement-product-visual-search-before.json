@@ -1,0 +1,356 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "beforeSha256": "c46dfdcb99946b61a3d4a1a944ed80b671dcbfa06e63610ac51ebba927ae10f5",
+      "afterSha256": "0cb0dbcf9a26eb8bc39d6e83da1a1287ad87aeb86b4b48873bf003d89674efd1",
+      "inverse": [
+        {
+          "start": 219,
+          "count": 19,
+          "before": "unless reviewed separately. Production reads real saved Drive thumbnails and\nactive catalog candidates only. It returns no suggestion if the text/SKU\nlookup finds no candidate rather than comparing arbitrary catalog photos.\n"
+        }
+      ]
+    },
+    "src/modules/inventory/application/suggest-movement-product.ts": {
+      "beforeSha256": "f10b10d99bb4edf994a4bffa635eecfc71a45a3da7e315efb0e3f348c510094f",
+      "afterSha256": "c9f2b37365ae3ff7d646cd6d8a703ec8fb4372e025c77dd8970b5dd3f593fc8d",
+      "inverse": [
+        {
+          "start": 9,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 15,
+          "count": 8,
+          "before": ""
+        },
+        {
+          "start": 27,
+          "count": 1,
+          "before": "  const usages = [first.usage];\n"
+        },
+        {
+          "start": 33,
+          "count": 1,
+          "before": "    usages.push(ranked.usage);\n"
+        },
+        {
+          "start": 40,
+          "count": 2,
+          "before": "  const sum = (key: \"inputTokens\" | \"outputTokens\") => usages.every(Boolean)\n    ? usages.reduce((total, row) => total + (row?.[key] ?? 0), 0) : null;\n"
+        },
+        {
+          "start": 44,
+          "count": 2,
+          "before": "    usage: { calls: usages.length, inputTokens: sum(\"inputTokens\"), outputTokens: sum(\"outputTokens\") },\n"
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/movement-ai-bridge.ts": {
+      "beforeSha256": "83ffb1f84d88cd7c5fb7d153dff5ae480ba88d78805de746be930c3d2b20e3b3",
+      "afterSha256": "3b4f91d4a9fb5ce3bcb6b2e61b71314af93c7b5198ddb533674f7277205ba497",
+      "inverse": [
+        {
+          "start": 67,
+          "count": 1,
+          "before": "type BridgeInput = { phase: \"clues\" | \"catalog\"; photo: string } | {\n"
+        },
+        {
+          "start": 76,
+          "count": 1,
+          "before": "  const step = phase === \"rank\" ? \"comparing the product photos\" : \"reading the movement photo\";\n"
+        },
+        {
+          "start": 112,
+          "count": 2,
+          "before": "      return fromBridge(\"The saved order photos are being prepared. Try again in a moment.\", 503, data.error);\n"
+        },
+        {
+          "start": 172,
+          "count": 20,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/postgres/movement-ai.ts": {
+      "beforeSha256": "a7852894a187fb14cda04343f791feefc770e2088dae1efebc24978e4ceae75c",
+      "afterSha256": "55c9070bb47350a9e2aff63b4774a296b9aed5b4138ecdf0e7d80d320106220b",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 17,
+          "count": 24,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/movement-ai-contracts.ts": {
+      "beforeSha256": "5c24b5ab6c026f31b29ad97f8b9e209939e9d99e453735ec8bd766a66763d8ef",
+      "afterSha256": "138cf7e2795ab3d4fce400f3541c0b140791ee3198e017c2d1387b0ecd81b7cf",
+      "inverse": [
+        {
+          "start": 11,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/movement-ai-server.ts": {
+      "beforeSha256": "ce0f8abc9e33a321a007e5d9d4781d017a437636e7ac2130b475098cee563267",
+      "afterSha256": "f034e03013e2984ce1ff5dcefb7cc265a803c39deaadb9263c5d880f745ee6d9",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 2,
+          "before": "import { readMovementAICandidates, readMovementAIPhoto } from \"./infrastructure/postgres/movement-ai\";\nimport { movementAIConnection, movementPhotoForAI, rankMovementAICandidates, readMovementAIClues } from \"./infrastructure/movement-ai-bridge\";\n"
+        },
+        {
+          "start": 26,
+          "count": 3,
+          "before": "  if (!source.photoId || !photo) throw new MovementAIUnavailable(\"There is no readable saved photo. You can still search manually.\", 422);\n  const identity = JSON.stringify([connection.environment, master, item, source.photoId, photo]);\n"
+        },
+        {
+          "start": 40,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 44,
+          "count": 9,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/ui/MovementStockTransfer.tsx": {
+      "beforeSha256": "103759f3092506c40d00bf5cd4632d5cdcf1d22c2b248c0b03b5cc0756a67422",
+      "afterSha256": "1faed20a7dea88533c7183ca46df0d80c4376ace05f7dc0859d49c928ccb32a4",
+      "inverse": [
+        {
+          "start": 208,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 213,
+          "count": 2,
+          "before": "                    `${aiResult.usage.calls} AI ${aiResult.usage.calls===1?'call':'calls'}${aiResult.usage.inputTokens===null?'':` · ${aiResult.usage.inputTokens} in / ${aiResult.usage.outputTokens} out tokens`}`}\n"
+        }
+      ]
+    },
+    "tests/native-postgres/movement-ai.test.cjs": {
+      "beforeSha256": "a23ab13c8a9496c7ad38f94fd2116f89ce0ae4a9c26158fb28cbcf9867fcdf56",
+      "afterSha256": "d9fb988ce52fa86c24c3d5f0adfb5c7b80aedf297f49d45cbfc3aaa9af98aa73",
+      "inverse": [
+        {
+          "start": 38,
+          "count": 29,
+          "before": ""
+        },
+        {
+          "start": 101,
+          "count": 19,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.mjs": {
+      "beforeSha256": "43211d0db6daa083563abacf9012e9d13d1709378834e6f42f153df12eec431c",
+      "afterSha256": "1e80833be4f26fd7cd5968b3861b6dcbb6322e63d13f9b8399a63feba8aa454a",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": "import { isAbsolute } from \"node:path\";\n"
+        },
+        {
+          "start": 6,
+          "count": 1,
+          "before": "import { createOrderPhotoCatalog, orderCatalogMatches, orderCatalogSheetsPerCall } from \"./order-photo-catalog.mjs\";\n"
+        },
+        {
+          "start": 36,
+          "count": 7,
+          "before": "const readOrderCatalog = environment === \"production\"\n  ? createOrderPhotoCatalog((process.env.AI_ORDER_PHOTO_SHEET_TOOL ?? process.env.STOCK_ORDER_PHOTO_SHEET_TOOL), (process.env.AI_ORDER_PHOTO_CATALOG_PATH ?? process.env.STOCK_ORDER_PHOTO_CATALOG_PATH))\n  : undefined;\n"
+        },
+        {
+          "start": 44,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 54,
+          "count": 1,
+          "before": "  let input, photos, catalogUpload;\n"
+        },
+        {
+          "start": 66,
+          "count": 4,
+          "before": "      catalogUpload = orderSearchUploadSource(input.photo);\n"
+        },
+        {
+          "start": 71,
+          "count": 1,
+          "before": "    if (!catalogUpload) {\n"
+        },
+        {
+          "start": 97,
+          "count": 3,
+          "before": "    if (catalogUpload) {\n      const catalog = await readOrderCatalog?.().catch(() => undefined);\n"
+        },
+        {
+          "start": 101,
+          "count": 3,
+          "before": "      if (!catalog.sheets.length) return reply(res, 200, { ...context, value: { references: [], unavailablePhotos: 0 } });\n"
+        },
+        {
+          "start": 109,
+          "count": 1,
+          "before": "      const upload = await movementAIPhotoPart(catalogUpload, lifecycle.signal);\n"
+        },
+        {
+          "start": 111,
+          "count": 1,
+          "before": "        const images = [{ type: \"text\", text: \"Uploaded order item photo\" }, upload];\n"
+        },
+        {
+          "start": 113,
+          "count": 2,
+          "before": "        const result = await askOpenClaw(images, orderCatalogPrompt, \"catalog\", lifecycle.signal);\n        return orderCatalogMatches(result.content, sheets);\n"
+        },
+        {
+          "start": 122,
+          "count": 1,
+          "before": "      const ranked = results.flatMap(urls => urls.map((url, rank) => ({ url, rank }))).sort((a, b) => a.rank - b.rank);\n"
+        },
+        {
+          "start": 125,
+          "count": 2,
+          "before": "          if (!references.has(reference.orderId) && references.size < 12) references.set(reference.orderId, reference);\n"
+        },
+        {
+          "start": 129,
+          "count": 7,
+          "before": "      return reply(res, 200, { ...context, value: { references: [...references.values()], unavailablePhotos: catalog.unavailable } });\n"
+        },
+        {
+          "start": 161,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.test.mjs": {
+      "beforeSha256": "1b37ba3bbc3db9723a81fce312cfc1ab68ef7b782c3e3ae61541847ad4dbf4ae",
+      "afterSha256": "b72b8d24380f51f43a7e147ffcea93e63cbe2fe42bcae45c1549a469ddbbeea2",
+      "inverse": [
+        {
+          "start": 9,
+          "count": 1,
+          "before": "import { refreshOrderPhotoCatalog } from \"./order-photo-catalog.mjs\";\n"
+        },
+        {
+          "start": 191,
+          "count": 21,
+          "before": ""
+        },
+        {
+          "start": 217,
+          "count": 38,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai/postgres.test.cjs": {
+      "beforeSha256": "9d625c85b173cbffb6dd2c90db35230f7f7304d65f950b03d8e0297ee224aad3",
+      "afterSha256": "2e1b52d648ee9af03deb6b1baa7742f704ee4e99b88a3eaec5d87b0d8b3e6ee3",
+      "inverse": [
+        {
+          "start": 111,
+          "count": 18,
+          "before": ""
+        }
+      ]
+    },
+    "tools/order-photo-catalog.mjs": {
+      "beforeSha256": "0c3ccab386d85263cd968fa315f813edc468bff6330906dc4e93005759aa7597",
+      "afterSha256": "89b26968c7b2db5ac210e3cd17f33e6f9e1d0e19f1a253a768eae3d38bf848a8",
+      "inverse": [
+        {
+          "start": 61,
+          "count": 33,
+          "before": "function photoReference(value) {\n  return typeof value?.orderId === \"string\" && id.test(value.orderId) && typeof value.itemId === \"string\" &&\n    id.test(value.itemId) && typeof value.imageUrl === \"string\" && value.imageUrl.length <= 2048 &&\n"
+        },
+        {
+          "start": 97,
+          "count": 6,
+          "before": "async function loadCatalog(path) {\n"
+        },
+        {
+          "start": 104,
+          "count": 5,
+          "before": "  if (catalog?.version !== 1 || !Array.isArray(catalog.references) || !catalog.references.every(photoReference) ||\n      !Array.isArray(catalog.sheets)) throw Error(\"Invalid Orders photo catalog.\");\n"
+        },
+        {
+          "start": 128,
+          "count": 1,
+          "before": "export async function refreshOrderPhotoCatalog(tool, path, fetcher = fetch) {\n"
+        },
+        {
+          "start": 130,
+          "count": 2,
+          "before": "  const references = await readReferences(fetcher);\n"
+        },
+        {
+          "start": 135,
+          "count": 1,
+          "before": "    const previous = await loadCatalog(path).catch(() => undefined);\n"
+        },
+        {
+          "start": 141,
+          "count": 1,
+          "before": "    await writeFile(draft, JSON.stringify({ version: 1, references, sheets }), { mode: 0o600 });\n"
+        },
+        {
+          "start": 196,
+          "count": 1,
+          "before": "export function createOrderPhotoCatalog(tool, path) {\n"
+        },
+        {
+          "start": 206,
+          "count": 2,
+          "before": "      void execute(process.execPath, [fileURLToPath(import.meta.url), tool, path], \"\", refreshLimit).catch(() => {\n        console.warn(\"The Orders photo catalog could not refresh.\");\n"
+        },
+        {
+          "start": 210,
+          "count": 1,
+          "before": "    if (!current) throw Error(\"The Orders photo catalog is warming up.\");\n"
+        },
+        {
+          "start": 212,
+          "count": 1,
+          "before": "      cached = { inode: current.ino, mtime: current.mtimeMs, catalog: await loadCatalog(path) };\n"
+        },
+        {
+          "start": 218,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 223,
+          "count": 3,
+          "before": "    const result = await refreshOrderPhotoCatalog(process.argv[2] ?? \"\", process.argv[3] ?? \"\");\n    console.log(`Prepared ${result.photos} order photos in ${result.sheets} sheets.`);\n"
+        },
+        {
+          "start": 228,
+          "count": 1,
+          "before": "    console.error(\"Could not refresh the Orders photo catalog.\");\n"
+        }
+      ]
+    }
+  }
+}

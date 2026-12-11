@@ -217,9 +217,25 @@ hostname. Use a distinct connector token for each environment and feature.
 
 Run a separate Mac sidecar with `AI_MOVEMENT_ENVIRONMENT=production` and
 its own persistent quota database. Keep the daily cap at 30 **model calls**
-unless reviewed separately. Production reads real saved Drive thumbnails and
-active catalog candidates only. It returns no suggestion if the text/SKU
-lookup finds no candidate rather than comparing arbitrary catalog photos.
+unless reviewed separately. A matching saved reference image can suggest active
+products without a model call. Otherwise OpenClaw compares the movement photo
+with the indexed Product Master reference photos from every catalogue page.
+The existing text and SKU lookup is available after a visual miss. The result
+shows if some indexed photos were unavailable. All visual batches must fit the
+remaining model quota before the worker starts the search.
+
+Prepare the Product Master index with the existing sheet compositor and save it
+beside the Orders index on the Mac. Use the filename `movement-product-photos.json`.
+Run this with the reviewed Mac worker files before activating the new Vercel build.
+
+```sh
+node tools/order-photo-catalog.mjs "$catalog_dir/order-photo-sheet" "$catalog_dir/movement-product-photos.json" products
+```
+
+The Product Master index refreshes in the background through the existing
+paginated product list. The app verifies that a suggested product is active and
+still uses the indexed image before showing it.
+
 The Link product action still owns the write. Preserve settings
 and keep LINE running. Before activation, verify preview/production route
 separation, rejected requests, the source binding and the exact app rollback.
