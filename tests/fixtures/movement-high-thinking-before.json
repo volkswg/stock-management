@@ -1,0 +1,82 @@
+{
+  "edits": {
+    "docs/ai-product-naming.md": {
+      "beforeSha256": "0cb0dbcf9a26eb8bc39d6e83da1a1287ad87aeb86b4b48873bf003d89674efd1",
+      "afterSha256": "28e972f829757273da57c0a4171dea3111b87c8ef6184ae03c9b77f8f63857eb",
+      "inverse": [
+        {
+          "start": 243,
+          "count": 22,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.mjs": {
+      "beforeSha256": "1e80833be4f26fd7cd5968b3861b6dcbb6322e63d13f9b8399a63feba8aa454a",
+      "afterSha256": "7ba302cc8bc22b6d4a684655daf8509ef4c41c98da29dc6f2e2ea3d421626f3a",
+      "inverse": [
+        {
+          "start": 113,
+          "count": 2,
+          "before": "        const result = await askOpenClaw(images, orderSearch ? orderCatalogPrompt : productCatalogPrompt, input.phase, lifecycle.signal);\n"
+        },
+        {
+          "start": 157,
+          "count": 1,
+          "before": "    const result = await askOpenClaw(images, prompts[input.phase], input.phase, lifecycle.signal);\n"
+        },
+        {
+          "start": 192,
+          "count": 1,
+          "before": "async function askOpenClaw(images, prompt, phase, signal) {\n"
+        },
+        {
+          "start": 200,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 207,
+          "count": 3,
+          "before": "        model: \"openclaw\", max_tokens: 400,\n"
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.test.mjs": {
+      "beforeSha256": "b72b8d24380f51f43a7e147ffcea93e63cbe2fe42bcae45c1549a469ddbbeea2",
+      "afterSha256": "f83e95f10500fb9333d57cee2e0138f130816331ae34165fe60ca122d98d2969",
+      "inverse": [
+        {
+          "start": 39,
+          "count": 1,
+          "before": "      assert.ok(request.max_tokens <= 400);\n"
+        },
+        {
+          "start": 105,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 138,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 174,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 194,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 217,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
