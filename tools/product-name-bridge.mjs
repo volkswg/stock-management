@@ -132,7 +132,7 @@ const server = createServer({ headersTimeout: 8_000, requestTimeout: 10_000, con
       const upstream = await fetch(`http://127.0.0.1:${gatewayPort}/v1/chat/completions`, {
         method: "POST",
         headers: { Authorization: gatewayBearer, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openclaw", messages: [
+        body: JSON.stringify({ model: "openclaw/main", messages: [
           { role: "system", content: prompt },
           { role: "user", content: [
             { type: "text", text: JSON.stringify({ productDetails: body.details }) },
