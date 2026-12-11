@@ -27,11 +27,11 @@ async function verify(browser,width){
    assert.equal(url.searchParams.get('paged'),'1');
    requests.push({q,after});
    if(after==='30'&&failNext){failNext=false;return route.fulfill({status:503,json:{error:'Synthetic catalogue outage'}});}
-   const start=q==='Special'?100:1+Number(after??0),end=q==='Special'?100:Math.min(start+29,65);
+   const start=q==='result'?100:1+Number(after??0),end=q==='result'?100:Math.min(start+29,65);
    return route.fulfill({json:{
     products:Array.from({length:end-start+1},(_,idx)=>{
      const id=String(start+idx);
-     return {id,productCode:'P'+id,productName:q==='Special'?'Special result':'Product '+id,variant:'',
+     return {id,productCode:'P'+id,productName:q==='result'?'Special result':'Product '+id,variant:'',
       imageUrl:'/assets/movement-ai-uat/chair-red.png',deletedAt:null};
     }),
     nextCursor:end<65?String(end):null,
@@ -81,9 +81,9 @@ async function verify(browser,width){
   await popup.getByRole('option',{name:'P63 · Product 63',exact:true}).click();
   await dialog.getByRole('img',{name:'Product Master reference photo'}).waitFor();
   assert.equal(await dialog.getByRole('button',{name:'Link product',exact:true}).isEnabled(),true);
-  await select.fill('Special');
+  await select.fill('result');
   await popup.getByRole('option',{name:'P100 · Special result',exact:true}).waitFor();
-  assert.deepEqual(requests.at(-1),{q:'Special',after:null});
+  assert.deepEqual(requests.at(-1),{q:'result',after:null});
   assert.equal(await products.count(),1);
   await dialog.getByRole('img',{name:'Product Master reference photo'}).waitFor();
   assert.deepEqual(writes,[]);

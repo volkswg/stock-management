@@ -359,20 +359,34 @@ test('Movement product search pages through matching active products in stable t
  }).map(row=>row.id);
  const list=require('../../src/app/api/products/route.ts');
  const base='/api/products?q='+encodeURIComponent(prefix.toLowerCase());
- const page=async (after='')=>json(list.GET(request(base+'&paged=1'+after)),200);
+ const nameSearch='/api/products?q='+encodeURIComponent('CaTaLoGuE ReSuLt');
+ const page=async (after='',query=base)=>json(list.GET(request(query+'&paged=1'+after)),200);
  const first=await page();
  assert.deepEqual(first.products.map(row=>row.id),valid.slice(0,30));
  assert.equal(first.nextCursor,valid[29]);
  const legacy=await json(list.GET(request(base)),200);
  assert.deepEqual(legacy,{products:first.products,stockEditRows:[]});
+ assert.deepEqual(await page('',nameSearch),first,'Mixed-case text from the middle of a name finds the same matching items');
+ assert.deepEqual((await json(list.GET(request(nameSearch)),200)).products,[],'Unpaged callers still match from the beginning');
  // An archived boundary still anchors the next result page.
  await owner.query('UPDATE stock_operational.products SET "deletedAt"=now() WHERE id=$1',[first.nextCursor]);
- const second=await page('&after='+first.nextCursor);
+ const second=await page('&after='+first.nextCursor,nameSearch);
  assert.deepEqual(second.products.map(row=>row.id),valid.slice(30,60));
  assert.equal(second.nextCursor,valid[59]);
- const third=await page('&after='+second.nextCursor);
+ const third=await page('&after='+second.nextCursor,nameSearch);
  assert.deepEqual(third.products.map(row=>row.id),valid.slice(60));
  assert.equal(third.nextCursor,null);
  await json(list.GET(request(base+'&paged=1&after=9223372036854775808')),400);
  assert.deepEqual(await json(list.GET(request('/api/products?paged=1&q=UAT-PICKER-NO-SUCH-PRODUCT')),200),{products:[],nextCursor:null,stockEditRows:[]});
+});
+
+test('Movement name contains matches Thai and treats percent, underscore and backslash literally',async()=>{
+ const special='ตัวอย่างเสื้อผ้าฝ้าย 50%_off'+String.fromCharCode(92)+'shirt';
+ const decoy='ตัวอย่างเสื้อ 500Xoffshirt';
+ await owner.query(`INSERT INTO stock_operational.products("productCode","productName") VALUES ('PICKER-CODE-NEW-A',$1),('PICKER-CODE-NEW-B',$2)`,[special,decoy]);
+ const list=require('../../src/app/api/products/route.ts');
+ const names=async term=>(await json(list.GET(request('/api/products?paged=1&q='+encodeURIComponent(term))),200)).products.map(row=>row.productName);
+ assert.deepEqual(await names('ผ้าฝ้าย'),[special]);
+ assert.deepEqual(await names('50%_off'+String.fromCharCode(92)),[special]);
+ assert.deepEqual(await names('CODE-NEW-'),[],'Searching within the code is not changed');
 });

@@ -1,0 +1,87 @@
+{
+  "edits": {
+    "src/modules/products/infrastructure/postgres/catalogue.ts": {
+      "afterSha256": "a6e9e07056c7cb64da9495fbebe4cc36fa5140a0601d4b9b600de609ec84f2f6",
+      "beforeSha256": "c120480c35a9eb822a44b8337301145180ba700410626ee1465020c4dd98724b",
+      "inverse": [
+        {
+          "start": 13,
+          "count": 1,
+          "before": "  const rows=await this.searchRows(query,31,after);\n"
+        },
+        {
+          "start": 17,
+          "count": 1,
+          "before": " private async searchRows(query:string,limit:number,after:string|null) {\n"
+        },
+        {
+          "start": 22,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 26,
+          "count": 1,
+          "before": "  return (await currentTransaction().query<Product>(select+` WHERE p.\"deletedAt\" IS NULL${scope} AND (lower(p.\"productCode\") LIKE lower($1) ESCAPE '\\\\' OR lower(p.\"productName\") LIKE lower($1) ESCAPE '\\\\')${boundary} ORDER BY p.\"createdAt\" DESC,p.id DESC LIMIT $2`,after===null?[pattern,limit]:[pattern,limit,after])).rows;\n"
+        }
+      ]
+    },
+    "tools/stock-transfers/postgres.test.cjs": {
+      "afterSha256": "d87a435062527518dea6c51823316b6aaeb4adeca782f421aa74e148bd5f40be",
+      "beforeSha256": "5bca94689a5a464b44bf0c5861e5fac40d693ff141a6af5395faffdf8d0d6978",
+      "inverse": [
+        {
+          "start": 361,
+          "count": 2,
+          "before": " const page=async (after='')=>json(list.GET(request(base+'&paged=1'+after)),200);\n"
+        },
+        {
+          "start": 368,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 372,
+          "count": 1,
+          "before": " const second=await page('&after='+first.nextCursor);\n"
+        },
+        {
+          "start": 375,
+          "count": 1,
+          "before": " const third=await page('&after='+second.nextCursor);\n"
+        },
+        {
+          "start": 381,
+          "count": 11,
+          "before": ""
+        }
+      ]
+    },
+    "tools/stock-transfers/product-picker-browser.cjs": {
+      "afterSha256": "7833c2d487efd70666402d98e0136ce34ba4f41903199b8534872d10260f3225",
+      "beforeSha256": "7c31eea4a29782200df4a8090e71848f6b9718fb9bef038365a6b9d5d6dc24aa",
+      "inverse": [
+        {
+          "start": 29,
+          "count": 1,
+          "before": "   const start=q==='Special'?100:1+Number(after??0),end=q==='Special'?100:Math.min(start+29,65);\n"
+        },
+        {
+          "start": 33,
+          "count": 1,
+          "before": "     return {id,productCode:'P'+id,productName:q==='Special'?'Special result':'Product '+id,variant:'',\n"
+        },
+        {
+          "start": 83,
+          "count": 1,
+          "before": "  await select.fill('Special');\n"
+        },
+        {
+          "start": 85,
+          "count": 1,
+          "before": "  assert.deepEqual(requests.at(-1),{q:'Special',after:null});\n"
+        }
+      ]
+    }
+  }
+}

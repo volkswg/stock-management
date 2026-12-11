@@ -11,18 +11,20 @@ export async function requireProductSchema() {
 export class PostgresProducts implements ProductStore {
  async search(query:string) {return this.searchRows(query,30,null);}
  async searchPage(query:string,after:string|null) {
-  const rows=await this.searchRows(query,31,after);
+  const rows=await this.searchRows(query,31,after,true);
   const products=rows.slice(0,30);
   return {products,nextCursor:rows.length>30?products[products.length-1].id:null};
  }
- private async searchRows(query:string,limit:number,after:string|null) {
+ private async searchRows(query:string,limit:number,after:string|null,matchNameAnywhere=false) {
   await requireProductSchema();
   const pattern=query.replace(/[\\%_]/g,'\\$&')+'%';
   const ai=process.env.STOCK_UAT_HOSTED_BROWSER==='reviewed-preview-movement-ai-uat-v1';
   const scope=ai?` AND starts_with(p."productCode",'UAT-TRANSFER-AI-')`:'';
+  // Only the paged Movement picker changes name matching. Code and unpaged lookups stay prefix-only.
+  const namePattern=matchNameAnywhere&&query?"lower('%' || $1)":"lower($1)";
   // Looking up the cursor by primary key preserves timestamp precision and the ID tie-breaker.
   const boundary=after===null?'':` AND (p."createdAt",p.id) < (SELECT a."createdAt",a.id FROM stock_operational.products a WHERE a.id=$3::bigint)`;
-  return (await currentTransaction().query<Product>(select+` WHERE p."deletedAt" IS NULL${scope} AND (lower(p."productCode") LIKE lower($1) ESCAPE '\\' OR lower(p."productName") LIKE lower($1) ESCAPE '\\')${boundary} ORDER BY p."createdAt" DESC,p.id DESC LIMIT $2`,after===null?[pattern,limit]:[pattern,limit,after])).rows;
+  return (await currentTransaction().query<Product>(select+` WHERE p."deletedAt" IS NULL${scope} AND (lower(p."productCode") LIKE lower($1) ESCAPE '\\' OR lower(p."productName") LIKE ${namePattern} ESCAPE '\\')${boundary} ORDER BY p."createdAt" DESC,p.id DESC LIMIT $2`,after===null?[pattern,limit]:[pattern,limit,after])).rows;
  }
  async similar(input:ProductInput) {await requireProductSchema();return (await currentTransaction().query<Product>(select+` WHERE p."deletedAt" IS NULL AND ((length($1)>0 AND lower(p."productCode")=lower($1)) OR (lower(p."productName")=lower($2) AND lower(p.variant)=lower($3))) ORDER BY p.id LIMIT 10`,[input.productCode,input.productName,input.variant])).rows;}
  async find(id:string) {await requireProductSchema();return (await currentTransaction().query<Product>(select+' WHERE p.id=$1::bigint',[id])).rows[0];}
