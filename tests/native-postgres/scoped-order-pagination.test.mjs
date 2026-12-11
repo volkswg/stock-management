@@ -26,7 +26,7 @@ function setup(href='https://example.invalid/orders',request=async q=>result(q))
 }
 test('current page fetches only its requested slice; top/bottom size changes stay synchronized and survive refresh',async()=>{
  const b=setup('https://example.invalid/orders?page=2&pageSize=20&keep=yes#list');await b.settle();
- assert.equal(b.calls.length,1);assert.equal(b.calls[0].query.page,2);assert.equal(b.rows().length,20);assert.equal(b.rows()[0].id,'order-20');
+ assert.equal(b.calls.length,1);assert.equal(b.calls[0].query.includeProductLinkStatus,true);assert.equal(b.calls[0].query.page,2);assert.equal(b.rows().length,20);assert.equal(b.rows()[0].id,'order-20');
  assert.equal(elements(b.tree(),'Table').length,0,'One shared card list renders at all widths');
  assert.equal(elements(b.tree(),'section').filter(e=>e.props['aria-label']==='Orders list').length,1);
  assert.deepEqual(plain(elements(b.tree(),'nav').map(e=>e.props['aria-label'])),['Orders pagination above list','Orders pagination below list']);

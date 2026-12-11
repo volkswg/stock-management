@@ -38,6 +38,8 @@ filters. The feature adapter counts and clamps page IDs in one SQL statement,
 then loads only that page's records and children. Search uses narrow candidate
 fields on the server to preserve JavaScript Unicode matching rather than relying
 on database-locale lowercasing. Unpaged API consumers retain their original shape.
+The Orders cards opt into per-item Product Master status with one batch read of
+linked item IDs for the current page, including products without photos.
 The browser keeps top/bottom controls, URL page-size persistence, and debounces
 search while rejecting stale responses. SQL stays in infrastructure; public
 Orders contracts contain only semantic query/result DTOs.

@@ -76,11 +76,12 @@ export class PostgresOrderListReader implements OrderListReader {
     );
     const { total, page, ids } = result.rows[0];
     const keys = ids.map(id => id.trim());
-    const [orders, items, links] = ids.length ? await Promise.all([
+    const [orders, items, links, productLinks] = ids.length ? await Promise.all([
       this.storage.orders.select('t.id=ANY($1::text[])',[ids],"descending"),
       this.storage.orderItems.select(`${trimmedSql('t."orderId"')}=ANY($1::text[])`,[keys]),
       this.storage.shipmentOrders.select(`${trimmedSql('t."orderId"')}=ANY($1::text[])`,[keys]),
-    ]) : [[],[],[]];
+      input.includeProductLinkStatus ? this.readProductLinks(keys) : null,
+    ]) : [[],[],[],null];
     const images = new Map<string, OrderProductImage[]>();
     const withoutImages = new Map<string, OrderProductImage[]>();
     for (const row of items) {
@@ -88,7 +89,7 @@ export class PostgresOrderListReader implements OrderListReader {
       if (!item) continue;
       const index = item.imageUrl ? images : withoutImages;
       const group = index.get(item.orderId) ?? [];
-      group.push(item);
+      group.push(productLinks ? {...item,productLinked:productLinks.has(item.id)} : item);
       index.set(item.orderId, group);
     }
     const shipments = groupShipmentIdsByOrderId(links);
@@ -100,6 +101,15 @@ export class PostgresOrderListReader implements OrderListReader {
       };
     });
     return { orders:visible,total:Number(total),page:Number(page),pageSize:input.pageSize };
+  }
+
+  private async readProductLinks(orderIds: string[]): Promise<Set<string>> {
+    // Keep existing references to archived products linked, as Order Detail does.
+    const result = await currentTransaction().query<{id: string}>(`
+      SELECT i.id::text AS id FROM stock_operational.order_items i
+      WHERE ${trimmedSql('i."orderId"')}=ANY($1::text[])
+        AND i."deletedAt" IS NULL AND i."productId" IS NOT NULL`, [orderIds]);
+    return new Set(result.rows.map(row => row.id));
   }
 }
 

@@ -6,10 +6,10 @@ const origin = `http://127.0.0.1:${process.env.STOCK_TEST_PORT || 3200}`;
 const at = "2026-11-30T02:42:00Z";
 const sampleNames = ["Lotus Home", "Siam Studio", "Riverwood Goods", "Bamboo House", "Olive Supply", "Mali Workshop"];
 const items = n => [
-  { id: String(n * 10 + 1), productCode: "TOTE-BAG", deliveredQuantity: "2", imageUrl: "https://drive.google.com/file/d/ORDERS_DEMO_BAG/view" },
-  { id: String(n * 10 + 2), productCode: "CERAMIC-VASE", deliveredQuantity: "", imageUrl: "https://drive.google.com/file/d/ORDERS_DEMO_VASE/view" },
-  { id: String(n * 10 + 3), productCode: "LINEN-NAPKIN", deliveredQuantity: "4", imageUrl: "" },
-  { id: String(n * 10 + 4), productCode: "TEA-CUP", deliveredQuantity: "6", imageUrl: "" },
+  { id: String(n * 10 + 1), productCode: "TOTE-BAG", productLinked: true, deliveredQuantity: "2", imageUrl: "https://drive.google.com/file/d/ORDERS_DEMO_BAG/view" },
+  { id: String(n * 10 + 2), productCode: "CERAMIC-VASE", productLinked: false, deliveredQuantity: "", imageUrl: "https://drive.google.com/file/d/ORDERS_DEMO_VASE/view" },
+  { id: String(n * 10 + 3), productCode: "LINEN-NAPKIN", productLinked: true, deliveredQuantity: "4", imageUrl: "" },
+  { id: String(n * 10 + 4), productCode: "TEA-CUP", productLinked: false, deliveredQuantity: "6", imageUrl: "" },
   { id: String(n * 10 + 5), productCode: "ORGANIZER", deliveredQuantity: "3", quoteQuantity: "", imageUrl: "" },
 ].map(item => ({ quoteQuantity: "4", ...item, createdAt: at }));
 const data = Array.from({ length: 35 }, (_, n) => {
@@ -63,6 +63,7 @@ async function verify(browser, width) {
         const requested = Number(url.searchParams.get("page")), pageSize = Number(url.searchParams.get("pageSize"));
         const shipment = url.searchParams.get("shipmentLink"), query = url.searchParams.get("query");
         const deliveryStatus = url.searchParams.get("deliveryStatus");
+        assert.equal(url.searchParams.get("includeProductLinkStatus"), "1");
         reads.push({ requested, pageSize, shipment, query, deliveryStatus });
         const selected = rows.filter(order => (shipment!=="linked" || Boolean(order.shipmentId)) &&
           (shipment!=="not-linked" || !order.shipmentId) && (!query || order.seller.toLowerCase().includes(query.toLowerCase())) &&
@@ -196,6 +197,14 @@ async function verify(browser, width) {
       [/ORGANIZER, counted, delivered 3/, "Counted"],
     ]) await products.getByRole("button", { name }).getByText(label, { exact: true }).waitFor();
     assert.match(await products.locator("li").last().innerText(), /No photo/);
+    for (const [name, status] of [
+      [/TOTE-BAG, short/, "Product linked"],
+      [/CERAMIC-VASE, not counted/, "Product not linked"],
+      [/LINEN-NAPKIN, matched/, "Product linked"],
+      [/TEA-CUP, extra/, "Product not linked"],
+      [/ORGANIZER, counted/, "Product link unknown"],
+    ]) await products.getByRole("button", { name }).getByText(status, { exact: true }).waitFor();
+    assert.doesNotMatch(await products.innerText(), /Delivered (?:\d|—)/i);
     const bagPhoto = products.getByRole("button", { name:"Preview photo for TOTE-BAG",exact:true });
     await bagPhoto.locator("img").evaluate(img => img.decode());
     assert.match(await bagPhoto.locator("img").getAttribute("src"), /\/thumbnail\?id=ORDERS_DEMO_BAG&sz=w640$/);
@@ -286,6 +295,7 @@ async function verify(browser, width) {
       await editor.getByRole("button", { name: "Save count", exact: true }).click();
       await editor.waitFor({ state: "hidden" });
       await products.getByRole("button", { name: /CERAMIC-VASE, extra, delivered 5 of 4 quoted/ }).getByText("Extra", { exact: true }).waitFor();
+      await products.getByRole("button", { name: /CERAMIC-VASE, extra/ }).getByText("Product not linked", { exact: true }).waitFor();
       assert.match(await toggle.innerText(), /5 \/ 5 counted/);
       assert.equal(reads.length, beforeCount, "Saving a count updates that card without a second list request");
       assert.equal(writes.length, 1);

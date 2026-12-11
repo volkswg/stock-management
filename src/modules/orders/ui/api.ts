@@ -98,6 +98,7 @@ export async function getOrders({
 export async function getOrderPage(query: OrderListQuery, signal?: AbortSignal): Promise<OrderListPageResult> {
   const params = new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),query:query.query,status:query.status,shipmentLink:query.shipmentLink});
   if (query.deliveryStatus && query.deliveryStatus !== "all") params.set("deliveryStatus",query.deliveryStatus);
+  if (query.includeProductLinkStatus) params.set("includeProductLinkStatus","1");
   const response = await fetch(`/api/orders?${params}`, {method:"GET",headers:{Accept:"application/json","x-stock-edit-protocol":"row-v1"},cache:"no-store",signal});
   const body: unknown = await response.json();
   if (!response.ok) throw new Error(getErrorMessage(body));

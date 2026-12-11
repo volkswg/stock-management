@@ -140,7 +140,7 @@ export function OrderListPage() {
     if (!initialized || query !== search) return;
     const controller = new AbortController();
     let active = true;
-    getOrderPage({page,pageSize,query:search,status,shipmentLink,deliveryStatus},controller.signal)
+    getOrderPage({page,pageSize,query:search,status,shipmentLink,deliveryStatus,includeProductLinkStatus:true},controller.signal)
       .then((response) => {
         if (!active) return;
         setResult({...response,requestKey});

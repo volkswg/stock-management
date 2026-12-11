@@ -1,0 +1,201 @@
+{
+  "edits": {
+    "src/app/api/orders/route.ts": {
+      "afterSha256": "26bf326dbca293139fa3906596cd2299eda106f9d269001f344fd0e403011db0",
+      "beforeSha256": "e18083b5c072979a3d8530e8007f3b8cec800ac3260457244fc5691b82826a0a",
+      "inverse": [
+        {
+          "start": 11,
+          "count": 1,
+          "before": "    const paged = params.has(\"page\") || params.has(\"pageSize\") || params.has(\"deliveryStatus\");\n"
+        },
+        {
+          "start": 38,
+          "count": 2,
+          "before": "  return {page:Number(page),pageSize:Number(pageSize),query:params.get(\"query\") ?? \"\",status:status as OrderListQuery[\"status\"],shipmentLink:shipmentLink as OrderListQuery[\"shipmentLink\"],deliveryStatus:deliveryStatus as OrderListQuery[\"deliveryStatus\"]};\n"
+        }
+      ]
+    },
+    "src/modules/orders/contracts.ts": {
+      "afterSha256": "f0b57547f10c30b2b37b102035ab6ff5d743b7ccd267e305ebc88c79e39dc926",
+      "beforeSha256": "9ab472556589db6daeb92d8a6d0e8e0f8509db009d98454443270232face1624",
+      "inverse": [
+        {
+          "start": 59,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 76,
+          "count": 2,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/infrastructure/postgres/order-list-reader.ts": {
+      "afterSha256": "bb88a81ca1d0f49e022f7b5f70fda87bcfbfe47b540d731bc3dcbe68b8916eb7",
+      "beforeSha256": "c73238b9e3ff4fb925b12b33ca43faeaa9e6852b23cbacf028e4ed1edf833620",
+      "inverse": [
+        {
+          "start": 78,
+          "count": 1,
+          "before": "    const [orders, items, links] = ids.length ? await Promise.all([\n"
+        },
+        {
+          "start": 82,
+          "count": 2,
+          "before": "    ]) : [[],[],[]];\n"
+        },
+        {
+          "start": 91,
+          "count": 1,
+          "before": "      group.push(item);\n"
+        },
+        {
+          "start": 103,
+          "count": 9,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderListPage.tsx": {
+      "afterSha256": "709c0e146011cdcbad2e957b5d450a73ab24ce2e25c58deac79545a90b6566a3",
+      "beforeSha256": "2d1a1043d39253131c2c909b30e9f737a20cc3690162ba7568b05601fe66fa2e",
+      "inverse": [
+        {
+          "start": 142,
+          "count": 1,
+          "before": "    getOrderPage({page,pageSize,query:search,status,shipmentLink,deliveryStatus},controller.signal)\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderMobileCard.tsx": {
+      "afterSha256": "89b280c894d4bed379f34c76facf1fcc0df4a34e87b6a16aad55c813ef258a1e",
+      "beforeSha256": "14e6f5ff5a2f83965411e4f06fb938b27ca6d8d21f5ca63f268dc1c526ca163f",
+      "inverse": [
+        {
+          "start": 122,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 132,
+          "count": 1,
+          "before": "                      aria-label={`${title}, ${badge.toLowerCase()}${countLabel}. Edit delivery count`}\n"
+        },
+        {
+          "start": 137,
+          "count": 2,
+          "before": "                      <span className={styles.deliveryLine}>\n                        <span>Delivered {quantity ?? \"—\"}</span><EditOutlined aria-hidden />\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/api.ts": {
+      "afterSha256": "674397c398c124813ae712eb0e5534514abd1270f2b9ce75b0f59d79ff8becd8",
+      "beforeSha256": "9253f28dcdd6723af9b32e43c7c3f2fb37999620067025855ea952cb4fcc5352",
+      "inverse": [
+        {
+          "start": 100,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/ordersMobile.module.css": {
+      "afterSha256": "86e6642fec2988aceaccd4e89517cdf9b10eae9f32189cd3397934333b5a5c3c",
+      "beforeSha256": "283c3bcc9f89789cbec529fad44d8bb64511502322c33ee8c8680066c1a77ce6",
+      "inverse": [
+        {
+          "start": 468,
+          "count": 1,
+          "before": ".deliveryLine {\n"
+        },
+        {
+          "start": 473,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 476,
+          "count": 6,
+          "before": ".deliveryLine :global(.anticon) {\n"
+        }
+      ]
+    },
+    "tests/native-postgres/scoped-order-pagination.test.mjs": {
+      "afterSha256": "3dbe753303d2b05a97848e7f067c2ba24d9df898e3bb09536cbe2178227ce4d7",
+      "beforeSha256": "9efc886e50cf8f8bf79934e9d3f17a4ef8d5c2509785d9560bd1532877e4e06c",
+      "inverse": [
+        {
+          "start": 28,
+          "count": 1,
+          "before": " assert.equal(b.calls.length,1);assert.equal(b.calls[0].query.page,2);assert.equal(b.rows().length,20);assert.equal(b.rows()[0].id,'order-20');\n"
+        }
+      ]
+    },
+    "tests/native-postgres/scoped-reads.test.cjs": {
+      "afterSha256": "aeebaf07de2fb7366b3a8c3de7622d80656ddd398e25d0fa2cf383b0be4e5600",
+      "beforeSha256": "5e49b6ddb222558ddcf06b032158b5ca47f21b11beaebcce08bea8a67bb001f2",
+      "inverse": [
+        {
+          "start": 63,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 75,
+          "count": 3,
+          "before": ""
+        }
+      ]
+    },
+    "tools/order-list/postgres-delivery-filter.test.cjs": {
+      "afterSha256": "2efd2e62048640d3a44cb3ebd94769410f434351eb48931a8e77d3d8e8715393",
+      "beforeSha256": "afaac1bdb35673ad53cd2ef4edd879bce093ef9415163912a5cdcb07bb23e20a",
+      "inverse": [
+        {
+          "start": 47,
+          "count": 38,
+          "before": ""
+        }
+      ]
+    },
+    "tools/order-list/responsive-browser.cjs": {
+      "afterSha256": "ddf6bb1eaa542d8218d4d959ae1794c38ff4932688e4797a84a7bdb592cecfa9",
+      "beforeSha256": "d4601bf528b273c45bd066615a5599b23ba90c9be8adb20cf8d0984ea9370f12",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 4,
+          "before": "  { id: String(n * 10 + 1), productCode: \"TOTE-BAG\", deliveredQuantity: \"2\", imageUrl: \"https://drive.google.com/file/d/ORDERS_DEMO_BAG/view\" },\n  { id: String(n * 10 + 2), productCode: \"CERAMIC-VASE\", deliveredQuantity: \"\", imageUrl: \"https://drive.google.com/file/d/ORDERS_DEMO_VASE/view\" },\n  { id: String(n * 10 + 3), productCode: \"LINEN-NAPKIN\", deliveredQuantity: \"4\", imageUrl: \"\" },\n  { id: String(n * 10 + 4), productCode: \"TEA-CUP\", deliveredQuantity: \"6\", imageUrl: \"\" },\n"
+        },
+        {
+          "start": 65,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 199,
+          "count": 8,
+          "before": ""
+        },
+        {
+          "start": 297,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "docs/architecture/migration-map.md": {
+      "afterSha256": "3a5a9cbb5a63773da9fb1e67056f22af14d206bb840feb3085aab00ce085c171",
+      "beforeSha256": "26075bbfbc4e1542b5552013ef6752a002cdf9af6f181ff7f5a6b8cc4cb28758",
+      "inverse": [
+        {
+          "start": 40,
+          "count": 2,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

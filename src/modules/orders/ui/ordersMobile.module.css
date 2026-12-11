@@ -466,14 +466,20 @@
   background: #f2f8f0;
 }
 
-.deliveryLine {
+.productLinkLine {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 4px;
+  color: #52665d;
 }
 
-.deliveryLine :global(.anticon) {
+.productLinkLine[data-linked="true"] {
+  color: #195b38;
+}
+
+.productLinkLine :global(.anticon) {
+  flex-shrink: 0;
   color: #157347;
 }
 
