@@ -14,7 +14,7 @@ async function listen(server) {
   return server.address().port;
 }
 
-test("the bridge forwards the Thai image prompt and persists its quota across restarts", { timeout: 15_000 }, async () => {
+test("the bridge sends the saved Drive photo inline and persists its naming quota", { timeout: 15_000 }, async () => {
   const work = await mkdtemp(join(tmpdir(), "stock-name-bridge-"));
   const bridgeToken = "a".repeat(64);
   const gatewayToken = "b".repeat(64);
@@ -40,9 +40,28 @@ test("the bridge forwards the Thai image prompt and persists its quota across re
     await new Promise(resolve => placeholder.close(resolve));
     const connectorFile = join(work, "connector-token");
     const gatewayFile = join(work, "gateway-token");
+    const fakeDrive = join(work, "fake-drive.mjs");
+    const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
     await Promise.all([
       writeFile(connectorFile, bridgeToken, { mode: 0o600 }),
       writeFile(gatewayFile, gatewayToken, { mode: 0o600 }),
+      writeFile(fakeDrive, `
+        const fetchHttp = globalThis.fetch;
+        let attempts = 0;
+        globalThis.fetch = (input, options) => {
+          const url = new URL(input);
+          if (url.origin === "http://127.0.0.1:${gatewayPort}") return fetchHttp(input, options);
+          if (url.origin !== "https://drive.google.com" || url.pathname !== "/thumbnail") {
+            throw new Error("Unexpected network call");
+          }
+          if (url.searchParams.get("id") === "unavailable") return new Response(null, { status: 503 });
+          if (url.searchParams.get("resourcekey") !== "synthetic_key") throw new Error("Missing resource key");
+          if (attempts++ === 0) return new Response(null, { status: 503 });
+          return new Response(Uint8Array.from(${JSON.stringify([...png])}), {
+            headers: { "Content-Type": "image/png" },
+          });
+        };
+      `),
     ]);
     const family = {
       AI_PRODUCT_NAME_BRIDGE_PORT: String(bridgePort), AI_PRODUCT_NAME_GATEWAY_PORT: String(gatewayPort),
@@ -52,7 +71,7 @@ test("the bridge forwards the Thai image prompt and persists its quota across re
     const legacy = Object.fromEntries(Object.entries(family).map(([key, value]) =>
       [key.replace(/^AI_PRODUCT_NAME_/, "STOCK_AI_"), value]));
     const start = async env => {
-      bridge = spawn(process.execPath, [fileURLToPath(new URL("./product-name-bridge.mjs", import.meta.url))], {
+      bridge = spawn(process.execPath, ["--import", fakeDrive, fileURLToPath(new URL("./product-name-bridge.mjs", import.meta.url))], {
         env,
         stdio: ["ignore", "pipe", "inherit"],
       });
@@ -62,7 +81,7 @@ test("the bridge forwards the Thai image prompt and persists its quota across re
       ]);
     };
 
-    const photo = "https://drive.google.com/thumbnail?id=synthetic_watering_can&sz=w800";
+    const photo = "https://drive.google.com/thumbnail?id=synthetic_watering_can&sz=w800&resourcekey=synthetic_key";
     const challenge = "1".repeat(32);
     const send = (imageUrl, token = bridgeToken) => fetch(`http://127.0.0.1:${bridgePort}/product-drafts/live`, {
       method: "POST",
@@ -74,6 +93,9 @@ test("the bridge forwards the Thai image prompt and persists its quota across re
     await start(legacy);
     assert.equal((await send(photo, gatewayToken)).status, 401);
     assert.equal((await send("https://example.net/picture.png")).status, 422);
+    const unavailable = await send("https://drive.google.com/thumbnail?id=unavailable&sz=w800");
+    assert.equal(unavailable.status, 502);
+    assert.deepEqual(await unavailable.json(), { error: "photo_download_failed" });
     assert.equal(calls.length, 0);
     const response = await send(photo);
     assert.equal(response.status, 200);
@@ -82,7 +104,9 @@ test("the bridge forwards the Thai image prompt and persists its quota across re
     assert.equal(calls[0].path, "/v1/chat/completions");
     assert.equal(calls[0].auth, `Bearer ${gatewayToken}`);
     assert.match(calls[0].body.messages[0].content, /in Thai/);
-    assert.deepEqual(calls[0].body.messages[1].content[1], { type: "image_url", image_url: { url: photo } });
+    assert.deepEqual(calls[0].body.messages[1].content[1], {
+      type: "image_url", image_url: { url: `data:image/png;base64,${Buffer.from(png).toString("base64")}` },
+    });
     await stop();
     await start({ ...legacy, STOCK_AI_DAILY_LIMIT: "5", ...family });
     assert.equal((await send(photo)).status, 429);

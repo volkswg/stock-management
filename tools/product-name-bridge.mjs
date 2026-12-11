@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { MovementAIPhotoError, movementAIPhotoPart, movementAIPhotoSource } from "./movement-ai-photos.mjs";
 
 const prompt = [
   "You write names for a stock catalogue. Use the attached product photo and any supplied details.",
@@ -29,20 +30,6 @@ function bearer(name, legacyName) {
   const value = readFileSync(privatePath(name, legacyName), "utf8").trim();
   if (!/^[a-f0-9]{64}$/.test(value)) throw new Error(`Invalid token in ${name}`);
   return `Bearer ${value}`;
-}
-
-function imageLink(value) {
-  if (typeof value !== "string" || value.length > 2048) return;
-  let submitted;
-  try { submitted = new URL(value); } catch { return; }
-  const id = submitted.searchParams.get("id") ?? "";
-  const key = submitted.searchParams.get("resourcekey");
-  if (!/^[A-Za-z0-9_-]{1,200}$/.test(id) || (key !== null && !/^[A-Za-z0-9_-]{1,200}$/.test(key))) return;
-  const canonical = new URL("https://drive.google.com/thumbnail");
-  canonical.searchParams.set("id", id);
-  canonical.searchParams.set("sz", "w800");
-  if (key) canonical.searchParams.set("resourcekey", key);
-  if (canonical.href === value) return value;
 }
 
 function respond(response, status, data, headers = {}) {
@@ -81,6 +68,10 @@ const reserve = database.prepare(`
   WHERE (excluded.day > quota.day OR quota.daily < ?)
     AND (excluded.minute > quota.minute OR quota.recent < ?)
 `);
+const quotaReached = database.prepare(`
+  SELECT 1 FROM quota WHERE id = 1
+    AND ((day >= ? AND daily >= ?) OR (minute >= ? AND recent >= ?))
+`);
 
 let active = false;
 const server = createServer({ headersTimeout: 8_000, requestTimeout: 10_000, connectionsCheckingInterval: 1_000 },
@@ -112,14 +103,29 @@ const server = createServer({ headersTimeout: 8_000, requestTimeout: 10_000, con
     } catch {
       return respond(response, 400, { error: "invalid_input" });
     }
-    const photo = imageLink(body?.imageUrl);
-    if (!photo || typeof body?.details !== "string" || body.details.length > 400) {
+    if (typeof body?.details !== "string" || body.details.length > 400) {
+      return respond(response, 422, { error: "invalid_order_photo" });
+    }
+    let photo;
+    try {
+      photo = movementAIPhotoSource(body.imageUrl, 800, "production");
+    } catch {
       return respond(response, 422, { error: "invalid_order_photo" });
     }
     if (active) return respond(response, 429, { error: "capacity_reached" });
+    const received = Date.now();
+    if (quotaReached.get(Math.floor(received / 86_400_000), dailyLimit, Math.floor(received / 60_000), minuteLimit)) {
+      return respond(response, 429, { error: "quota_reached" });
+    }
 
     active = true;
+    const lifecycle = new AbortController();
+    response.once("close", () => lifecycle.abort());
+    // Keep the Drive download and model response inside the router's 32-second deadline.
+    const signal = AbortSignal.any([lifecycle.signal, AbortSignal.timeout(30_000)]);
     try {
+      const image = await movementAIPhotoPart(photo, signal);
+      signal.throwIfAborted();
       const now = Date.now();
       const reservation = reserve.run(Math.floor(now / 86_400_000), Math.floor(now / 60_000), dailyLimit, minuteLimit);
       if (reservation.changes !== 1) return respond(response, 429, { error: "quota_reached" });
@@ -130,11 +136,11 @@ const server = createServer({ headersTimeout: 8_000, requestTimeout: 10_000, con
           { role: "system", content: prompt },
           { role: "user", content: [
             { type: "text", text: JSON.stringify({ productDetails: body.details }) },
-            { type: "image_url", image_url: { url: photo } },
+            image,
           ] },
         ] }),
         redirect: "error",
-        signal: AbortSignal.timeout(27_000),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(27_000)]),
       });
       if (!upstream.ok) {
         console.warn(JSON.stringify({ event: "product_name_gateway_error", status: upstream.status }));
@@ -148,6 +154,12 @@ const server = createServer({ headersTimeout: 8_000, requestTimeout: 10_000, con
       }
       return respond(response, 200, { suggestion, source: "stock-name-bridge", challenge, usedPhoto: true });
     } catch (error) {
+      if (lifecycle.signal.aborted) return;
+      if (error instanceof MovementAIPhotoError) {
+        const status = error.code === "photo_download_timeout" ? 504 : error.code === "photo_download_failed" ? 502 : 422;
+        console.warn(JSON.stringify({ event: "product_name_photo_error", code: error.code }));
+        return respond(response, status, { error: error.code });
+      }
       console.warn(JSON.stringify({ event: "product_name_connector_error", timeout: error?.name === "TimeoutError" }));
       return respond(response, error?.name === "TimeoutError" ? 504 : 502, { error: "suggestion_unavailable" });
     } finally {
