@@ -1,10 +1,10 @@
 import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { isAbsolute } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { MovementAIPhotoError, movementAIPhotoPart, movementAIPhotoSource, orderSearchUploadSource } from "./movement-ai-photos.mjs";
-import { createOrderPhotoCatalog, orderCatalogMatches, orderCatalogSheetsPerCall } from "./order-photo-catalog.mjs";
+import { createPhotoCatalog, orderCatalogMatches, orderCatalogSheetsPerCall } from "./order-photo-catalog.mjs";
 const tokenText = /^[a-f0-9]{64}$/;
 const id = /^[1-9][0-9]{0,18}$/;
 const port = setting("AI_MOVEMENT_BRIDGE_PORT", "STOCK_MOVEMENT_AI_PORT", 8792, 65535);
@@ -34,10 +34,15 @@ const prompts = {
   clues: common + ' Return {"code":"","terms":[]} with an exact visible SKU only if clearly readable, otherwise empty code, and up to eight short identifying terms in Thai or English. If the photo is poor, do not guess.',
   rank: common + ' Compare the first image (staff request) against each labeled candidate photo. Return {"ids":[]} containing at most three supplied IDs in best-first order. Keep only plausible matches. If none match or variants are indistinguishable, return an empty list. Never invent IDs.',
 };
-const readOrderCatalog = environment === "production"
-  ? createOrderPhotoCatalog((process.env.AI_ORDER_PHOTO_SHEET_TOOL ?? process.env.STOCK_ORDER_PHOTO_SHEET_TOOL), (process.env.AI_ORDER_PHOTO_CATALOG_PATH ?? process.env.STOCK_ORDER_PHOTO_CATALOG_PATH))
-  : undefined;
+const sheetTool = process.env.AI_ORDER_PHOTO_SHEET_TOOL ?? process.env.STOCK_ORDER_PHOTO_SHEET_TOOL;
+const orderCatalogPath = process.env.AI_ORDER_PHOTO_CATALOG_PATH ?? process.env.STOCK_ORDER_PHOTO_CATALOG_PATH;
+const productCatalogPath = orderCatalogPath && isAbsolute(orderCatalogPath)
+  ? join(dirname(orderCatalogPath), "movement-product-photos.json") : undefined;
+const readOrderCatalog = environment === "production" ? createPhotoCatalog(sheetTool, orderCatalogPath) : undefined;
+const readProductCatalog = environment === "production" && productCatalogPath !== orderCatalogPath
+  ? createPhotoCatalog(sheetTool, productCatalogPath, "products") : undefined;
 const orderCatalogPrompt = common + ' The first image is the uploaded order photo. Each remaining image is a sheet of saved item photos with a numeric ID printed below each tile. Examine every tile. Compare garment type, cut, pattern, trim, and details. Allow differences in lighting, crop, color variants, and partial occlusion when distinctive features agree. Return {"ids":[]} with up to 12 plausible tile IDs as strings in best-first order. Use only IDs printed below the sheet photos. Return an empty list if nothing is plausible.';
+const productCatalogPrompt = common + ' The first image is the movement photo. The remaining images are sheets of Product Master reference photos with a numeric ID below each tile. Examine every tile. Prefer the same reference photo or the same product design and variant. Compare shape, stripe spacing, pattern, neckline, sleeve, trim, label, and other distinctive details. Account for lighting, crop, angle and background. Keep plausible candidates when variants are close, prioritizing the closest color and details. Return {"ids":[]} with at most 12 printed tile IDs as strings in best-first order. Return an empty list if every tile is implausible.';
 let running = false;
 createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsCheckingInterval: 1000 }, async (req, res) => {
   const orderSearch = req.url === "/order-photo-search";
@@ -47,7 +52,7 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
   const challenge = req.headers["x-stock-movement-ai-challenge"];
   if (typeof challenge !== "string" || !/^[a-f0-9]{32}$/.test(challenge)) return reply(res, 400, { error: "invalid_challenge" });
   if (req.headers["content-type"] !== "application/json") return reply(res, 415, { error: "expected_json" });
-  let input, photos, catalogUpload;
+  let input, photos, catalogPhoto;
   try {
     const chunks = [];
     let bytes = 0;
@@ -59,9 +64,12 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
     input = JSON.parse(Buffer.concat(chunks, bytes).toString("utf8"));
     if (orderSearch && input?.phase === "catalog") {
       if (Object.keys(input).length !== 2) throw new Error();
-      catalogUpload = orderSearchUploadSource(input.photo);
+      catalogPhoto = orderSearchUploadSource(input.photo);
+    } else if (!orderSearch && input?.phase === "product-catalog" && environment === "production") {
+      if (Object.keys(input).length !== 2) throw new Error();
+      catalogPhoto = movementAIPhotoSource(input.photo, 800, environment);
     } else if (input?.phase !== "clues" && input?.phase !== "rank") throw new Error();
-    if (!catalogUpload) {
+    if (!catalogPhoto) {
       const photo = orderSearch ? orderSearchUploadSource(input.photo) : movementAIPhotoSource(input.photo, 800, environment);
       photos = [{ source: photo, text: orderSearch ? "Uploaded product photo" : "Staff request photo", photoKind: "movement" }];
       if (input.phase === "clues") {
@@ -87,21 +95,24 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
   const lifecycle = new AbortController();
   res.once("close", () => lifecycle.abort());
   try {
-    if (catalogUpload) {
-      const catalog = await readOrderCatalog?.().catch(() => undefined);
+    if (catalogPhoto) {
+      const readCatalog = orderSearch ? readOrderCatalog : readProductCatalog;
+      const catalog = await readCatalog?.().catch(() => undefined);
       if (!catalog) return fail(503, "catalog_unavailable");
-      if (!catalog.sheets.length) return reply(res, 200, { ...context, value: { references: [], unavailablePhotos: 0 } });
+      if (!catalog.sheets.length) return reply(res, 200, { ...context, value: {
+        references: [], unavailablePhotos: 0, ...(orderSearch ? {} : { calls: 0 }),
+      } });
       const batches = [];
       for (let first = 0; first < catalog.sheets.length; first += orderCatalogSheetsPerCall) {
         batches.push(catalog.sheets.slice(first, first + orderCatalogSheetsPerCall));
       }
       if (batches.length > availableCalls()) return fail(429, "quota_reached");
-      const upload = await movementAIPhotoPart(catalogUpload, lifecycle.signal);
+      const upload = await movementAIPhotoPart(catalogPhoto, lifecycle.signal);
       const results = await Promise.all(batches.map(async sheets => {
-        const images = [{ type: "text", text: "Uploaded order item photo" }, upload];
+        const images = [{ type: "text", text: orderSearch ? "Uploaded order item photo" : "Saved movement photo" }, upload];
         for (const sheet of sheets) images.push({ type: "image_url", image_url: { url: sheet.photo } });
-        const result = await askOpenClaw(images, orderCatalogPrompt, "catalog", lifecycle.signal);
-        return orderCatalogMatches(result.content, sheets);
+        const result = await askOpenClaw(images, orderSearch ? orderCatalogPrompt : productCatalogPrompt, input.phase, lifecycle.signal);
+        return { urls: orderCatalogMatches(result.content, sheets), usage: result.usage };
       }));
       const references = new Map();
       const byUrl = new Map();
@@ -109,13 +120,20 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
         if (!byUrl.has(reference.imageUrl)) byUrl.set(reference.imageUrl, []);
         byUrl.get(reference.imageUrl).push(reference);
       }
-      const ranked = results.flatMap(urls => urls.map((url, rank) => ({ url, rank }))).sort((a, b) => a.rank - b.rank);
+      const ranked = results.flatMap(({ urls }) => urls.map((url, rank) => ({ url, rank }))).sort((a, b) => a.rank - b.rank);
       for (const { url } of ranked) {
         for (const reference of byUrl.get(url) ?? []) {
-          if (!references.has(reference.orderId) && references.size < 12) references.set(reference.orderId, reference);
+          const key = orderSearch ? reference.orderId : reference.productId;
+          if (!references.has(key) && references.size < 12) references.set(key, reference);
         }
       }
-      return reply(res, 200, { ...context, value: { references: [...references.values()], unavailablePhotos: catalog.unavailable } });
+      const value = { references: [...references.values()], unavailablePhotos: catalog.unavailable };
+      if (orderSearch) return reply(res, 200, { ...context, value });
+      const totalUsage = results.every(result => result.usage) ? {
+        inputTokens: results.reduce((total, { usage }) => total + usage.inputTokens, 0),
+        outputTokens: results.reduce((total, { usage }) => total + usage.outputTokens, 0),
+      } : null;
+      return reply(res, 200, { ...context, value: { ...value, calls: batches.length }, usage: totalUsage });
     }
     // Avoid Drive traffic if the worker has already exhausted its quota.
     if (availableCalls() === 0) return fail(429, "quota_reached");
@@ -141,6 +159,10 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
     return reply(res, 200, { ...context, value, usage: result.usage });
   } catch (error) {
     if (lifecycle.signal.aborted) return;
+    if (error instanceof MovementAIPhotoError) {
+      const code = error.code;
+      return fail(code === "photo_download_timeout" ? 504 : code === "photo_download_failed" ? 502 : 422, code, { photoKind: "movement" });
+    }
     if (error instanceof GatewayFailure) return fail(error.status, error.code, error.detail);
     console.warn(JSON.stringify({ event: "movement_ai_engine_error", phase: input.phase, code: "engine_response_invalid" }));
     return fail(502, "engine_response_invalid");

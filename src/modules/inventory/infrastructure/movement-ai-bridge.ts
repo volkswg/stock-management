@@ -65,7 +65,7 @@ export class MovementAIServiceError extends Error {
   ) { super(message); }
 }
 
-type BridgeInput = { phase: "clues" | "catalog"; photo: string } | {
+type BridgeInput = { phase: "clues" | "catalog" | "product-catalog"; photo: string } | {
   phase: "rank";
   photo: string;
   candidates: { id: string; label: string; photo: string }[];
@@ -74,7 +74,7 @@ type BridgeError = { error?: unknown; photoKind?: unknown; engineHttpStatus?: un
 
 function bridgeFailure(data: BridgeError, phase: BridgeInput["phase"]) {
   const photo = data.photoKind === "reference" ? "a Product Master reference photo" : "the movement photo";
-  const step = phase === "rank" ? "comparing the product photos" : "reading the movement photo";
+  const step = phase === "rank" || phase === "product-catalog" ? "comparing the product photos" : "reading the movement photo";
   const http = typeof data.engineHttpStatus === "number" && Number.isInteger(data.engineHttpStatus) &&
     data.engineHttpStatus >= 400 && data.engineHttpStatus <= 599 ? data.engineHttpStatus : undefined;
   const fromPhoto = (message: string, status: number, code: string) =>
@@ -110,7 +110,8 @@ function bridgeFailure(data: BridgeError, phase: BridgeInput["phase"]) {
     case "quota_reached":
       return fromBridge("The movement AI call limit was reached. Search manually or try again later.", 429, data.error);
     case "catalog_unavailable":
-      return fromBridge("The saved order photos are being prepared. Try again in a moment.", 503, data.error);
+      return fromBridge(phase === "product-catalog" ? "The Product Master photo index is being prepared. Try again in a moment."
+        : "The saved order photos are being prepared. Try again in a moment.", 503, data.error);
     case "capacity_reached":
       return fromBridge("The movement AI bridge is processing another suggestion. Try again in a moment or search manually.", 429, data.error);
     default:
@@ -168,6 +169,26 @@ export async function rankMovementAICandidates(connection: Connection, photo: st
 }
 
 export type OrderPhotoReference = { orderId: string; itemId: string; imageUrl: string };
+
+export type ProductPhotoReference = { productId: string; imageUrl: string };
+
+export async function searchMovementProductPhotos(connection: Connection, photo: string, signal: AbortSignal) {
+  const { value, usage } = await request(connection, { phase: "product-catalog", photo }, signal);
+  const result = value as { references?: unknown; unavailablePhotos?: unknown; calls?: unknown } | null;
+  const validId = (id: unknown) => typeof id === "string" && /^[1-9][0-9]{0,18}$/.test(id) &&
+    (id.length < 19 || id <= "9223372036854775807");
+  if (!Array.isArray(result?.references) || result.references.length > 12 || !result.references.every(row => validId(row?.productId) &&
+      typeof row.imageUrl === "string" && row.imageUrl.length > 0 && row.imageUrl.length <= 2048) ||
+      new Set(result.references.map(row => row.productId)).size !== result.references.length ||
+      typeof result.unavailablePhotos !== "number" || !Number.isSafeInteger(result.unavailablePhotos) || result.unavailablePhotos < 0 ||
+      typeof result.calls !== "number" || !Number.isSafeInteger(result.calls) || result.calls < 0 || result.calls > 30 ||
+      (result.calls === 0 && result.references.length > 0)) throw bridgeFailure({}, "product-catalog");
+  return {
+    references: result.references.map(({ productId, imageUrl }): ProductPhotoReference => ({ productId, imageUrl })),
+    unavailablePhotos: result.unavailablePhotos,
+    usage: { calls: result.calls, inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null },
+  };
+}
 
 export async function searchOrderPhotoCatalog(connection: Connection, photo: string, signal: AbortSignal) {
   const { value } = await request(connection, { phase: "catalog", photo }, signal);
