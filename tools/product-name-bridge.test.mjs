@@ -14,7 +14,7 @@ async function listen(server) {
   return server.address().port;
 }
 
-test("the bridge sends the saved Drive photo inline and persists its naming quota", { timeout: 15_000 }, async () => {
+test("the bridge selects the naming agent, sends the saved photo inline and persists its quota", { timeout: 15_000 }, async () => {
   const work = await mkdtemp(join(tmpdir(), "stock-name-bridge-"));
   const bridgeToken = "a".repeat(64);
   const gatewayToken = "b".repeat(64);
@@ -22,7 +22,13 @@ test("the bridge sends the saved Drive photo inline and persists its naming quot
   const gateway = createServer(async (request, response) => {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
-    calls.push({ path: request.url, auth: request.headers.authorization, body: JSON.parse(Buffer.concat(chunks)) });
+    const body = JSON.parse(Buffer.concat(chunks));
+    calls.push({ path: request.url, auth: request.headers.authorization, body });
+    if (body.model !== "openclaw/main") {
+      response.writeHead(400, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ error: { message: "Select an agent explicitly." } }));
+      return;
+    }
     response.writeHead(200, { "Content-Type": "application/json" });
     response.end(JSON.stringify({ choices: [{ message: { content: "บัวรดน้ำสีแดง" } }] }));
   });

@@ -99,7 +99,9 @@ bridge uses its own connector token and quota database. The OpenClaw gateway
 and dashboard stay on loopback.
 
 The naming bridge downloads the saved Drive thumbnail using the same bounded
-photo loader as Movement and sends the image bytes to OpenClaw. Install
+photo loader as Movement and sends the image bytes to the `main` OpenClaw
+agent. The production gateway has more than one agent and requires an explicit
+agent in naming requests. Install
 `tools/product-name-bridge.mjs` and `tools/movement-ai-photos.mjs` together.
 An unsuccessful Drive download does not use a naming model-call slot.
 
