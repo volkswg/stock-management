@@ -21,6 +21,17 @@
           "before": ""
         }
       ]
+    },
+    "tests/native-postgres/product-master-page.test.mjs": {
+      "beforeSha256": "a345bb5aef62173a31f41c366894632fbbdc8625e028444458b5f1ac5bd9bfa1",
+      "afterSha256": "769b53e820ebe10bb1bf9a100b13ace29952b6ba983e73b19bae13c8aaa3bc61",
+      "inverse": [
+        {
+          "start": 31,
+          "count": 74,
+          "before": ""
+        }
+      ]
     }
   }
 }
