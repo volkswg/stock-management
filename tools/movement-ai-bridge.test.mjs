@@ -82,11 +82,22 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     await writeFile(env.AI_MOVEMENT_GATEWAY_TOKEN_FILE, gatewayKey, { mode: 0o600 });
     await writeFile(join(temp, "fake-drive.mjs"), `
       const original = globalThis.fetch;
+      const timeout = AbortSignal.timeout.bind(AbortSignal);
+      let engineTimeout;
+      AbortSignal.timeout = duration => {
+        if (duration >= 22_000) engineTimeout = duration;
+        return timeout(duration);
+      };
       let retryCount=0;
       const png=Uint8Array.from([137,80,78,71,13,10,26,10,0]);
       globalThis.fetch=(input,init)=>{
         const url=new URL(input);
-        if(url.origin===${JSON.stringify("http://127.0.0.1:"+gateway)})return original(input,init);
+        if(url.origin===${JSON.stringify("http://127.0.0.1:"+gateway)}) {
+          const request=JSON.parse(init.body);
+          const productCatalog=request.messages[0].content.includes("Product Master reference photos");
+          if(engineTimeout !== (productCatalog ? 40_000 : 22_000)) throw new Error("Unexpected model deadline");
+          return original(input,init);
+        }
         if(url.origin!=="https://drive.google.com")throw new Error("No real network in the bridge test");
         const name=url.searchParams.get("id");
         if(name==="Unavailable")return Promise.reject(new DOMException("Synthetic timeout","TimeoutError"));

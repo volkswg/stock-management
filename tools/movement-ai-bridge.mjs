@@ -197,7 +197,8 @@ async function askOpenClaw(images, prompt, { phase, signal, orderSearch }) {
   if (reserve.run(Math.floor(started / 86_400_000), Math.floor(started / 60_000), daily, minute).changes !== 1) {
     throw new GatewayFailure(429, "quota_reached");
   }
-  const timeout = AbortSignal.timeout(22_000);
+  // The router leaves time for the Drive download before a High-reasoning catalog call.
+  const timeout = AbortSignal.timeout(phase === "product-catalog" ? 40_000 : 22_000);
   const movementIdentification = environment === "production" && !orderSearch;
   let response;
   try {
@@ -215,7 +216,7 @@ async function askOpenClaw(images, prompt, { phase, signal, orderSearch }) {
   } catch {
     signal.throwIfAborted();
     const code = timeout.aborted ? "engine_timeout" : "engine_unreachable";
-    console.warn(JSON.stringify({ event: "movement_ai_engine_error", phase, code }));
+    console.warn(JSON.stringify({ event: "movement_ai_engine_error", phase, code, elapsedMs: Date.now() - started }));
     throw new GatewayFailure(timeout.aborted ? 504 : 502, code);
   }
   if (!response.ok) {
