@@ -13,7 +13,7 @@ function reject(response, status, error) {
 export function createSharedAiRouter({ namingPort = 8791, movementPort = 8793 } = {}) {
   const routes = new Map([
     ["/product-drafts/live", { port: namingPort, limit: 4096, challenge: "x-stock-name-challenge" }],
-    ["/movement-suggestions", { port: movementPort, limit: 16384, challenge: "x-stock-movement-ai-challenge" }],
+    ["/movement-suggestions", { port: movementPort, limit: 16384, challenge: "x-stock-movement-ai-challenge", timeout: 53_000 }],
     ["/order-photo-search", { port: movementPort, limit: 720000, challenge: "x-stock-movement-ai-challenge" }],
   ]);
 
@@ -56,7 +56,7 @@ export function createSharedAiRouter({ namingPort = 8791, movementPort = 8793 } 
       method: "POST",
       path: incoming.url,
       headers,
-      timeout: 32_000,
+      timeout: route.timeout ?? 32_000,
     }, (reply) => {
       if (response.destroyed) {
         reply.destroy();

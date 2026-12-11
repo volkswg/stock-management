@@ -101,15 +101,23 @@ test('movement and order catalog requests retain their paths, authentication and
   assert.deepEqual(calls, [`${host}/movement-suggestions`, `${host}/order-photo-search`, `${host}/order-photo-search`]);
 });
 
-test('the Product Master bridge response preserves model usage and rejects invalid product IDs', async t => {
+test('the Product Master bridge has a longer deadline, preserves usage and rejects invalid product IDs', async t => {
   const { searchMovementProductPhotos } = require('../../src/modules/inventory/infrastructure/movement-ai-bridge.ts');
   const connection = { origin: 'https://inventra.example.com', token: 'a'.repeat(64), environment: 'production',
     endpoint: new URL('https://bridge.example.com/movement-suggestions') };
   let productId = '9223372036854775807';
+  let routerTimeout = false;
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const deadlines = [];
+  t.mock.method(AbortSignal, 'timeout', duration => {
+    deadlines.push(duration);
+    return timeout(duration);
+  });
   const imageUrl = 'https://drive.google.com/file/d/Match/view';
   t.mock.method(global, 'fetch', async (url, options) => {
     assert.equal(url, connection.endpoint);
     assert.deepEqual(JSON.parse(options.body), { phase: 'product-catalog', photo: 'synthetic' });
+    if (routerTimeout) return Response.json({ error: 'unavailable' }, { status: 504 });
     return Response.json({ phase: 'product-catalog', source: 'stock-movement-bridge', usage,
       challenge: options.headers['X-Stock-Movement-AI-Challenge'],
       value: { references: [{ productId, imageUrl }], calls: 2, unavailablePhotos: 1 } });
@@ -118,6 +126,9 @@ test('the Product Master bridge response preserves model usage and rejects inval
   assert.deepEqual(await search(), { references: [{ productId, imageUrl }], unavailablePhotos: 1, usage: { calls: 2, ...usage } });
   productId = '9223372036854775808';
   await assert.rejects(search(), { code: 'bridge_unavailable' });
+  routerTimeout = true;
+  await assert.rejects(search(), { status: 504, code: 'bridge_timeout', errorSource: 'ai_bridge' });
+  assert.deepEqual(deadlines, [55_000, 55_000, 55_000]);
 });
 
 test('production bridge is opt-in, origin-bound, separate from preview and product naming, and rejects fixture photos',()=>{

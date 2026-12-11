@@ -4,7 +4,7 @@ import { movementAIIdsAllowed } from "@/modules/inventory/movement-ai-contracts"
 import { MovementAICapacityExceeded, movementAIConnection, MovementAIServiceError, MovementAIUnavailable, runMovementAI } from "@/modules/inventory/movement-ai-server";
 
 export const runtime = "nodejs";
-export const maxDuration = 45;
+export const maxDuration = 60;
 const headers = { "Cache-Control": "no-store" };
 type Context = { params: Promise<{ id: string; itemId: string }> };
 

@@ -120,8 +120,9 @@ function bridgeFailure(data: BridgeError, phase: BridgeInput["phase"]) {
 }
 
 async function request(connection: Connection, body: BridgeInput, signal: AbortSignal): Promise<{ value: unknown; usage: Usage }> {
+  const productCatalog = connection.environment === "production" && body.phase === "product-catalog";
   const { challenge, deadline, post } = createOpenClawBridgeRequest(connection, {
-    challengeHeader: "X-Stock-Movement-AI-Challenge", signal, timeoutMs: 34_000,
+    challengeHeader: "X-Stock-Movement-AI-Challenge", signal, timeoutMs: productCatalog ? 55_000 : 34_000,
   });
   const bridgeError = (message: string, status: number, code: string) =>
     new MovementAIServiceError(message, status, code, "ai_bridge", body.phase);
@@ -138,6 +139,9 @@ async function request(connection: Connection, body: BridgeInput, signal: AbortS
   if (!response.ok) {
     if (valid) throw bridgeFailure(data, body.phase);
     if (response.status === 429) throw new MovementAICapacityExceeded();
+    if (productCatalog && response.status === 504) {
+      throw bridgeError("The movement AI bridge did not answer in time. You can still search manually.", 504, "bridge_timeout");
+    }
     throw bridgeError(`The movement AI bridge returned HTTP ${response.status}. You can still search manually.`, 502, "bridge_http_error");
   }
   if (!valid) throw bridgeError("The movement AI bridge returned an unverified response. Nothing was linked.", 502, "bridge_response_invalid");

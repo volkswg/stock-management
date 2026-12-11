@@ -37,8 +37,8 @@ export async function runMovementAI(connection: Connection, master: string, item
     return { ...result, reused: true as const, usage: { calls: 0, inputTokens: 0, outputTokens: 0 } };
   }
   // Do not hold a database transaction or a writer lock during model work.
-  const signal = AbortSignal.timeout(41_000);
   const production = connection.environment === "production";
+  const signal = AbortSignal.timeout(production ? 57_000 : 41_000);
   const work = (async () => {
     const result = await suggestMovementProduct({
       photo,

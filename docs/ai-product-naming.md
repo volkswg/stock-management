@@ -262,7 +262,13 @@ openclaw --profile stock-prod config set --batch-json '[
 
 Confirm both agents are listed and the local gateway is ready before switching
 the Movement worker. Its higher output budget includes reasoning tokens. Each
-attempt still uses one model-call slot, and the existing deadline and quotas apply.
+attempt still uses one model-call slot.
+
+Production Product Master photo comparison allows up to 40 seconds per OpenClaw
+call. The Mac tunnel router allows 53 seconds for the Movement route, including
+photo preparation. Vercel allows 55 seconds for the remote comparison and
+57 seconds for the full search within a 60-second function limit. Update the Mac
+worker and tunnel router together with the Vercel app when changing these limits.
 
 ### Movement AI download and engine failures
 
