@@ -224,9 +224,11 @@ hostname. Use a distinct connector token for each environment and feature.
 
 Run a separate Mac sidecar with `AI_MOVEMENT_ENVIRONMENT=production` and
 its own persistent quota database. Keep the daily cap at 30 **model calls**
-unless reviewed separately. A matching saved reference image can suggest active
-products without a model call. Otherwise OpenClaw compares the movement photo
-with the indexed Product Master reference photos from every catalogue page.
+unless reviewed separately. Exact saved-photo matches come first. If there are
+fewer than three, OpenClaw compares the movement photo with the indexed Product
+Master reference photos from every catalogue page. It scores candidates on the
+same scale across batches, and Inventra shows the three strongest plausible
+matches when available.
 The existing text and SKU lookup is available after a visual miss. The result
 shows if some indexed photos were unavailable. All visual batches must fit the
 remaining model quota before the worker starts the search.
@@ -248,22 +250,28 @@ and keep LINE running. Before activation, verify preview/production route
 separation, rejected requests, the source binding and the exact app rollback.
 Do not verify by sending live photos to the model.
 
-### Movement thinking level
+### Movement model and thinking level
 
 Production Movement requests target the `inventra-movement` OpenClaw agent.
-Set that agent's `thinkingDefault` to `high` before switching the Mac worker.
-The agent inherits the profile's model and shared provider authentication.
-Product naming and order photo search still use the profile's default agent.
+Set that agent's model to `openai/gpt-6.2-sol` and `thinkingDefault` to
+`high` before switching the Mac worker. The agent inherits the profile's
+shared provider authentication.
 
-On the Mac, verify that `main` is the current default and that the
-`inventra-movement` agent ID is available. Use the existing `stock-prod` profile
-and the same state and config path as its gateway. Preview the setting change
-with `--dry-run`, then apply these settings together.
+For an existing Movement agent, use the `stock-prod` profile and the same
+state and config path as its gateway. Validate the model override with
+`--dry-run` before applying it.
+
+```sh
+openclaw --profile stock-prod config set agents.entries.inventra-movement.model openai/gpt-6.2-sol
+```
+
+For a new setup, verify that `main` is the current default and that the
+`inventra-movement` ID is available before creating the agent.
 
 ```sh
 openclaw --profile stock-prod config set --batch-json '[
   {"path":"agents.entries.main.default","value":true},
-  {"path":"agents.entries.inventra-movement","value":{"name":"Inventra Movement","thinkingDefault":"high"}}
+  {"path":"agents.entries.inventra-movement","value":{"name":"Inventra Movement","model":"openai/gpt-6.2-sol","thinkingDefault":"high"}}
 ]'
 ```
 

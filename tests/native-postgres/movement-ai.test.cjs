@@ -36,14 +36,35 @@ test('no clear match never auto-selects a candidate and does not invent usage', 
   assert.deepEqual(result, { suggestions: [], usage: { calls: 2, inputTokens: null, outputTokens: null } });
 });
 
-test('the same saved media suggests all matching variants without using OpenClaw', async () => {
-  const samePhoto = ['13', '19'].map(id => ({ id, productCode: id, productName: 'Chair', variant: id, imageUrl: '/sample' }));
+test('three matching saved references fill the shortlist without using OpenClaw', async () => {
+  const samePhoto = ['13', '19', '27'].map(id => ({ id, productCode: id, productName: 'Chair', variant: id, imageUrl: '/sample' }));
   const noModel = async () => assert.fail('A saved-media match needs no model call');
   const result = await suggestMovementProduct({
     photo: 'shared-media', findSamePhoto: async () => samePhoto,
     searchPhotos: noModel, extract: noModel, find: noModel, compare: noModel,
   });
   assert.deepEqual(result, { suggestions: samePhoto, usage: { calls: 0, inputTokens: 0, outputTokens: 0 } });
+});
+
+test('saved reference matches lead a shortlist that is filled in visual confidence order', async () => {
+  const samePhoto = chair('13');
+  const noTextSearch = async () => assert.fail('A visual match needs no text shortlist');
+  const result = await suggestMovementProduct({ photo: 'shared-media', findSamePhoto: async () => [samePhoto],
+    searchPhotos: async (photo, hasSavedMatch) => {
+      assert.equal(photo, 'shared-media');
+      assert.equal(hasSavedMatch, true);
+      return { suggestions: [chair('19'), chair('13'), chair('21')], usage: { calls: 2, ...usage } };
+    }, extract: noTextSearch, find: noTextSearch, compare: noTextSearch });
+  assert.deepEqual(result.suggestions.map(row => row.id), ['13', '19', '21']);
+  assert.deepEqual(result.usage, { calls: 2, ...usage });
+});
+
+test('an unavailable visual search preserves a saved match and reports the incomplete shortlist', async () => {
+  const result = await suggestMovementProduct({ photo: 'shared-media', findSamePhoto: async () => [chair('13')],
+    searchPhotos: async () => undefined, extract: async () => assert.fail('No search after a saved match'),
+    find: async () => [], compare: async () => ({ value: [], usage: null }) });
+  assert.deepEqual(result.suggestions.map(row => row.id), ['13']);
+  assert.equal(result.additionalMatchesUnavailable, true);
 });
 
 test('a visual catalog match never depends on matching the product name or a readable SKU', async () => {

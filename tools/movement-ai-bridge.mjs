@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { MovementAIPhotoError, movementAIPhotoPart, movementAIPhotoSource, orderSearchUploadSource } from "./movement-ai-photos.mjs";
-import { createPhotoCatalog, orderCatalogMatches, orderCatalogSheetsPerCall } from "./order-photo-catalog.mjs";
+import { createPhotoCatalog, orderCatalogMatches, orderCatalogSheetsPerCall, productCatalogMatches } from "./order-photo-catalog.mjs";
 const tokenText = /^[a-f0-9]{64}$/;
 const id = /^[1-9][0-9]{0,18}$/;
 const port = setting("AI_MOVEMENT_BRIDGE_PORT", "STOCK_MOVEMENT_AI_PORT", 8792, 65535);
@@ -42,7 +42,7 @@ const readOrderCatalog = environment === "production" ? createPhotoCatalog(sheet
 const readProductCatalog = environment === "production" && productCatalogPath !== orderCatalogPath
   ? createPhotoCatalog(sheetTool, productCatalogPath, "products") : undefined;
 const orderCatalogPrompt = common + ' The first image is the uploaded order photo. Each remaining image is a sheet of saved item photos with a numeric ID printed below each tile. Examine every tile. Compare garment type, cut, pattern, trim, and details. Allow differences in lighting, crop, color variants, and partial occlusion when distinctive features agree. Return {"ids":[]} with up to 12 plausible tile IDs as strings in best-first order. Use only IDs printed below the sheet photos. Return an empty list if nothing is plausible.';
-const productCatalogPrompt = common + ' The first image is the movement photo. The remaining images are sheets of Product Master reference photos with a numeric ID below each tile. Examine every tile. Prefer the same reference photo or the same product design and variant. Compare shape, stripe spacing, pattern, neckline, sleeve, trim, label, and other distinctive details. Account for lighting, crop, angle and background. Keep plausible candidates when variants are close, prioritizing the closest color and details. Return {"ids":[]} with at most 12 printed tile IDs as strings in best-first order. Return an empty list if every tile is implausible.';
+const productCatalogPrompt = common + ' The first image is the movement photo. The remaining images are sheets of Product Master reference photos with a numeric ID below each tile. Examine every tile. Compare product type, cut, pattern, stripe spacing, neckline, sleeve, trim, color variant and legible labels. Discount differences caused by lighting, crop, angle and background. Score each possible match on the same absolute scale across sheets: 95–100 for the same reference or strongly supported same design and variant, 75–94 for a strong design match with one detail uncertain, 40–74 for a plausible alternative with visible similarities, and below 40 for an unrelated or unreadable photo. Give distinct candidates their own scores, without adjusting the scale to fit this batch. Return {"matches":[{"id":"1","score":95}]} with integer scores and only printed IDs. Include at least three plausible candidates when available, up to 12, and omit scores below 40.';
 let running = false;
 createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsCheckingInterval: 1000 }, async (req, res) => {
   const orderSearch = req.url === "/order-photo-search";
@@ -113,7 +113,10 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
         for (const sheet of sheets) images.push({ type: "image_url", image_url: { url: sheet.photo } });
         const result = await askOpenClaw(images, orderSearch ? orderCatalogPrompt : productCatalogPrompt,
           { phase: input.phase, signal: lifecycle.signal, orderSearch });
-        return { urls: orderCatalogMatches(result.content, sheets), usage: result.usage };
+        const matches = orderSearch
+          ? orderCatalogMatches(result.content, sheets).map((url, rank) => ({ url, score: -rank }))
+          : productCatalogMatches(result.content, sheets);
+        return { matches, usage: result.usage };
       }));
       const references = new Map();
       const byUrl = new Map();
@@ -121,7 +124,7 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
         if (!byUrl.has(reference.imageUrl)) byUrl.set(reference.imageUrl, []);
         byUrl.get(reference.imageUrl).push(reference);
       }
-      const ranked = results.flatMap(({ urls }) => urls.map((url, rank) => ({ url, rank }))).sort((a, b) => a.rank - b.rank);
+      const ranked = results.flatMap(({ matches }) => matches).sort((a, b) => b.score - a.score);
       for (const { url } of ranked) {
         for (const reference of byUrl.get(url) ?? []) {
           const key = orderSearch ? reference.orderId : reference.productId;

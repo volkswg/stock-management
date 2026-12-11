@@ -2,7 +2,7 @@ import "server-only";
 import { transaction } from "@/infrastructure/persistence/postgres/database";
 import { suggestMovementProduct } from "./application/suggest-movement-product";
 import { readMovementAICandidates, readMovementAIPhoto, readMovementSamePhoto, readMovementPhotoMatches } from "./infrastructure/postgres/movement-ai";
-import { movementAIConnection, movementPhotoForAI, rankMovementAICandidates, readMovementAIClues, searchMovementProductPhotos } from "./infrastructure/movement-ai-bridge";
+import { MovementAICapacityExceeded, MovementAIServiceError, movementAIConnection, movementPhotoForAI, rankMovementAICandidates, readMovementAIClues, searchMovementProductPhotos } from "./infrastructure/movement-ai-bridge";
 import type { MovementAIResult } from "./movement-ai-contracts";
 
 export { movementAIConnection, MovementAICapacityExceeded, MovementAIServiceError } from "./infrastructure/movement-ai-bridge";
@@ -43,8 +43,12 @@ export async function runMovementAI(connection: Connection, master: string, item
     const result = await suggestMovementProduct({
       photo,
       findSamePhoto: production ? () => transaction(false, () => readMovementSamePhoto(photoId)) : undefined,
-      searchPhotos: production ? async p => {
-        const visual = await searchMovementProductPhotos(connection, p, signal);
+      searchPhotos: production ? async (p, hasSavedMatch) => {
+        const visual = await searchMovementProductPhotos(connection, p, signal).catch(error => {
+          if (hasSavedMatch && (error instanceof MovementAIServiceError || error instanceof MovementAICapacityExceeded)) return;
+          throw error;
+        });
+        if (!visual) return;
         return {
           suggestions: await transaction(false, () => readMovementPhotoMatches(visual.references)),
           usage: visual.usage,
@@ -59,7 +63,7 @@ export async function runMovementAI(connection: Connection, master: string, item
     if (!latest || latest.posted || latest.photoId !== source.photoId || latest.imageUrl !== source.imageUrl) {
       throw new MovementAIUnavailable("The movement photo or transfer changed. Refresh and try again.", 409);
     }
-    cache.set(identity, { value: result, at: Date.now() });
+    if (!result.additionalMatchesUnavailable) cache.set(identity, { value: result, at: Date.now() });
     if (cache.size > 64) cache.delete(cache.keys().next().value!);
     return result;
   })();
