@@ -45,3 +45,41 @@ test('delivery filters match active items before paging, count orders once, and 
  const linked=await get('deliveryStatus=not-counted-or-short&shipmentLink=linked&status=completed');assert.deepEqual(ids(linked),['FILTER-22']);
  assert.equal((await get('deliveryStatus=short&status=in-progress')).total,0);
 });
+
+test('Orders opt into Product Master status only for active items on the page',async()=>{
+ const order='PRODUCT-LINK-TEST';
+ await owner.query(`INSERT INTO stock_operational.orders(id,status,seller) VALUES ($1,'complete','Product link fixture')`,[order]);
+ const active=(await owner.query(`INSERT INTO stock_operational.products("productName") VALUES ('Synthetic active product') RETURNING id`)).rows[0].id;
+ const archived=(await owner.query(`INSERT INTO stock_operational.products("productName","deletedAt") VALUES ('Synthetic archived product',now()) RETURNING id`)).rows[0].id;
+ const photo=(await owner.query(`INSERT INTO stock_operational.media(provider,"sourceUrl")
+  VALUES ('external_url','https://example.invalid/product-link-fixture.png') RETURNING id`)).rows[0].id;
+ await owner.query(`INSERT INTO stock_operational.order_items
+  ("orderId","productCode","quoteQuantity","deliveredQuantity","productId","imageMediaId","deletedAt") VALUES
+  ($1,'PHOTO-LINKED',4,2,$2,$4,NULL),
+  ($1,'NO-PHOTO-UNLINKED',4,4,NULL,NULL,NULL),
+  ($1,'NO-PHOTO-ARCHIVED-LINK',4,NULL,$3,NULL,NULL),
+  ($1,'DELETED-LINK',4,2,$2,NULL,now())`,[order,active,archived,photo]);
+ const headers={Authorization:`Bearer ${process.env.STOCK_STAGING_AUTH_TOKEN}`};
+ const get=async suffix=>{
+  const reply=await route.GET(new Request('https://example.invalid/api/orders'+suffix,{headers}));
+  assert.equal(reply.status,200,await reply.clone().text());
+  return reply.json();
+ };
+ const paged='?page=1&query=PRODUCT-LINK-TEST';
+ const before=await get(paged);
+ const decorated=await get(paged+'&includeProductLinkStatus=1&deliveryStatus=short');
+ assert.equal(decorated.total,1);
+ const row=decorated.orders[0];
+ assert.deepEqual(row.productImages.map(item=>[item.productCode,item.productLinked,item.deliveredQuantity]),[['PHOTO-LINKED',true,'2']]);
+ assert.deepEqual(row.productsWithoutImages.map(item=>[item.productCode,item.productLinked]).sort(),[
+  ['NO-PHOTO-ARCHIVED-LINK',true],['NO-PHOTO-UNLINKED',false],
+ ]);
+ const withoutStatus=({productLinked,...item})=>{
+  assert.equal(typeof productLinked,'boolean');
+  return item;
+ };
+ assert.deepEqual({...row,productImages:row.productImages.map(withoutStatus),productsWithoutImages:row.productsWithoutImages.map(withoutStatus)},before.orders[0]);
+ const unpaged=(await get('')).orders.find(item=>item.id===order);
+ assert.equal(Object.hasOwn(unpaged.productImages[0],'productLinked'),false);
+ assert.equal(Object.hasOwn(unpaged,'productsWithoutImages'),false);
+});

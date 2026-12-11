@@ -120,6 +120,7 @@ export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onRel
                 const comparison = compareOrderQuantities(quantity, Number(item.quoteQuantity));
                 const badge = comparison?.label ?? (quantity === null ? "Not counted" : "Counted");
                 const state = comparison?.state ?? (quantity === null ? "uncounted" : "counted");
+                const linkLabel = item.productLinked === true ? "Product linked" : item.productLinked === false ? "Product not linked" : "Product link unknown";
                 const countLabel = comparison ? `, delivered ${quantity} of ${comparison.quoted} quoted`
                   : quantity === null ? "" : `, delivered ${quantity}`;
                 return (
@@ -129,13 +130,13 @@ export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onRel
                     <button
                       type="button"
                       className={styles.productCopy}
-                      aria-label={`${title}, ${badge.toLowerCase()}${countLabel}. Edit delivery count`}
+                      aria-label={`${title}, ${badge.toLowerCase()}${countLabel}, ${linkLabel.toLowerCase()}. Edit delivery count`}
                       aria-haspopup="dialog"
                       onClick={() => setEditing({ item, title })}
                     >
                       <strong>{title}</strong>
-                      <span className={styles.deliveryLine}>
-                        <span>Delivered {quantity ?? "—"}</span><EditOutlined aria-hidden />
+                      <span className={styles.productLinkLine} data-linked={item.productLinked}>
+                        <span>{linkLabel}</span><EditOutlined aria-hidden />
                       </span>
                       <span className={styles.deliveryBadge} data-state={state}>
                         {badge}

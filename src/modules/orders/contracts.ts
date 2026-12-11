@@ -57,6 +57,7 @@ export type OrderListQuery = {
   status: "all" | "in-progress" | "completed";
   shipmentLink: "all" | "linked" | "not-linked";
   deliveryStatus?: "all" | "not-counted" | "short" | "not-counted-or-short";
+  includeProductLinkStatus?: boolean;
 };
 export type OrderListPageResult = {
   orders: OrderListItem[];
@@ -73,6 +74,8 @@ export type OrderProductImage = {
   deliveredQuantity: string;
   productCode: string;
   createdAt: string;
+  /** Only on paged Orders that request Product Master link status. */
+  productLinked?: boolean;
 };
 
 export type OrderBillImage = {
