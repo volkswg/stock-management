@@ -98,6 +98,11 @@ Run the two production bridges on the Mac with the port settings below. Each
 bridge uses its own connector token and quota database. The OpenClaw gateway
 and dashboard stay on loopback.
 
+The naming bridge downloads the saved Drive thumbnail using the same bounded
+photo loader as Movement and sends the image bytes to OpenClaw. Install
+`tools/product-name-bridge.mjs` and `tools/movement-ai-photos.mjs` together.
+An unsuccessful Drive download does not use a naming model-call slot.
+
 | Bridge | Mac port setting | Vercel Production URL |
 | --- | --- | --- |
 | Product naming | `AI_PRODUCT_NAME_BRIDGE_PORT=8791` | `AI_PRODUCT_NAME_URL=https://<tunnel-host>/product-drafts/live` |
