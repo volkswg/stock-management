@@ -184,14 +184,31 @@ async function buildSheets(tool, work, urls, fetcher) {
   return sheets;
 }
 
+function indexedPhotos(sheets) {
+  return new Map(sheets.flatMap(sheet => sheet.urls.flatMap((url, index) =>
+    url ? [[String(sheet.firstId + index), url]] : [])));
+}
+
 export function orderCatalogMatches(value, sheets) {
   if (!Array.isArray(value?.ids) || value.ids.length > 12 ||
       value.ids.some(id => typeof id !== "string" || !/^[1-9][0-9]{0,14}$/.test(id))) {
     throw Error("Invalid OpenClaw order photo result.");
   }
-  const photos = new Map(sheets.flatMap(sheet => sheet.urls.flatMap((url, index) =>
-    url ? [[String(sheet.firstId + index), url]] : [])));
+  const photos = indexedPhotos(sheets);
   return [...new Set(value.ids)].flatMap(id => photos.has(id) ? [photos.get(id)] : []);
+}
+
+export function productCatalogMatches(value, sheets) {
+  if (!Array.isArray(value?.matches) || value.matches.length > 12 ||
+      value.matches.some(match => typeof match?.id !== "string" || !/^[1-9][0-9]{0,14}$/.test(match.id) ||
+        !Number.isInteger(match.score) || match.score < 0 || match.score > 100)) {
+    throw Error("Invalid OpenClaw Product Master scores.");
+  }
+  const photos = indexedPhotos(sheets);
+  return value.matches.flatMap(({ id, score }) => {
+    const url = photos.get(id);
+    return url && score >= 40 ? [{ url, score }] : [];
+  });
 }
 
 export function createPhotoCatalog(tool, path, kind = "orders") {

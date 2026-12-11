@@ -10,6 +10,7 @@ export type MovementAIResult = {
   suggestions: MovementAISuggestion[];
   usage: { calls: number; inputTokens: number | null; outputTokens: number | null };
   unavailablePhotos?: number;
+  additionalMatchesUnavailable?: true;
   reused?: true;
 };
 

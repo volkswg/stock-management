@@ -44,9 +44,14 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
         res.end("Raw private provider content must not be forwarded");
         return;
       }
+      const productCatalog = request.messages[0].content.includes("Product Master reference photos");
       const catalog = request.messages[0].content.includes("Examine every tile");
       const partsCount = request.messages[1].content.filter(part => part.type === "image_url").length;
-      const content = catalog
+      const content = productCatalog
+        ? JSON.stringify({ matches: partsCount === 8
+          ? [{ id: "1", score: 80 }, { id: "4", score: 88 }, { id: "2", score: 95 }, { id: "3", score: 20 }, { id: "999", score: 100 }]
+          : [{ id: "8", score: 82 }] })
+        : catalog
         ? JSON.stringify({ ids: partsCount === 8 ? ["1", "999"] : ["8", "8"] })
         : upstreamCalls.length === 1
           ? JSON.stringify({ code: "", terms: ["chair"] })
@@ -222,7 +227,7 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     const matched = await post(productQuery);
     assert.equal(matched.status, 200);
     assert.deepEqual(await matched.json(), {
-      value: { references: [products[0], products[7]], unavailablePhotos: 1, calls: 2 },
+      value: { references: [products[1], products[3], products[7], products[0]], unavailablePhotos: 1, calls: 2 },
       usage: { inputTokens: 300, outputTokens: 40 }, phase: "product-catalog", challenge, source: "stock-movement-bridge",
     });
     assert.ok(upstreamCalls.every(call => call.messages[0].content.includes("Product Master reference photos")));

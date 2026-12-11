@@ -209,11 +209,13 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
                 {aiResult.unavailablePhotos ? <Typography.Text type="secondary">
                   Some Product Master photos could not be checked.
                 </Typography.Text> : null}
-                <Typography.Text type="secondary" className={styles.aiUsage} aria-live="polite">
+                {aiResult.additionalMatchesUnavailable ? <Typography.Text type="secondary" aria-live="polite">
+                  Saved photo match found. Additional suggestions are temporarily unavailable.
+                </Typography.Text> : <Typography.Text type="secondary" className={styles.aiUsage} aria-live="polite">
                   {aiResult.reused?'Reused · no AI call':
                     aiResult.usage.calls===0&&aiResult.suggestions.length?'Matched saved photo · no AI call':
                       `${aiResult.usage.calls} AI ${aiResult.usage.calls===1?'call':'calls'}${aiResult.usage.inputTokens===null?'':` · ${aiResult.usage.inputTokens} in / ${aiResult.usage.outputTokens} out tokens`}`}
-                </Typography.Text>
+                </Typography.Text>}
               </>:null}
             </div>:null}
           </>:<Alert type="info" showIcon title="Reverse the transfer to change the product."/>}

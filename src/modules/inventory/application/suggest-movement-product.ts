@@ -4,20 +4,29 @@ export type Clues = { code: string; terms: string[] };
 export type Usage = { inputTokens: number; outputTokens: number } | null;
 export type Candidate = MovementAISuggestion & { photo: string; exact: boolean };
 type Reply<T> = { value: T; usage: Usage };
+const suggestionLimit = 3;
 
 export async function suggestMovementProduct(input: {
   photo: string;
   findSamePhoto?: () => Promise<MovementAISuggestion[]>;
-  searchPhotos?: (photo: string) => Promise<MovementAIResult>;
+  searchPhotos?: (photo: string, hasSavedMatch: boolean) => Promise<MovementAIResult | undefined>;
   find: (clues: Clues) => Promise<Candidate[]>;
   extract: (photo: string) => Promise<Reply<Clues>>;
   compare: (photo: string, candidates: Candidate[]) => Promise<Reply<string[]>>;
 }): Promise<MovementAIResult> {
-  const samePhoto = await input.findSamePhoto?.();
-  if (samePhoto?.length) {
-    return { suggestions: samePhoto, usage: { calls: 0, inputTokens: 0, outputTokens: 0 } };
+  const samePhoto = await input.findSamePhoto?.() ?? [];
+  const savedMatch = { suggestions: samePhoto.slice(0, suggestionLimit), usage: { calls: 0, inputTokens: 0, outputTokens: 0 } };
+  if (samePhoto.length >= suggestionLimit) return savedMatch;
+
+  const visual = await input.searchPhotos?.(input.photo, samePhoto.length > 0);
+  if (samePhoto.length) {
+    if (!visual) return input.searchPhotos ? { ...savedMatch, additionalMatchesUnavailable: true } : savedMatch;
+    const ranked = new Map<string, MovementAISuggestion>();
+    for (const candidate of [...samePhoto, ...visual.suggestions]) {
+      if (!ranked.has(candidate.id)) ranked.set(candidate.id, candidate);
+    }
+    return { ...visual, suggestions: [...ranked.values()].slice(0, suggestionLimit) };
   }
-  const visual = await input.searchPhotos?.(input.photo);
   if (visual?.suggestions.length) return visual;
 
   const count = (usage: Usage) => ({ calls: 1, inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null });
@@ -36,7 +45,7 @@ export async function suggestMovementProduct(input: {
     selected = [...new Set(ranked.value)].flatMap(id => {
       const match = allowed.get(id);
       return match ? [match] : [];
-    }).slice(0, 3);
+    }).slice(0, suggestionLimit);
   }
   const sum = (key: "inputTokens" | "outputTokens") => usages.every(row => row[key] !== null)
     ? usages.reduce((total, row) => total + (row[key] ?? 0), 0) : null;
