@@ -147,7 +147,9 @@ orders to review.
 
 Set `order_photo_search` to `true` in `AI_FEATURE` to enable Orders photo search. The app
 derives the authenticated `/order-photo-search` route from `AI_MOVEMENT_URL`
-in production and from `AI_MOVEMENT_PREVIEW_URL` in the isolated preview. Orders and Movement share the existing tunnel,
+in production and from `AI_MOVEMENT_PREVIEW_URL` in the isolated preview.
+Production Orders photo search explicitly selects the `main` OpenClaw agent.
+Orders and Movement share the existing tunnel,
 access token, and model call quota. Each batch of up to seven sheets uses one
 model call. Every available sheet is submitted when the search fits the
 remaining quota. The app reports unavailable photos and refuses to start a

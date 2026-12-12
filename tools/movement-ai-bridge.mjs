@@ -236,16 +236,17 @@ async function askOpenClaw(images, prompt, { phase, signal, orderSearch }) {
   }
   // The router leaves time for the Drive download before a High-reasoning catalog call.
   const timeout = AbortSignal.timeout(phase === "product-catalog" ? 40_000 : phase === "movement-catalog" ? 34_000 : 22_000);
-  const movementIdentification = environment === "production" && !orderSearch;
+  const production = environment === "production";
+  const agent = orderSearch ? "main" : "inventra-movement";
   let response;
   try {
     response = await fetch(`http://127.0.0.1:${gatewayPort}/v1/chat/completions`, {
       method: "POST",
       headers: { Authorization: gatewayToken.toString(), "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: movementIdentification ? "openclaw/inventra-movement" : "openclaw",
+        model: production ? `openclaw/${agent}` : "openclaw",
         // The output budget includes reasoning tokens as well as the short JSON reply.
-        max_tokens: movementIdentification ? 4096 : 400,
+        max_tokens: production && !orderSearch ? 4096 : 400,
         messages: [{ role: "system", content: prompt }, { role: "user", content: images }],
       }),
       redirect: "error", signal: AbortSignal.any([signal, timeout]),
