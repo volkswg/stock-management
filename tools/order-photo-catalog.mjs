@@ -153,12 +153,12 @@ export async function buildMovementSearchSheets(tool, urls, signal) {
   const budget = AbortSignal.any([signal, AbortSignal.timeout(9_000)]);
   const request = { signal, budget, composeMs: 5_000 };
   try {
-    // Prepare both sheets within the same download and compositor deadlines.
+    // Prepare the sheets within the same download and compositor deadlines.
     const pending = [];
     for (let offset = 0; offset < urls.length; offset += tilesPerSheet) {
       pending.push(buildSheet(tool, work, urls.slice(offset, offset + tilesPerSheet), offset, fetch, request));
     }
-    // Wait for both tasks to stop writing before removing the temporary workspace.
+    // Wait for the sheet tasks to stop writing before removing the temporary workspace.
     return (await Promise.allSettled(pending)).flatMap(result => {
       if (result.status === "rejected") throw result.reason;
       return result.value ? [result.value] : [];

@@ -59,7 +59,7 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
     let bytes = 0;
     for await (const chunk of req.iterator({ destroyOnReturn: false })) {
       bytes += chunk.length;
-      if (bytes > (orderSearch ? 720_000 : 24_576)) return reply(res, 413, { error: "too_large" }, { Connection: "close" });
+      if (bytes > (orderSearch ? 720_000 : 49_152)) return reply(res, 413, { error: "too_large" }, { Connection: "close" });
       chunks.push(chunk);
     }
     input = JSON.parse(Buffer.concat(chunks, bytes).toString("utf8"));
@@ -72,7 +72,7 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
     } else if (!orderSearch && input?.phase === "movement-catalog" && environment === "production") {
       if (Object.keys(input).length !== 3 ||
           !Array.isArray(input.references) || input.references.length < 1 || input.references.length > 3 ||
-          !Array.isArray(input.candidates) || input.candidates.length < 1 || input.candidates.length > 50) throw new Error();
+          !Array.isArray(input.candidates) || input.candidates.length < 1 || input.candidates.length > 100) throw new Error();
       const references = input.references.map((photo, index) => movementAIPhotoSource(photo, index ? 400 : 800, environment));
       for (const photo of input.candidates) movementAIPhotoSource(photo, 240, environment);
       movementSearch = { references, candidates: input.candidates };

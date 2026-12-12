@@ -17,7 +17,7 @@ export type MovementAIResult = {
 export const movementAIFixtureId = /^UAT-TRANSFER-AI-[A-Z0-9-]{1,70}$/;
 export const movementAIFixturePhoto = /^\/assets\/movement-ai-uat\/(chair-red|chair-blue|desk|red-label|unlisted|unclear)\.png$/;
 export const movementAIMaxCandidates = 5;
-export const productMovementPageSize = 50;
+export const productMovementPageSize = 100;
 
 export type ProductMovementCandidate = {
   itemId: string;
