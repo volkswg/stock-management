@@ -171,9 +171,9 @@ test('Product Master scans unlinked items by cursor and reuses confirmed angles 
  await owner.query(`INSERT INTO stock_operational.movement_details(id,"movementMasterId","shopId","shopName","fromLocationId","fromLocation",
   "toLocationId","toLocation",quantity,status,"productImageMediaId","createdAt","updatedAt")
   SELECT $1||lpad(number::text,2,'0'),$2,sample."shopId",sample."shopName",sample."fromLocationId",sample."fromLocation",
-   sample."toLocationId",sample."toLocation",1,'created',
+   sample."toLocationId",sample."toLocation",CASE WHEN number=51 THEN 12.50 ELSE 1 END,'created',
    stock_operational.media_ref_for_url_v1('https://drive.google.com/file/d/ReverseAngle'||number||'/view'),now(),now()
-  FROM stock_operational.movement_details sample CROSS JOIN generate_series(1,29) AS sequence(number) WHERE sample.id=$3`,
+  FROM stock_operational.movement_details sample CROSS JOIN generate_series(1,51) AS sequence(number) WHERE sample.id=$3`,
   [prefix,movement,ids('A')]);
  const connection={endpoint:new URL('https://synthetic.trycloudflare.com/movement-suggestions'),environment:'production',
   origin:'https://inventra.example.com',token:'b'.repeat(64)};
@@ -189,28 +189,29 @@ test('Product Master scans unlinked items by cursor and reuses confirmed angles 
  const search=before=>runProductMovementSearch(connection,product.id,before,new AbortController().signal);
  const before=(await owner.query('SELECT value::text FROM stock_operational.revision')).rows[0];
  const first=await search(null);
- assert.deepEqual(first.matches.map(match=>match.itemId),[item(29)]);
- assert.equal(first.scanned,28);
+ assert.deepEqual(first.matches.map(match=>[match.itemId,match.quantity]),[[item(51),'12.5']]);
+ assert.equal(first.scanned,50);
+ assert.equal(lastPayload.candidates.length,50);
  assert.equal(first.nextBefore,item(2));
  assert.deepEqual(lastPayload.references,['https://drive.google.com/thumbnail?id=ReverseAngle0&sz=w800']);
  assert.deepEqual((await owner.query('SELECT value::text FROM stock_operational.revision')).rows[0],before);
 
  // A confirmed link is already stored on the movement row. Reuse that photo
  // in the next search without copying the media or touching the stock journal.
- await owner.query('UPDATE stock_operational.movement_details SET "productId"=$1::bigint WHERE id=$2',[product.id,item(29)]);
+ await owner.query('UPDATE stock_operational.movement_details SET "productId"=$1::bigint WHERE id=$2',[product.id,item(51)]);
  const next=await search(first.nextBefore);
  assert.ok(next.matches.some(match=>match.itemId===item(1)));
  assert.deepEqual(lastPayload.references,[
   'https://drive.google.com/thumbnail?id=ReverseAngle0&sz=w800',
-  'https://drive.google.com/thumbnail?id=ReverseAngle29&sz=w400',
+  'https://drive.google.com/thumbnail?id=ReverseAngle51&sz=w400',
  ]);
- assert.ok(!lastPayload.candidates.some(photo=>photo.includes('ReverseAngle29&')));
+ assert.ok(!lastPayload.candidates.some(photo=>photo.includes('ReverseAngle51&')));
 
- stale=item(28);
+ stale=item(50);
  const changed=await search(null);
  assert.ok(!changed.matches.some(match=>match.itemId===stale),'A link made during model work invalidates the suggestion');
  stale=undefined;
- await owner.query('UPDATE stock_operational.movement_details SET "productId"=NULL WHERE id=$1',[item(29)]);
+ await owner.query('UPDATE stock_operational.movement_details SET "productId"=NULL WHERE id=$1',[item(51)]);
  await search(first.nextBefore);
- assert.ok(!lastPayload.references.some(photo=>photo.includes('ReverseAngle29&')),'Unlinking removes the reference angle');
+ assert.ok(!lastPayload.references.some(photo=>photo.includes('ReverseAngle51&')),'Unlinking removes the reference angle');
 });

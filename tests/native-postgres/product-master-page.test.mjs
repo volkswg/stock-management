@@ -44,7 +44,7 @@ function movementMatches(overrides={}) {
  const calls=[];
  const photo='https://drive.google.com/file/d/MovementPhoto/view';
  const match={movementId:'MATCH-MOVE',itemId:'MATCH-ITEM',shopKey:'1',from:'Home',to:'Shop',
-  imageUrl:photo,revision:'12',score:81};
+  imageUrl:photo,quantity:'12.5',revision:'12',score:81};
  const api={
   readProductMovementSearchAvailability:async()=>({enabled:true}),
   searchProductMovements:async(id,before)=>{calls.push(['scan',id,before]);return{
@@ -73,9 +73,11 @@ test('scan and review leave links untouched until the user confirms',async()=>{
  b.button('Find matching movements').props.onClick();
  await flush();
  assert.deepEqual(b.calls,[['scan',product.id,null]]);
+ assert.ok(elements(b.tree(),'Text').some(node=>node.props.children==='Qty 12.5'));
  b.button('Review match').props.onClick();
  await flush();
  assert.equal(b.modal().props.title,'Link this movement item?');
+ assert.ok(elements(b.modal(),'Text').some(node=>node.props.children==='Qty 12.5'));
  assert.equal(b.calls.length,1);
  b.modal().props.onCancel();
  assert.equal(b.modal(),undefined);

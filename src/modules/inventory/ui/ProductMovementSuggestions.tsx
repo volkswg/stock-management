@@ -28,6 +28,7 @@ function savedLink(path: string, productId: string, match: ProductMovementMatch)
 
 const movementHref = (match: ProductMovementMatch) =>
   `/movements/${encodeURIComponent(match.movementId)}?${new URLSearchParams({shop: match.shopKey})}`;
+const quantityText = (quantity: string | null) => quantity ? `Qty ${quantity}` : 'Quantity not set';
 
 export function ProductMovementSuggestions({productId, product, onLinked}: {
   productId: string; product: ProductReference; onLinked: () => void;
@@ -152,7 +153,10 @@ export function ProductMovementSuggestions({productId, product, onLinked}: {
             preview={{src: drivePhotoPreview(match.imageUrl, 900).preview}}/>
           <div className={styles.route}>
             <Typography.Text strong>{match.from || 'Unknown source'} → {match.to || 'Unknown destination'}</Typography.Text>
-            <Typography.Text type="secondary">{match.movementId}</Typography.Text>
+            <div className={styles.details}>
+              <Typography.Text type="secondary">{match.movementId}</Typography.Text>
+              <Typography.Text>{quantityText(match.quantity)}</Typography.Text>
+            </div>
           </div>
         </div>
         <Tag color={match.score >= 75 ? 'success' : 'default'}>{match.score >= 75 ? 'Strong match' : 'Possible match'}</Tag>
@@ -168,6 +172,7 @@ export function ProductMovementSuggestions({productId, product, onLinked}: {
       onCancel={() => { if (!linkFlight.current) setReview(undefined); }} onOk={() => void confirmLink()}>
       <div className={styles.content}>
         <Typography.Text>Confirm the match for {product.name}. This photo can serve as another reference angle in future searches.</Typography.Text>
+        <Typography.Text strong>{quantityText(review.match.quantity)}</Typography.Text>
         <Space wrap size="middle">
           <Image alt="Product Master reference photo" width={128} height={128} className={styles.photo} src={drivePhotoPreview(product.imageUrl, 400).preview}/>
           <Image alt="Suggested movement photo" width={128} height={128} className={styles.photo} src={drivePhotoPreview(review.match.imageUrl, 400).preview}/>

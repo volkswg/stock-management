@@ -1,0 +1,25 @@
+{
+  "edits": {
+    "tests/native-postgres/product-master-page.test.mjs": {
+      "beforeSha256": "769b53e820ebe10bb1bf9a100b13ace29952b6ba983e73b19bae13c8aaa3bc61",
+      "afterSha256": "3feac4dc12406b1835189552f23f9127cc79b04ed7680bc1e12c8d6978449079",
+      "inverse": [
+        {
+          "start": 46,
+          "count": 1,
+          "before": "  imageUrl:photo,revision:'12',score:81};\n"
+        },
+        {
+          "start": 75,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 79,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
