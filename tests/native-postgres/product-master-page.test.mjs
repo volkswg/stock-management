@@ -29,6 +29,80 @@ test('Product detail includes a scoped read-only linked-movement list for the se
  assert.equal(elements(b.tree,'ProductLinkedMovements')[0].props.productId,product.id);
  assert.deepEqual(b.calls,[product.id]);
 });
+
+test('an active Product Master record with a Drive reference enables movement matching', async()=>{
+ const imageUrl='https://drive.google.com/file/d/ProductReference/view';
+ const b=detail(async()=>({product:{...product,imageUrl}}));
+ await b.ready();
+ assert.equal(elements(b.tree,'ProductLinkedMovements')[0].props.matchProduct.imageUrl,imageUrl);
+ const archived=detail(async()=>({product:{...product,imageUrl,deletedAt:'2026-11-29T04:00:00Z'}}));
+ await archived.ready();
+ assert.equal(elements(archived.tree,'ProductLinkedMovements')[0].props.matchProduct,undefined);
+});
+
+function movementMatches(overrides={}) {
+ const calls=[];
+ const photo='https://drive.google.com/file/d/MovementPhoto/view';
+ const match={movementId:'MATCH-MOVE',itemId:'MATCH-ITEM',shopKey:'1',from:'Home',to:'Shop',
+  imageUrl:photo,revision:'12',score:81};
+ const api={
+  readProductMovementSearchAvailability:async()=>({enabled:true}),
+  searchProductMovements:async(id,before)=>{calls.push(['scan',id,before]);return{
+   matches:[match],nextBefore:null,scanned:1,unavailablePhotos:0,referenceCount:2,
+  };},
+  transferPath:(master,item)=>`/api/movements/${master}/items/${item}/stock-transfer`,
+  pendingTransfer:()=>null,
+  readTransfer:async()=>({review:{productId:null,revision:'12',last:null}}),
+  saveTransfer:async(path,command)=>{calls.push(['link',path,structuredClone(command)]);return{review:{productId:product.id}};},
+  retryTransfer:async()=>assert.fail('No saved link exists'),
+  ...overrides,
+ };
+ const h=componentHarness('src/modules/inventory/ui/ProductMovementSuggestions.tsx',{
+  load:(file,options)=>load(file,{...options,globals:{...options.globals,URLSearchParams},imports:{...options.imports,...photoHelper,'../transfer-browser':api}}),
+ });
+ h.mount(h.module.ProductMovementSuggestions,{productId:product.id,product:{name:'Chair',imageUrl:'https://drive.google.com/file/d/ProductReference/view'},
+  onLinked:()=>calls.push(['reload links'])});
+ const tree=()=>h.render();
+ const button=(label)=>elements(tree(),'Button').find(node=>node.props.children===label);
+ return {calls,button,tree,modal:()=>elements(tree(),'Modal')[0]};
+}
+
+test('scan and review leave links untouched until the user confirms',async()=>{
+ const b=movementMatches();
+ await flush();
+ b.button('Find matching movements').props.onClick();
+ await flush();
+ assert.deepEqual(b.calls,[['scan',product.id,null]]);
+ b.button('Review match').props.onClick();
+ await flush();
+ assert.equal(b.modal().props.title,'Link this movement item?');
+ assert.equal(b.calls.length,1);
+ b.modal().props.onCancel();
+ assert.equal(b.modal(),undefined);
+ b.button('Review match').props.onClick();
+ await flush();
+ b.modal().props.onOk();
+ await flush();
+ assert.deepEqual(b.calls.slice(1),[
+  ['link','/api/movements/MATCH-MOVE/items/MATCH-ITEM/stock-transfer',
+   {mode:'link',productId:product.id,revision:'12',expectedPostingId:null}],
+  ['reload links'],
+ ]);
+ assert.equal(b.button('Review match'),undefined);
+});
+
+test('review prevents confirming a movement that has been linked since the scan',async()=>{
+ const b=movementMatches({readTransfer:async()=>({review:{productId:'7',revision:'13',last:null}})});
+ await flush();
+ b.button('Find matching movements').props.onClick();
+ await flush();
+ b.button('Review match').props.onClick();
+ await flush();
+ assert.equal(b.modal().props.okButtonProps.disabled,true);
+ b.modal().props.onOk();
+ await flush();
+ assert.deepEqual(b.calls,[['scan',product.id,null]]);
+});
 test('a late detail response cannot replace the product selected by navigation',async()=>{let finish;const old=new Promise(resolve=>{finish=resolve;});const b=detail(id=>id===product.id?old:Promise.resolve({product:{...product,id:'8',productName:'Other'}}));b.h.render(b.h.module.ProductDetailPage,{productId:'8'});await b.ready();finish({product});await b.ready();assert.equal(elements(b.tree,'Title')[0].props.children,'Other');assert.equal(elements(b.tree,'ProductReceiptStock')[0].props.productId,'8');});
 
 test('the Product Master list and detail use Drive thumbnails in both the card and zoom',async()=>{

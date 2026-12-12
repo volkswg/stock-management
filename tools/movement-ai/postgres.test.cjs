@@ -155,3 +155,62 @@ test('returns explicit photo or engine errors and never exposes upstream text or
   assert.equal(calls.length-before,4,'Each failure performs only the original request');
  } finally { replyFailure=undefined; }
 });
+
+test('Product Master scans unlinked items by cursor and reuses confirmed angles on the next search',async t=>{
+ const {runProductMovementSearch}=require('../../src/modules/inventory/product-movement-search-server.ts');
+ const prefix='ZZZ-PRODUCT-MATCH-FIXTURE-';
+ const movement=prefix+'MASTER';
+ const item=n=>prefix+String(n).padStart(2,'0');
+ const source=n=>'https://drive.google.com/file/d/ReverseAngle'+n+'/view';
+ const {rows:[product]}=await owner.query(`
+  INSERT INTO stock_operational.products("productCode","productName","referenceImageMediaId","createdBy")
+  VALUES('REVERSE-PHOTO-FIXTURE','Synthetic shirt',stock_operational.media_ref_for_url_v1($1),'synthetic')
+  RETURNING id::text`,[source(0)]);
+ await owner.query(`INSERT INTO stock_operational.movements(id,status,"packingDate","createdAt","updatedAt")
+  VALUES($1,'created',now(),now(),now())`,[movement]);
+ await owner.query(`INSERT INTO stock_operational.movement_details(id,"movementMasterId","shopId","shopName","fromLocationId","fromLocation",
+  "toLocationId","toLocation",quantity,status,"productImageMediaId","createdAt","updatedAt")
+  SELECT $1||lpad(number::text,2,'0'),$2,sample."shopId",sample."shopName",sample."fromLocationId",sample."fromLocation",
+   sample."toLocationId",sample."toLocation",1,'created',
+   stock_operational.media_ref_for_url_v1('https://drive.google.com/file/d/ReverseAngle'||number||'/view'),now(),now()
+  FROM stock_operational.movement_details sample CROSS JOIN generate_series(1,29) AS sequence(number) WHERE sample.id=$3`,
+  [prefix,movement,ids('A')]);
+ const connection={endpoint:new URL('https://synthetic.trycloudflare.com/movement-suggestions'),environment:'production',
+  origin:'https://inventra.example.com',token:'b'.repeat(64)};
+ let lastPayload, stale;
+ t.mock.method(global,'fetch',async(url,request)=>{
+  assert.equal(url,connection.endpoint);
+  lastPayload=JSON.parse(request.body);
+  assert.equal(lastPayload.phase,'movement-catalog');
+  if(stale) await owner.query('UPDATE stock_operational.movement_details SET "productId"=$1::bigint WHERE id=$2',[product.id,stale]);
+  return Response.json({phase:lastPayload.phase,source:'stock-movement-bridge',challenge:request.headers['X-Stock-Movement-AI-Challenge'],
+   value:{matches:[{id:'1',score:93}],unavailablePhotos:0,referenceCount:lastPayload.references.length}});
+ });
+ const search=before=>runProductMovementSearch(connection,product.id,before,new AbortController().signal);
+ const before=(await owner.query('SELECT value::text FROM stock_operational.revision')).rows[0];
+ const first=await search(null);
+ assert.deepEqual(first.matches.map(match=>match.itemId),[item(29)]);
+ assert.equal(first.scanned,28);
+ assert.equal(first.nextBefore,item(2));
+ assert.deepEqual(lastPayload.references,['https://drive.google.com/thumbnail?id=ReverseAngle0&sz=w800']);
+ assert.deepEqual((await owner.query('SELECT value::text FROM stock_operational.revision')).rows[0],before);
+
+ // A confirmed link is already stored on the movement row. Reuse that photo
+ // in the next search without copying the media or touching the stock journal.
+ await owner.query('UPDATE stock_operational.movement_details SET "productId"=$1::bigint WHERE id=$2',[product.id,item(29)]);
+ const next=await search(first.nextBefore);
+ assert.ok(next.matches.some(match=>match.itemId===item(1)));
+ assert.deepEqual(lastPayload.references,[
+  'https://drive.google.com/thumbnail?id=ReverseAngle0&sz=w800',
+  'https://drive.google.com/thumbnail?id=ReverseAngle29&sz=w400',
+ ]);
+ assert.ok(!lastPayload.candidates.some(photo=>photo.includes('ReverseAngle29&')));
+
+ stale=item(28);
+ const changed=await search(null);
+ assert.ok(!changed.matches.some(match=>match.itemId===stale),'A link made during model work invalidates the suggestion');
+ stale=undefined;
+ await owner.query('UPDATE stock_operational.movement_details SET "productId"=NULL WHERE id=$1',[item(29)]);
+ await search(first.nextBefore);
+ assert.ok(!lastPayload.references.some(photo=>photo.includes('ReverseAngle29&')),'Unlinking removes the reference angle');
+});

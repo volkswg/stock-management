@@ -10,7 +10,7 @@ const scopes = {
   'src/modules/inventory/ui/ReceivingLocationForm.tsx': ['react', 'antd', '../receiving-browser', '../receiving-contracts'],
   'src/modules/inventory/ui/OrderReceivingPanel.tsx': ['react', 'antd', '../receiving-browser', '../receiving-contracts', './ReceivingLocationForm'],
   'src/modules/products/ui/ProductDetailPage.tsx': ['react', '@ant-design/icons', 'antd', '../contracts', '../browser', './productMaster.module.css', '@/modules/inventory/ui/ProductReceiptStock', '@/modules/inventory/ui/ProductLinkedMovements', '@/shared/lib/drive-photo-preview'],
-  'src/modules/inventory/ui/ProductLinkedMovements.tsx': ['react', 'antd', 'dayjs', 'dayjs/plugin/utc', '@/shared/lib/drive-photo-preview', '../transfer-browser', '../transfer-contracts', './linkedMovements.module.css'],
+  'src/modules/inventory/ui/ProductLinkedMovements.tsx': ['react', 'antd', 'dayjs', 'dayjs/plugin/utc', '@/shared/lib/drive-photo-preview', '../transfer-browser', '../transfer-contracts', './linkedMovements.module.css', './ProductMovementSuggestions'],
   'src/modules/inventory/ui/ProductReceiptStock.tsx': ['react', 'antd', '../receiving-browser', '../receiving-contracts', './ProductInventoryPositions'],
 };
 export const receivingBoundaries = Object.entries(scopes).map(([file, paths]) => ({

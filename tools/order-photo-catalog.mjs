@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
+import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { drivePhotoPreview } from "../src/shared/lib/drive-photo-preview.ts";
 import { movementAIPhotoPart, movementAIPhotoSource } from "./movement-ai-photos.mjs";
@@ -147,7 +148,17 @@ export async function refreshPhotoCatalog(tool, path, fetcher = fetch, kind = "o
   }
 }
 
-async function buildSheets(tool, work, urls, fetcher) {
+export async function buildMovementSearchSheet(tool, urls, signal) {
+  const work = await mkdtemp(join(tmpdir(), "stock-movement-search-"));
+  const budget = AbortSignal.any([signal, AbortSignal.timeout(9_000)]);
+  try {
+    return (await buildSheets(tool, work, urls, fetch, { signal, budget, composeMs: 5_000 }))[0];
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
+async function buildSheets(tool, work, urls, fetcher, request) {
   const sheets = [];
   for (let offset = 0; offset < urls.length; offset += tilesPerSheet) {
     const group = urls.slice(offset, offset + tilesPerSheet);
@@ -158,7 +169,7 @@ async function buildSheets(tool, work, urls, fetcher) {
           const tile = first + index;
           const { preview } = drivePhotoPreview(url, 240);
           const source = movementAIPhotoSource(preview, 240, "production");
-          const part = await movementAIPhotoPart(source, AbortSignal.timeout(10_000), fetcher).catch(() => undefined);
+          const part = await movementAIPhotoPart(source, request?.budget ?? AbortSignal.timeout(10_000), fetcher).catch(() => undefined);
           // A failed download stays eligible for the next refresh.
           if (!part) return;
           const path = join(work, String(tile));
@@ -167,9 +178,10 @@ async function buildSheets(tool, work, urls, fetcher) {
         }));
       }
       const manifest = files.flatMap((file, index) => file ? [{ file, id: String(offset + index + 1) }] : []);
+      request?.signal.throwIfAborted();
       if (!manifest.length) continue;
       const output = join(work, "sheet.jpg");
-      const labels = JSON.parse(await execute(tool, [output], JSON.stringify(manifest), 15_000));
+      const labels = JSON.parse(await execute(tool, [output], JSON.stringify(manifest), request?.composeMs ?? 15_000));
       const expected = new Set(manifest.map(tile => tile.id));
       if (!Array.isArray(labels) || labels.some(label => !expected.has(label))) throw Error("Invalid order sheet labels.");
       const rendered = new Set(labels);
@@ -207,7 +219,7 @@ export function productCatalogMatches(value, sheets) {
   const photos = indexedPhotos(sheets);
   return value.matches.flatMap(({ id, score }) => {
     const url = photos.get(id);
-    return url && score >= 40 ? [{ url, score }] : [];
+    return url && score >= 40 ? [{ id, url, score }] : [];
   });
 }
 

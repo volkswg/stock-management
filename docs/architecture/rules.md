@@ -90,6 +90,12 @@ through the existing inventory endpoint. It reads current movement item links by
 product, independently of the posted transfer journal. Confirmed unlink uses the
 existing retry-safe movement command and refuses a changed link or an active posting.
 Unlink affects only catalogue identification and does not change stock or the ledger.
+The Product Master movement search is also owned by Inventory. It reads an
+active product's saved photo and linked movement photos, compares a page of
+unlinked items through the Movement AI bridge, and rechecks candidates before
+returning them. The browser confirms links through the existing stock-transfer
+command and its row revision. Future Product Master searches derive reference
+angles from the current links.
 
 Rules cover static/relative/alias imports, re-exports, erased types, import-type, dynamic import and require. An erased import can violate ownership; a legacy intermediary does not make private cross-feature access public.
 

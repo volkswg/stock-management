@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { MovementAIPhotoError, movementAIPhotoPart, movementAIPhotoSource, orderSearchUploadSource } from "./movement-ai-photos.mjs";
-import { createPhotoCatalog, orderCatalogMatches, orderCatalogSheetsPerCall, productCatalogMatches } from "./order-photo-catalog.mjs";
+import { buildMovementSearchSheet, createPhotoCatalog, orderCatalogMatches, orderCatalogSheetsPerCall, productCatalogMatches } from "./order-photo-catalog.mjs";
 const tokenText = /^[a-f0-9]{64}$/;
 const id = /^[1-9][0-9]{0,18}$/;
 const port = setting("AI_MOVEMENT_BRIDGE_PORT", "STOCK_MOVEMENT_AI_PORT", 8792, 65535);
@@ -43,6 +43,7 @@ const readProductCatalog = environment === "production" && productCatalogPath !=
   ? createPhotoCatalog(sheetTool, productCatalogPath, "products") : undefined;
 const orderCatalogPrompt = common + ' The first image is the uploaded order photo. Each remaining image is a sheet of saved item photos with a numeric ID printed below each tile. Examine every tile. Compare garment type, cut, pattern, trim, and details. Allow differences in lighting, crop, color variants, and partial occlusion when distinctive features agree. Return {"ids":[]} with up to 12 plausible tile IDs as strings in best-first order. Use only IDs printed below the sheet photos. Return an empty list if nothing is plausible.';
 const productCatalogPrompt = common + ' The first image is the movement photo. The remaining images are sheets of Product Master reference photos with a numeric ID below each tile. Examine every tile. Compare product type, cut, pattern, stripe spacing, neckline, sleeve, trim, color variant and legible labels. Discount differences caused by lighting, crop, angle and background. Score each possible match on the same absolute scale across sheets: 95–100 for the same reference or strongly supported same design and variant, 75–94 for a strong design match with one detail uncertain, 40–74 for a plausible alternative with visible similarities, and below 40 for an unrelated or unreadable photo. Give distinct candidates their own scores, without adjusting the scale to fit this batch. Return {"matches":[{"id":"1","score":95}]} with integer scores and only printed IDs. Include at least three plausible candidates when available, up to 12, and omit scores below 40.';
+const movementCatalogPrompt = common + ' Find unlinked movement items that could be the Product Master product shown in the reference images. The first reference is the Product Master photo. Additional references show the same product from confirmed movement links and may have different angles. In the final numbered movement contact sheet, examine each tile. Compare design, cut, pattern, trim, labels and color variant while discounting background and lighting. Return {"matches":[{"id":"1","score":95}]} with at most 12 printed tile IDs, strongest first. Score the same design and variant 95–100, a strong match 75–94, plausible alternatives 40–74, and omit anything weaker. Return an empty list if there are no plausible matches.';
 let running = false;
 createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsCheckingInterval: 1000 }, async (req, res) => {
   const orderSearch = req.url === "/order-photo-search";
@@ -52,7 +53,7 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
   const challenge = req.headers["x-stock-movement-ai-challenge"];
   if (typeof challenge !== "string" || !/^[a-f0-9]{32}$/.test(challenge)) return reply(res, 400, { error: "invalid_challenge" });
   if (req.headers["content-type"] !== "application/json") return reply(res, 415, { error: "expected_json" });
-  let input, photos, catalogPhoto;
+  let input, photos, catalogPhoto, movementSearch;
   try {
     const chunks = [];
     let bytes = 0;
@@ -68,8 +69,15 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
     } else if (!orderSearch && input?.phase === "product-catalog" && environment === "production") {
       if (Object.keys(input).length !== 2) throw new Error();
       catalogPhoto = movementAIPhotoSource(input.photo, 800, environment);
+    } else if (!orderSearch && input?.phase === "movement-catalog" && environment === "production") {
+      if (Object.keys(input).length !== 3 ||
+          !Array.isArray(input.references) || input.references.length < 1 || input.references.length > 3 ||
+          !Array.isArray(input.candidates) || input.candidates.length < 1 || input.candidates.length > 28) throw new Error();
+      const references = input.references.map((photo, index) => movementAIPhotoSource(photo, index ? 400 : 800, environment));
+      for (const photo of input.candidates) movementAIPhotoSource(photo, 240, environment);
+      movementSearch = { references, candidates: input.candidates };
     } else if (input?.phase !== "clues" && input?.phase !== "rank") throw new Error();
-    if (!catalogPhoto) {
+    if (!catalogPhoto && !movementSearch) {
       const photo = orderSearch ? orderSearchUploadSource(input.photo) : movementAIPhotoSource(input.photo, 800, environment);
       photos = [{ source: photo, text: orderSearch ? "Uploaded product photo" : "Staff request photo", photoKind: "movement" }];
       if (input.phase === "clues") {
@@ -95,6 +103,31 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
   const lifecycle = new AbortController();
   res.once("close", () => lifecycle.abort());
   try {
+    if (movementSearch) {
+      if (availableCalls() === 0) return fail(429, "quota_reached");
+      if (!sheetTool || !isAbsolute(sheetTool)) return fail(503, "catalog_unavailable");
+      const { references, candidates } = movementSearch;
+      const [primary, angles, sheet] = await Promise.all([
+        movementAIPhotoPart(references[0], lifecycle.signal),
+        Promise.all(references.slice(1).map(source => movementAIPhotoPart(source, lifecycle.signal).catch(() => undefined))),
+        buildMovementSearchSheet(sheetTool, candidates, lifecycle.signal),
+      ]);
+      const referencePhotos = [primary, ...angles.filter(Boolean)];
+      const unavailablePhotos = candidates.length - (sheet?.urls.filter(Boolean).length ?? 0);
+      if (!sheet) return reply(res, 200, { ...context, value: {
+        matches: [], unavailablePhotos, referenceCount: 0,
+      } });
+      const result = await askOpenClaw([
+        { type: "text", text: "Product Master photo followed by confirmed reference angles" }, ...referencePhotos,
+        { type: "text", text: "Numbered unlinked movement photos" }, { type: "image_url", image_url: { url: sheet.photo } },
+      ], movementCatalogPrompt, { phase: input.phase, signal: lifecycle.signal, orderSearch });
+      const ranked = productCatalogMatches(result.content, [sheet]).sort((a, b) => b.score - a.score);
+      const matches = new Map();
+      for (const { id, score } of ranked) if (!matches.has(id)) matches.set(id, { id, score });
+      return reply(res, 200, { ...context, value: {
+        matches: [...matches.values()], unavailablePhotos, referenceCount: referencePhotos.length,
+      } });
+    }
     if (catalogPhoto) {
       const readCatalog = orderSearch ? readOrderCatalog : readProductCatalog;
       const catalog = await readCatalog?.().catch(() => undefined);
@@ -165,7 +198,8 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
     if (lifecycle.signal.aborted) return;
     if (error instanceof MovementAIPhotoError) {
       const code = error.code;
-      return fail(code === "photo_download_timeout" ? 504 : code === "photo_download_failed" ? 502 : 422, code, { photoKind: "movement" });
+      return fail(code === "photo_download_timeout" ? 504 : code === "photo_download_failed" ? 502 : 422, code,
+        { photoKind: movementSearch ? "reference" : "movement" });
     }
     if (error instanceof GatewayFailure) return fail(error.status, error.code, error.detail);
     console.warn(JSON.stringify({ event: "movement_ai_engine_error", phase: input.phase, code: "engine_response_invalid" }));
@@ -201,7 +235,7 @@ async function askOpenClaw(images, prompt, { phase, signal, orderSearch }) {
     throw new GatewayFailure(429, "quota_reached");
   }
   // The router leaves time for the Drive download before a High-reasoning catalog call.
-  const timeout = AbortSignal.timeout(phase === "product-catalog" ? 40_000 : 22_000);
+  const timeout = AbortSignal.timeout(phase === "product-catalog" ? 40_000 : phase === "movement-catalog" ? 34_000 : 22_000);
   const movementIdentification = environment === "production" && !orderSearch;
   let response;
   try {

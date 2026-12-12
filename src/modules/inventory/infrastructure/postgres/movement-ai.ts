@@ -1,7 +1,7 @@
 import "server-only";
 import { currentTransaction } from "@/infrastructure/persistence/postgres/database";
 import type { Clues } from "../../application/suggest-movement-product";
-import { movementAIMaxCandidates, type MovementAISuggestion } from "../../movement-ai-contracts";
+import { movementAIMaxCandidates, productMovementPageSize, type MovementAISuggestion, type ProductMovementCandidate } from "../../movement-ai-contracts";
 import type { ProductPhotoReference } from "../movement-ai-bridge";
 
 type Source = { id: string; photoId: string | null; imageUrl: string; posted: boolean };
@@ -57,5 +57,47 @@ export async function readMovementAICandidates(clues: Clues, environment: "previ
     WHERE $4 OR exact OR score>0
     ORDER BY exact DESC,score DESC,("imageUrl"<>'') DESC,id::bigint
     LIMIT $3`, [clues.code, clues.terms, movementAIMaxCandidates, environment === "preview"]);
+  return rows;
+}
+
+export async function readProductMovementReferences(productId: string) {
+  const db = currentTransaction();
+  const { rows: [product] } = await db.query<{ imageUrl: string }>(`
+    SELECT coalesce(photo."sourceUrl",'') AS "imageUrl"
+    FROM stock_operational.products p
+    LEFT JOIN stock_operational.media photo ON photo.id=p."referenceImageMediaId" AND photo."deletedAt" IS NULL
+    WHERE p.id=$1::bigint AND p."deletedAt" IS NULL AND NOT starts_with(upper(p."productCode"),'UAT-')`, [productId]);
+  if (!product?.imageUrl) return product && { primary: "", angles: [] };
+  const { rows } = await db.query<{ imageUrl: string }>(`
+    SELECT photo."sourceUrl" AS "imageUrl"
+    FROM stock_operational.movement_details m
+    JOIN stock_operational.movements d ON d.id=m."movementMasterId" AND d."deletedAt" IS NULL
+    JOIN stock_operational.media photo ON photo.id=m."productImageMediaId" AND photo."deletedAt" IS NULL
+    WHERE m."productId"=$1::bigint AND m."deletedAt" IS NULL AND photo."sourceUrl"<>$2
+      AND NOT starts_with(upper(m.id),'UAT-') AND NOT starts_with(upper(d.id),'UAT-')
+    GROUP BY photo."sourceUrl"
+    ORDER BY max(m."updatedAt") DESC NULLS LAST, photo."sourceUrl" LIMIT 8`, [productId, product.imageUrl]);
+  return { primary: product.imageUrl, angles: rows.map(row => row.imageUrl) };
+}
+
+export async function readUnlinkedMovementPhotos(before: string | null, itemIds?: string[]) {
+  if (itemIds?.length === 0) return [];
+  // Page by item ID so a concurrent link cannot invalidate the next page's cursor.
+  const { rows } = await currentTransaction().query<ProductMovementCandidate>(`
+    SELECT m.id AS "itemId",d.id AS "movementId",m.revision::text,
+      coalesce(nullif(m."shopId",''),nullif(m."shopName",''),'Unknown') AS "shopKey",
+      coalesce(m."fromLocation",'') AS "from",
+      coalesce(nullif(m."toLocation",''),m."shopName",'') AS "to",photo."sourceUrl" AS "imageUrl"
+    FROM stock_operational.movement_details m
+    JOIN stock_operational.movements d ON d.id=m."movementMasterId" AND d."deletedAt" IS NULL
+    JOIN stock_operational.media photo ON photo.id=m."productImageMediaId" AND photo."deletedAt" IS NULL
+    WHERE m."productId" IS NULL AND m."deletedAt" IS NULL AND photo."sourceUrl"<>''
+      AND m.id ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$' AND d.id ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
+      AND NOT starts_with(upper(m.id),'UAT-') AND NOT starts_with(upper(d.id),'UAT-')
+      AND ($1::text IS NULL OR m.id<$1)
+      AND ($2::text[] IS NULL OR m.id=ANY($2))
+      AND NOT coalesce((SELECT p."reversesId" IS NULL FROM stock_operational.stock_transfer_postings p
+        WHERE p."movementItemId"=m.id ORDER BY p.id DESC LIMIT 1),false)
+    ORDER BY m.id DESC LIMIT $3`, [before, itemIds ?? null, itemIds?.length ?? productMovementPageSize + 1]);
   return rows;
 }

@@ -17,6 +17,26 @@ export type MovementAIResult = {
 export const movementAIFixtureId = /^UAT-TRANSFER-AI-[A-Z0-9-]{1,70}$/;
 export const movementAIFixturePhoto = /^\/assets\/movement-ai-uat\/(chair-red|chair-blue|desk|red-label|unlisted|unclear)\.png$/;
 export const movementAIMaxCandidates = 5;
+export const productMovementPageSize = 28;
+
+export type ProductMovementCandidate = {
+  itemId: string;
+  movementId: string;
+  shopKey: string;
+  from: string;
+  to: string;
+  imageUrl: string;
+  revision: string;
+};
+
+export type ProductMovementMatch = ProductMovementCandidate & { score: number };
+export type ProductMovementSearch = {
+  matches: ProductMovementMatch[];
+  nextBefore: string | null;
+  scanned: number;
+  unavailablePhotos: number;
+  referenceCount: number;
+};
 
 // Production uses existing master/item ID syntax. Never use the fixture
 // namespace to address a production row, even if fixtures were imported there.
