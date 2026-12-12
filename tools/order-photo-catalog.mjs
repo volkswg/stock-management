@@ -148,52 +148,66 @@ export async function refreshPhotoCatalog(tool, path, fetcher = fetch, kind = "o
   }
 }
 
-export async function buildMovementSearchSheet(tool, urls, signal) {
+export async function buildMovementSearchSheets(tool, urls, signal) {
   const work = await mkdtemp(join(tmpdir(), "stock-movement-search-"));
   const budget = AbortSignal.any([signal, AbortSignal.timeout(9_000)]);
+  const request = { signal, budget, composeMs: 5_000 };
   try {
-    return (await buildSheets(tool, work, urls, fetch, { signal, budget, composeMs: 5_000 }))[0];
+    // Prepare both sheets within the same download and compositor deadlines.
+    const pending = [];
+    for (let offset = 0; offset < urls.length; offset += tilesPerSheet) {
+      pending.push(buildSheet(tool, work, urls.slice(offset, offset + tilesPerSheet), offset, fetch, request));
+    }
+    // Wait for both tasks to stop writing before removing the temporary workspace.
+    return (await Promise.allSettled(pending)).flatMap(result => {
+      if (result.status === "rejected") throw result.reason;
+      return result.value ? [result.value] : [];
+    });
   } finally {
     await rm(work, { recursive: true, force: true });
   }
 }
 
-async function buildSheets(tool, work, urls, fetcher, request) {
+async function buildSheets(tool, work, urls, fetcher) {
   const sheets = [];
   for (let offset = 0; offset < urls.length; offset += tilesPerSheet) {
-    const group = urls.slice(offset, offset + tilesPerSheet);
-    const files = Array(group.length).fill(null);
-    try {
-      for (let first = 0; first < group.length; first += 8) {
-        await Promise.all(group.slice(first, first + 8).map(async (url, index) => {
-          const tile = first + index;
-          const { preview } = drivePhotoPreview(url, 240);
-          const source = movementAIPhotoSource(preview, 240, "production");
-          const part = await movementAIPhotoPart(source, request?.budget ?? AbortSignal.timeout(10_000), fetcher).catch(() => undefined);
-          // A failed download stays eligible for the next refresh.
-          if (!part) return;
-          const path = join(work, String(tile));
-          await writeFile(path, Buffer.from(part.image_url.url.split(",")[1], "base64"), { mode: 0o600 });
-          files[tile] = path;
-        }));
-      }
-      const manifest = files.flatMap((file, index) => file ? [{ file, id: String(offset + index + 1) }] : []);
-      request?.signal.throwIfAborted();
-      if (!manifest.length) continue;
-      const output = join(work, "sheet.jpg");
-      const labels = JSON.parse(await execute(tool, [output], JSON.stringify(manifest), request?.composeMs ?? 15_000));
-      const expected = new Set(manifest.map(tile => tile.id));
-      if (!Array.isArray(labels) || labels.some(label => !expected.has(label))) throw Error("Invalid order sheet labels.");
-      const rendered = new Set(labels);
-      if (!rendered.size) continue;
-      const firstId = offset + 1;
-      const photo = "data:image/jpeg;base64," + (await readFile(output)).toString("base64");
-      sheets.push({ firstId, urls: group.map((url, index) => rendered.has(String(firstId + index)) ? url : null), photo });
-    } finally {
-      await Promise.all(files.filter(Boolean).map(path => rm(path, { force: true })));
-    }
+    const sheet = await buildSheet(tool, work, urls.slice(offset, offset + tilesPerSheet), offset, fetcher);
+    if (sheet) sheets.push(sheet);
   }
   return sheets;
+}
+
+async function buildSheet(tool, work, group, offset, fetcher, request) {
+  const files = Array(group.length).fill(null);
+  const output = join(work, `sheet-${offset}.jpg`);
+  try {
+    for (let first = 0; first < group.length; first += 8) {
+      await Promise.all(group.slice(first, first + 8).map(async (url, index) => {
+        const tile = first + index;
+        const { preview } = drivePhotoPreview(url, 240);
+        const source = movementAIPhotoSource(preview, 240, "production");
+        const part = await movementAIPhotoPart(source, request?.budget ?? AbortSignal.timeout(10_000), fetcher).catch(() => undefined);
+        // A failed download stays eligible for the next refresh.
+        if (!part) return;
+        const path = join(work, String(offset + tile));
+        await writeFile(path, Buffer.from(part.image_url.url.split(",")[1], "base64"), { mode: 0o600 });
+        files[tile] = path;
+      }));
+    }
+    const manifest = files.flatMap((file, index) => file ? [{ file, id: String(offset + index + 1) }] : []);
+    request?.signal.throwIfAborted();
+    if (!manifest.length) return;
+    const labels = JSON.parse(await execute(tool, [output], JSON.stringify(manifest), request?.composeMs ?? 15_000));
+    const expected = new Set(manifest.map(tile => tile.id));
+    if (!Array.isArray(labels) || labels.some(label => !expected.has(label))) throw Error("Invalid order sheet labels.");
+    const rendered = new Set(labels);
+    if (!rendered.size) return;
+    const firstId = offset + 1;
+    const photo = "data:image/jpeg;base64," + (await readFile(output)).toString("base64");
+    return { firstId, urls: group.map((url, index) => rendered.has(String(firstId + index)) ? url : null), photo };
+  } finally {
+    await Promise.all([...files.filter(Boolean), output].map(path => rm(path, { force: true })));
+  }
 }
 
 function indexedPhotos(sheets) {

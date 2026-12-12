@@ -84,7 +84,7 @@ export async function readUnlinkedMovementPhotos(before: string | null, itemIds?
   if (itemIds?.length === 0) return [];
   // Page by item ID so a concurrent link cannot invalidate the next page's cursor.
   const { rows } = await currentTransaction().query<ProductMovementCandidate>(`
-    SELECT m.id AS "itemId",d.id AS "movementId",m.revision::text,
+    SELECT m.id AS "itemId",d.id AS "movementId",m.revision::text,trim_scale(m.quantity)::text AS quantity,
       coalesce(nullif(m."shopId",''),nullif(m."shopName",''),'Unknown') AS "shopKey",
       coalesce(m."fromLocation",'') AS "from",
       coalesce(nullif(m."toLocation",''),m."shopName",'') AS "to",photo."sourceUrl" AS "imageUrl"
