@@ -47,6 +47,10 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
       const productCatalog = request.messages[0].content.includes("Product Master reference photos");
       const movementCatalog = request.messages[0].content.includes("unlinked movement items");
       const catalog = request.messages[0].content.includes("Examine every tile");
+      if (catalog && !productCatalog && !movementCatalog && request.model !== "openclaw/main") {
+        res.writeHead(400).end("Explicit agent selection is required.");
+        return;
+      }
       const partsCount = request.messages[1].content.filter(part => part.type === "image_url").length;
       const content = movementCatalog
         ? JSON.stringify({ matches: [{ id: "1", score: 70 }, { id: "2", score: 98 }, { id: "3", score: 95 }, { id: "999", score: 100 }] })
@@ -192,7 +196,7 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     assert.equal(orderClues.status,200);
     assert.deepEqual((await orderClues.json()).value,{code:"",terms:["chair"]});
     assert.equal(upstreamCalls[0].messages[1].content[1].image_url.url,upload.photo);
-    assert.equal(upstreamCalls[0].model, "openclaw");
+    assert.equal(upstreamCalls[0].model, "openclaw/main");
     assert.equal(upstreamCalls[0].max_tokens, 400);
     const query = {...upload, phase:"catalog"};
     assert.equal((await post(query, bridgeKey, "/order-photo-search")).status,429,
@@ -212,7 +216,7 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
       value:{references:[refs[0],refs[7]],unavailablePhotos:1},phase:"catalog",challenge,source:"stock-movement-bridge",
     });
     assert.deepEqual(upstreamCalls.map(call=>call.messages[1].content.filter(part=>part.type==="image_url").length).sort(),[2,8]);
-    assert.ok(upstreamCalls.every(call => call.model === "openclaw" && call.max_tokens === 400));
+    assert.ok(upstreamCalls.every(call => call.model === "openclaw/main" && call.max_tokens === 400));
     const orderQuota = new DatabaseSync(join(temp,"order-catalog-quota.sqlite"),{readOnly:true});
     try { assert.equal(orderQuota.prepare("SELECT calls FROM movement_ai_quota").get().calls,2); }
     finally { orderQuota.close(); }
