@@ -302,9 +302,9 @@ status when known, never raw provider text or photo links.
 
 Open an active Product Master record with a saved Drive reference photo and
 choose **Find matching movements** under **Linked movement items**. The bridge
-compares up to 50 unlinked movement photos per page. **Search more** checks the
+compares up to 100 unlinked movement photos per page. **Search more** checks the
 next page and keeps the ranked suggestions. Each page with readable candidates
-uses one call from the Movement AI quota, including pages that use two photo
+uses one call from the Movement AI quota, including pages that use up to three photo
 sheets. Suggestions and the review dialog show the movement item's quantity.
 
 Choose **Review match** to see the photos and confirm the link. Inventra checks

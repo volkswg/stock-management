@@ -54,7 +54,7 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
       const partsCount = request.messages[1].content.filter(part => part.type === "image_url").length;
       const content = movementCatalog
         ? JSON.stringify({ matches: [{ id: "1", score: 70 }, { id: "2", score: 98 }, { id: "3", score: 95 },
-          { id: "50", score: 99 }, { id: "999", score: 100 }] })
+          { id: "100", score: 99 }, { id: "999", score: 100 }] })
         : productCatalog
         ? JSON.stringify({ matches: partsCount === 8
           ? [{ id: "1", score: 80 }, { id: "4", score: 88 }, { id: "2", score: 95 }, { id: "3", score: 20 }, { id: "999", score: 100 }]
@@ -254,8 +254,8 @@ console.log(JSON.stringify(tiles.map(tile => tile.id)));
 `, {mode:0o700});
     upstreamCalls.length = 0;
     proc = await launch("reverse-movement-quota.sqlite");
-    const movementPhotos = Array.from({ length: 50 }, (_, index) =>
-      `https://drive.google.com/thumbnail?id=${String(index + 1).padStart(2, "0")}${"x".repeat(198)}&sz=w240&resourcekey=${"y".repeat(200)}`);
+    const movementPhotos = Array.from({ length: 100 }, (_, index) =>
+      `https://drive.google.com/thumbnail?id=${String(index + 1).padStart(3, "0")}${"x".repeat(197)}&sz=w240&resourcekey=${"y".repeat(200)}`);
     movementPhotos[2] = "https://drive.google.com/thumbnail?id=Unavailable&sz=w240";
     const movementQuery = {
       phase: "movement-catalog",
@@ -266,16 +266,16 @@ console.log(JSON.stringify(tiles.map(tile => tile.id)));
     assert.equal((await post(movementQuery, bridgeKey, "/order-photo-search")).status, 400);
     assert.equal((await post({ ...movementQuery, candidates: ["https://example.test/photo"] })).status, 400);
     assert.equal((await post({ ...movementQuery, candidates: [...movementPhotos, movementQuery.candidates[2]] })).status, 400);
-    assert.ok(Buffer.byteLength(JSON.stringify(movementQuery)) > 16_384);
+    assert.ok(Buffer.byteLength(JSON.stringify(movementQuery)) > 24_576);
     assert.equal(upstreamCalls.length, 0);
     const movementResult = await post(movementQuery);
     assert.equal(movementResult.status, 200);
     assert.deepEqual((await movementResult.json()).value, {
-      matches: [{id: "50", score: 99}, {id: "2", score: 98}, {id: "1", score: 70}], unavailablePhotos: 1, referenceCount: 2,
+      matches: [{id: "100", score: 99}, {id: "2", score: 98}, {id: "1", score: 70}], unavailablePhotos: 1, referenceCount: 2,
     });
     assert.equal(upstreamCalls.length, 1);
     assert.equal(upstreamCalls[0].model, "openclaw/inventra-movement");
-    assert.equal(upstreamCalls[0].messages[1].content.filter(part => part.type === "image_url").length, 4);
+    assert.equal(upstreamCalls[0].messages[1].content.filter(part => part.type === "image_url").length, 5);
   } finally {
     if (proc) await stop(proc);
     await new Promise(resolve => upstream.close(resolve));

@@ -32,7 +32,7 @@ test("routes each request and preserves the bridge's feature-specific checks and
     body: JSON.stringify({
       phase: "movement-catalog",
       references: [maximumPhoto(800), maximumPhoto(400), maximumPhoto(400)],
-      candidates: Array(50).fill(maximumPhoto(240)),
+      candidates: Array(100).fill(maximumPhoto(240)),
     }),
     result: { value: { terms: ["watering can"] } },
   };
@@ -100,7 +100,7 @@ test("rejects unrecognized routes, missing authorization and oversized requests 
   const headers = { authorization: "Bearer " + "a".repeat(64) };
   assert.equal((await fetch(origin + "/product-drafts/live")).status, 404);
   assert.equal((await fetch(origin + "/v1/chat/completions", { method: "POST", headers })).status, 404);
-  for (const [path, limit] of [["/product-drafts/live", 4096], ["/movement-suggestions", 24_576]]) {
+  for (const [path, limit] of [["/product-drafts/live", 4096], ["/movement-suggestions", 49_152]]) {
     assert.equal((await fetch(origin + path + "?extra=1", { method: "POST", headers })).status, 404);
     assert.equal((await fetch(origin + path, { method: "POST" })).status, 401);
     assert.equal((await fetch(origin + path, {
