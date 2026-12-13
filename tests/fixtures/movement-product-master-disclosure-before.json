@@ -1,0 +1,92 @@
+{
+  "edits": {
+    "src/app/movements/[id]/MovementDetailPage.tsx": {
+      "afterSha256": "9f93063f80290df78d310d431a27c02d215fa062666dcf1a15481dd1be34f168",
+      "beforeSha256": "f28567d14b2556a3389ee97c1068933826c439d5ae90aa9cf0497417f946f568",
+      "inverse": [
+        {
+          "start": 5,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 633,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 640,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 701,
+          "count": 18,
+          "before": "            <Text strong>Identify Product Master item</Text>\n            {packProduct?<><a href={'/products/'+encodeURIComponent(packProduct.id)}>{packProduct.label}</a>\n              {referencePhoto?<div><Text type=\"secondary\">Product Master reference</Text><br/><Image width={88} height={72} style={{objectFit:'contain'}} src={referencePhoto} preview={{src:movementImageUrl(packProduct.imageUrl,1600)}} alt=\"Product Master reference photo\"/></div>:null}\n              {!packProduct.active?<Text type=\"warning\">This product is archived. Choose an active product before posting stock.</Text>:null}\n            </>:<Text type=\"secondary\">Match the staff request photo to an existing product before posting stock. You can do this after delivery.</Text>}\n            <MovementStockTransfer master={record.movementMasterId} item={record.movementId} purpose=\"identify\"\n              disabled={busy} requestPhoto={requestPhoto} linkedLabel={packProduct?.label} onChanged={onStockChanged}/>\n"
+        }
+      ]
+    },
+    "src/app/movements/[id]/movementDetail.module.css": {
+      "afterSha256": "2ec3902ccd0ee5c67452e838528e4a1f8013fa4e2bcc37cb92ddc680d6bcea6a",
+      "beforeSha256": "409c3ce82efb0f0d54353f4052149eb85eae5bba7f25bc5aa53f191c0250c2bb",
+      "inverse": [
+        {
+          "start": 66,
+          "count": 15,
+          "before": ".packingProduct { display: grid; gap: 7px; justify-items: start; padding: 12px; background: #f4f8f5; border: 1px solid #dfeae2; border-radius: 10px; overflow-wrap: anywhere; }\n"
+        }
+      ]
+    },
+    "tools/stock-transfers/packed-browser.cjs": {
+      "afterSha256": "5fa12d3684019af3a92f7aef8751da64652fc72f3bf9dff4ba021fe1a486782c",
+      "beforeSha256": "c317bcfe2e24dc71aece0aa295f71c6d368b64b8eef75ea0208d5f5c42bf83ae",
+      "inverse": [
+        {
+          "start": 10,
+          "count": 1,
+          "before": "  movementId:item, movementMasterId:master, quantity:'2', status:'created', remark:'',\n"
+        },
+        {
+          "start": 12,
+          "count": 1,
+          "before": "  productImageUrl:'/assets/movement-image-placeholder.svg',\n"
+        },
+        {
+          "start": 28,
+          "count": 1,
+          "before": "  let product, revision=1, delivered=false, quantity='';\n"
+        },
+        {
+          "start": 45,
+          "count": 1,
+          "before": "        ?{id:product.id,label:product.productName,active:true,imageUrl:''}:null}}});\n"
+        },
+        {
+          "start": 56,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 90,
+          "count": 21,
+          "before": ""
+        },
+        {
+          "start": 127,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 193,
+          "count": 18,
+          "before": ""
+        },
+        {
+          "start": 223,
+          "count": 4,
+          "before": "    for(const width of [320,390,1280]) await verify(browser,width);\n"
+        }
+      ]
+    }
+  }
+}

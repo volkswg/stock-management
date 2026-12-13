@@ -8,9 +8,9 @@ const master = 'PACKING-SYNTHETIC-MOVEMENT', item = 'PACKING-SYNTHETIC-ITEM';
 const movement = '/movements/' + master, details = '/api' + movement;
 const transfer = details + '/items/' + item + '/stock-transfer';
 const record = {
-  movementId:item, movementMasterId:master, quantity:'2', status:'created', remark:'',
+  movementId:item, movementMasterId:master, quantity:'2', status:'created', remark:'Packing note remains visible',
   shopId:'PACKING-SYNTHETIC-SHOP', shopName:'Test Shop', fromLocation:'Home', toLocation:'Test Shop',
-  productImageUrl:'/assets/movement-image-placeholder.svg',
+  productImageUrl:'/assets/movement-ai-uat/chair-red.png',
   createdAt:'2026-12-03T05:00:00Z', updatedAt:'2026-12-03T05:00:00Z',
   stockCounted:false, isNewArrival:false,
 };
@@ -26,7 +26,7 @@ async function verify(browser, width) {
     viewport:{width,height:width<600?700:900}, isMobile:width<600, hasTouch:width<600, serviceWorkers:'block',
   });
   const errors=[], unexpected=[], writes=[];
-  let product, revision=1, delivered=false, quantity='';
+  let product, revision=1, delivered=false, archived=false, quantity='';
   const currentRecord=()=>({...record,quantity,status:delivered?'delivered':'created'});
   const review=()=>({
     revision:String(revision),productId:product?.id??null,productLabel:product?.productName??null,
@@ -43,7 +43,7 @@ async function verify(browser, width) {
     if(url.origin!==origin){unexpected.push(url.origin+url.pathname);return route.abort();}
     if(method==='GET'&&url.pathname===details){
       return route.fulfill({json:{records:[currentRecord()],packing:{[item]:product
-        ?{id:product.id,label:product.productName,active:true,imageUrl:''}:null}}});
+        ?{id:product.id,label:product.productName,active:!archived,imageUrl:''}:null}}});
     }
     if(method==='PATCH'&&url.pathname===details){
       assert.deepEqual(request.postDataJSON(),{status:'delivered'});
@@ -54,6 +54,7 @@ async function verify(browser, width) {
       return route.fulfill({json:{movementMaster:{deliverDateTime:'2026-12-03T05:00:00Z'},records:[currentRecord()]}});
     }
     if(method==='GET'&&url.pathname===transfer) return route.fulfill({json:{review:review()}});
+    if(method==='GET'&&url.pathname===details+'/items/'+item+'/product-suggestion') return route.fulfill({json:{enabled:false}});
     if(method==='GET'&&url.pathname==='/api/products') return route.fulfill({json:{products}});
     if(method==='POST'&&url.pathname===transfer){
       const body=request.postDataJSON();
@@ -87,6 +88,27 @@ async function verify(browser, width) {
     await page.reload();
     await pending.waitFor();
     await deliver.waitFor();
+    const productPanel=page.getByRole('button',{name:/^Identify Product Master item/});
+    const identify=page.getByRole('button',{name:'Identify product',exact:true});
+    const itemPhoto=page.getByRole('img',{name:'Staff request photo for item 1',exact:true});
+    await identify.waitFor();
+    assert.equal(await productPanel.getAttribute('aria-expanded'),'true','Unlinked items start expanded');
+    assert.ok(await itemPhoto.evaluate(async img=>{await img.decode();return img.naturalWidth>=300;}));
+    const src=await itemPhoto.getAttribute('src');
+    await productPanel.click();
+    await identify.waitFor({state:'hidden'});
+    assert.equal(await productPanel.getAttribute('aria-expanded'),'false');
+    assert.equal(await productPanel.getByText('Not linked',{exact:true}).isVisible(),true);
+    assert.equal(await itemPhoto.getAttribute('src'),src);
+    assert.ok(await itemPhoto.isVisible());
+    assert.ok(await packed.isVisible());
+    assert.ok(await page.getByText('2 pieces',{exact:true}).isVisible());
+    assert.ok(await page.getByText('Packing note remains visible',{exact:true}).isVisible());
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(writes,[],'Collapsing does not save or change the movement');
+    await productPanel.press('Enter');
+    await identify.waitFor();
+    assert.equal(await productPanel.getAttribute('aria-expanded'),'true');
     assert.equal(await deliver.isDisabled(),false);
     await packed.check();
     assert.ok(await packed.isChecked());
@@ -103,6 +125,7 @@ async function verify(browser, width) {
     assert.deepEqual(writes,['deliver'],'Delivery does not write stock or link a product');
 
     async function link(label, candidate) {
+      if(await productPanel.getAttribute('aria-expanded')==='false')await productPanel.click();
       await page.getByRole('button',{name:label,exact:true}).click();
       const dialog=page.getByRole('dialog',{name:'Identify product',exact:true});
       const chooser=dialog.getByRole('combobox',{name:'Product Master'});
@@ -168,6 +191,24 @@ async function verify(browser, width) {
     await link('Change product',products[1]);
     assert.equal(await packed.isChecked(),false,'Replacing a match requires rechecking');
     assert.deepEqual(writes,['deliver','link','link']);
+    await page.reload();
+    await productPanel.getByText('Sample Desk',{exact:true}).waitFor();
+    assert.equal(await productPanel.getAttribute('aria-expanded'),'false','Linked items start collapsed');
+    const change=page.getByRole('button',{name:'Change product',exact:true});
+    assert.equal(await change.isVisible(),false);
+    assert.ok(await itemPhoto.isVisible());
+    await productPanel.click();
+    await change.waitFor();
+    await page.getByRole('link',{name:'Sample Desk',exact:true}).waitFor();
+    await productPanel.click();
+    await change.waitFor({state:'hidden'});
+    assert.ok(await itemPhoto.isVisible());
+    archived=true;
+    await page.reload();
+    await productPanel.getByText('Archived',{exact:true}).waitFor();
+    assert.equal(await productPanel.getAttribute('aria-expanded'),'true','Archived links keep their warning visible');
+    assert.ok(await page.getByText(/This product is archived/).isVisible());
+    assert.deepEqual(writes,['deliver','link','link'],'Disclosure and reload never write');
     assert.deepEqual(unexpected,[]);
     assert.deepEqual(errors,[]);
   } finally {
@@ -180,7 +221,10 @@ async function verify(browser, width) {
     executablePath:process.env.STOCK_CHROMIUM_EXECUTABLE,headless:true,
   });
   try {
-    for(const width of [320,390,1280]) await verify(browser,width);
+    for(const width of [320,390,1280]) {
+      await verify(browser,width);
+      console.log('PASS '+width+'px: Product Master disclosure keeps the item photo and packing controls visible.');
+    }
     console.log('PASS: Product Master thumbnails, enlarged responsive photo comparison, and unchanged packing and linking on mobile and desktop.');
   } finally {
     await browser.close();
