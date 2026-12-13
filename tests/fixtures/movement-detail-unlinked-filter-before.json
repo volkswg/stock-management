@@ -1,0 +1,51 @@
+{
+  "edits": {
+    "src/app/movements/[id]/MovementDetailPage.tsx": {
+      "afterSha256": "6357358089e046f111f34fec0226ba4449f67309a4599558b55f84e667658494",
+      "beforeSha256": "2a2221e59dbc30345113f5686b00a2870fe5ee8c03e0728e5c3728cd3eaaa1cb",
+      "inverse": [
+        {
+          "start": 84,
+          "count": 1,
+          "before": "  const [itemFilter, setItemFilter] = useState<\"all\" | \"missing\">(\"all\");\n"
+        },
+        {
+          "start": 181,
+          "count": 10,
+          "before": "  const shopMissingCount = currentRecords.filter((record) => !isValidMovementQuantity(record.quantity)).length;\n  const visibleRecords = itemFilter === \"missing\"\n    ? currentRecords.filter((record) => !isValidMovementQuantity(record.quantity))\n    : currentRecords;\n"
+        },
+        {
+          "start": 479,
+          "count": 1,
+          "before": "                {!destinationSelecting ? <div className={styles.itemFilters} aria-label=\"Filter movement items\">\n"
+        },
+        {
+          "start": 482,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 505,
+          "count": 1,
+          "before": "                {visibleRecords.length === 0 ? <Card className={styles.emptyCard}><Empty description=\"All quantities for this shop are ready\"><Button onClick={() => setItemFilter(\"all\")}>Show all items</Button></Empty></Card> : null}\n"
+        }
+      ]
+    },
+    "src/app/movements/[id]/movementDetail.module.css": {
+      "afterSha256": "c1b35d0ce6832b751f7e0c277b878c31b6791173333ee44e8f269d2d00c7469d",
+      "beforeSha256": "2ec3902ccd0ee5c67452e838528e4a1f8013fa4e2bcc37cb92ddc680d6bcea6a",
+      "inverse": [
+        {
+          "start": 28,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 105,
+          "count": 2,
+          "before": "  .itemFilters { flex-wrap: nowrap; }\n  .itemFilters :global(.ant-btn) { flex: 1; padding-inline: 9px; font-size: 12px; }\n"
+        }
+      ]
+    }
+  }
+}
