@@ -3,6 +3,7 @@
 import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
+  DownOutlined,
   EditOutlined,
   DeleteOutlined,
   LeftOutlined,
@@ -630,12 +631,16 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
   const [remark, setRemark] = useState(record.remark);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string>();
+  const [productPanelExpanded, setProductPanelExpanded] = useState<boolean>();
   const nextRemark = remark.trim();
   const calculatedQuantity = nextRemark !== record.remark ? parseQuantity(nextRemark)?.quantity : undefined;
   const nextQuantity = calculatedQuantity || quantity.trim();
   const quantityMissing = !isValidMovementQuantity(record.quantity);
   const busy = saving || uploading || deleting || actionsDisabled;
   const hasPacking=packProduct!==undefined;
+  const productPanelOpen = productPanelExpanded ?? !packProduct?.active;
+  const productLinkStatus = packProduct ? (packProduct.active ? "Linked" : "Archived") : "Not linked";
+  const productPanelId = `movement-product-master-${record.movementId}`;
   const requestPhoto=movementImageUrl(record.productImageUrl,900);
   const referencePhoto=movementImageUrl(packProduct?.imageUrl ?? "",600);
   const noteInputId = `movement-note-${record.movementId}`;
@@ -694,13 +699,24 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
         </div>
         <div className={styles.itemBody}>
           {hasPacking?<div className={styles.packingProduct}>
-            <Text strong>Identify Product Master item</Text>
-            {packProduct?<><a href={'/products/'+encodeURIComponent(packProduct.id)}>{packProduct.label}</a>
-              {referencePhoto?<div><Text type="secondary">Product Master reference</Text><br/><Image width={88} height={72} style={{objectFit:'contain'}} src={referencePhoto} preview={{src:movementImageUrl(packProduct.imageUrl,1600)}} alt="Product Master reference photo"/></div>:null}
-              {!packProduct.active?<Text type="warning">This product is archived. Choose an active product before posting stock.</Text>:null}
-            </>:<Text type="secondary">Match the staff request photo to an existing product before posting stock. You can do this after delivery.</Text>}
-            <MovementStockTransfer master={record.movementMasterId} item={record.movementId} purpose="identify"
-              disabled={busy} requestPhoto={requestPhoto} linkedLabel={packProduct?.label} onChanged={onStockChanged}/>
+            <button type="button" className={styles.packingProductToggle}
+              aria-expanded={productPanelOpen} aria-controls={productPanelId}
+              onClick={() => setProductPanelExpanded(previous => !(previous ?? !packProduct?.active))}>
+              <span className={styles.packingProductHeading}>
+                <Text strong>Identify Product Master item</Text>
+                {!productPanelOpen && packProduct ? <span className={styles.packingProductName}>{packProduct.label}</span> : null}
+              </span>
+              <span className={styles.packingProductStatus} data-linked={packProduct?.active === true}>{productLinkStatus}</span>
+              <DownOutlined className={styles.packingProductChevron} aria-hidden="true" />
+            </button>
+            <div id={productPanelId} className={styles.packingProductBody} hidden={!productPanelOpen}>
+              {packProduct?<><a href={'/products/'+encodeURIComponent(packProduct.id)}>{packProduct.label}</a>
+                {referencePhoto?<div><Text type="secondary">Product Master reference</Text><br/><Image width={88} height={72} style={{objectFit:'contain'}} src={referencePhoto} preview={{src:movementImageUrl(packProduct.imageUrl,1600)}} alt="Product Master reference photo"/></div>:null}
+                {!packProduct.active?<Text type="warning">This product is archived. Choose an active product before posting stock.</Text>:null}
+              </>:<Text type="secondary">Match the staff request photo to an existing product before posting stock. You can do this after delivery.</Text>}
+              <MovementStockTransfer master={record.movementMasterId} item={record.movementId} purpose="identify"
+                disabled={busy} requestPhoto={requestPhoto} linkedLabel={packProduct?.label} onChanged={onStockChanged}/>
+            </div>
           </div>:null}
           <Space className={styles.itemBadges} size={6} wrap>
             <Tag color={quantityMissing ? "orange" : "cyan"}>{quantityMissing ? "Needs quantity" : `${record.quantity} pieces`}</Tag>

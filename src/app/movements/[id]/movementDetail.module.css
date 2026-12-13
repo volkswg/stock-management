@@ -64,7 +64,21 @@
 .editActions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; }
 .editActions :global(.ant-btn) { height: 44px; font-weight: 600; }
 .remark { margin: 0 !important; padding: 12px 14px; border: 1px solid #e1e5e2; border-radius: 10px; background: #f7f9f7; white-space: pre-wrap; overflow-wrap: anywhere; }
-.packingProduct { display: grid; gap: 7px; justify-items: start; padding: 12px; background: #f4f8f5; border: 1px solid #dfeae2; border-radius: 10px; overflow-wrap: anywhere; }
+.packingProduct { background: #f4f8f5; border: 1px solid #dfeae2; border-radius: 10px; overflow-wrap: anywhere; }
+.packingProductToggle {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 8px;
+  width: 100%; min-height: 46px; padding: 10px 12px; border: 0; border-radius: 9px; background: transparent;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.packingProductToggle:focus-visible { outline: 2px solid #157347; outline-offset: 2px; }
+.packingProductHeading { min-width: 0; display: grid; gap: 3px; }
+.packingProductName { color: #52665d; font-size: 12px; }
+.packingProductStatus { padding: 2px 6px; border-radius: 5px; background: #fff3da; color: #785114; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.packingProductStatus[data-linked="true"] { background: #e4f2e8; color: #195b38; }
+.packingProductChevron { color: #52665d; justify-self: center; font-size: 12px; }
+.packingProductToggle[aria-expanded="true"] .packingProductChevron { transform: rotate(180deg); }
+.packingProductBody { display: grid; gap: 7px; justify-items: start; padding: 10px 12px 12px; border-top: 1px solid #dfeae2; }
+.packingProductBody[hidden] { display: none; }
 .itemMeta { display: grid; gap: 3px; overflow-wrap: anywhere; }
 .itemMeta :global(.ant-typography) { font-size: 11px; }
 .itemMeta > :last-child { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 10px; color: #8a958e; }
