@@ -710,7 +710,7 @@ function MovementItem({ checked, record, packProduct, itemNumber, saving, upload
               <DownOutlined className={styles.packingProductChevron} aria-hidden="true" />
             </button>
             <div id={productPanelId} className={styles.packingProductBody} hidden={!productPanelOpen}>
-              {packProduct?<><a href={'/products/'+encodeURIComponent(packProduct.id)}>{packProduct.label}</a>
+              {packProduct?<><a href={'/products/'+encodeURIComponent(packProduct.id)} target="_blank" rel="noopener noreferrer">{packProduct.label}</a>
                 {referencePhoto?<div><Text type="secondary">Product Master reference</Text><br/><Image width={88} height={72} style={{objectFit:'contain'}} src={referencePhoto} preview={{src:movementImageUrl(packProduct.imageUrl,1600)}} alt="Product Master reference photo"/></div>:null}
                 {!packProduct.active?<Text type="warning">This product is archived. Choose an active product before posting stock.</Text>:null}
               </>:<Text type="secondary">Match the staff request photo to an existing product before posting stock. You can do this after delivery.</Text>}

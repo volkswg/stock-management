@@ -1,0 +1,41 @@
+{
+  "edits": {
+    "src/app/movements/[id]/MovementDetailPage.tsx": {
+      "afterSha256": "2a2221e59dbc30345113f5686b00a2870fe5ee8c03e0728e5c3728cd3eaaa1cb",
+      "beforeSha256": "9f93063f80290df78d310d431a27c02d215fa062666dcf1a15481dd1be34f168",
+      "inverse": [
+        {
+          "start": 712,
+          "count": 1,
+          "before": "              {packProduct?<><a href={'/products/'+encodeURIComponent(packProduct.id)}>{packProduct.label}</a>\n"
+        }
+      ]
+    },
+    "tools/stock-transfers/packed-browser.cjs": {
+      "afterSha256": "f248f8aa1f26eb0f88d5b354b5dbafe6802daaf5e15c35e40aab2f750815246c",
+      "beforeSha256": "5fa12d3684019af3a92f7aef8751da64652fc72f3bf9dff4ba021fe1a486782c",
+      "inverse": [
+        {
+          "start": 43,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 204,
+          "count": 12,
+          "before": "    await page.getByRole('link',{name:'Sample Desk',exact:true}).waitFor();\n"
+        },
+        {
+          "start": 224,
+          "count": 1,
+          "before": "    assert.deepEqual(writes,['deliver','link','link'],'Disclosure and reload never write');\n"
+        },
+        {
+          "start": 239,
+          "count": 1,
+          "before": "      console.log('PASS '+width+'px: Product Master disclosure keeps the item photo and packing controls visible.');\n"
+        }
+      ]
+    }
+  }
+}

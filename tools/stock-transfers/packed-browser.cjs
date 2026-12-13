@@ -41,6 +41,9 @@ async function verify(browser, width) {
       return route.fulfill({status:403,contentType:'text/html',body:'Synthetic image permission failure'});
     }
     if(url.origin!==origin){unexpected.push(url.origin+url.pathname);return route.abort();}
+    if(method==='GET'&&url.pathname==='/products/'+products[1].id){
+      return route.fulfill({contentType:'text/html',body:'<title>Synthetic Product Master detail</title>'});
+    }
     if(method==='GET'&&url.pathname===details){
       return route.fulfill({json:{records:[currentRecord()],packing:{[item]:product
         ?{id:product.id,label:product.productName,active:!archived,imageUrl:''}:null}}});
@@ -199,7 +202,18 @@ async function verify(browser, width) {
     assert.ok(await itemPhoto.isVisible());
     await productPanel.click();
     await change.waitFor();
-    await page.getByRole('link',{name:'Sample Desk',exact:true}).waitFor();
+    const productLink=page.getByRole('link',{name:'Sample Desk',exact:true});
+    assert.equal(await productLink.getAttribute('href'),'/products/'+products[1].id);
+    assert.equal(await productLink.getAttribute('target'),'_blank');
+    assert.equal(await productLink.getAttribute('rel'),'noopener noreferrer');
+    const movementUrl=page.url();
+    const [productPage]=await Promise.all([page.waitForEvent('popup'),productLink.click()]);
+    await productPage.waitForURL(origin+'/products/'+products[1].id);
+    assert.equal(await productPage.evaluate(()=>window.opener===null),true);
+    assert.equal(page.url(),movementUrl,'The original tab stays on Movement Detail');
+    assert.equal(await productPanel.getAttribute('aria-expanded'),'true');
+    assert.ok(await itemPhoto.isVisible());
+    await productPage.close();
     await productPanel.click();
     await change.waitFor({state:'hidden'});
     assert.ok(await itemPhoto.isVisible());
@@ -208,7 +222,7 @@ async function verify(browser, width) {
     await productPanel.getByText('Archived',{exact:true}).waitFor();
     assert.equal(await productPanel.getAttribute('aria-expanded'),'true','Archived links keep their warning visible');
     assert.ok(await page.getByText(/This product is archived/).isVisible());
-    assert.deepEqual(writes,['deliver','link','link'],'Disclosure and reload never write');
+    assert.deepEqual(writes,['deliver','link','link'],'Opening a product, disclosure, and reload never write');
     assert.deepEqual(unexpected,[]);
     assert.deepEqual(errors,[]);
   } finally {
@@ -223,7 +237,7 @@ async function verify(browser, width) {
   try {
     for(const width of [320,390,1280]) {
       await verify(browser,width);
-      console.log('PASS '+width+'px: Product Master disclosure keeps the item photo and packing controls visible.');
+      console.log('PASS '+width+'px: Product Master opens in a new tab and the movement stays open.');
     }
     console.log('PASS: Product Master thumbnails, enlarged responsive photo comparison, and unchanged packing and linking on mobile and desktop.');
   } finally {
