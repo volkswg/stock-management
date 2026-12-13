@@ -82,7 +82,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
   const [addItemOpen, setAddItemOpen] = useState(false);
   const [delivering, setDelivering] = useState(false);
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
-  const [itemFilter, setItemFilter] = useState<"all" | "missing">("all");
+  const [itemFilter, setItemFilter] = useState<"all" | "missing" | "unlinked">("all");
   const [destinationOptions, setDestinationOptions] = useState<MovementDestinationOptions>();
   const [destinationSelecting, setDestinationSelecting] = useState(false);
   const [destinationIds, setDestinationIds] = useState<Set<string>>(new Set());
@@ -179,10 +179,16 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
     shops[0] ||
     "";
   const currentRecords = recordsByShop[currentShop] || [];
-  const shopMissingCount = currentRecords.filter((record) => !isValidMovementQuantity(record.quantity)).length;
-  const visibleRecords = itemFilter === "missing"
-    ? currentRecords.filter((record) => !isValidMovementQuantity(record.quantity))
-    : currentRecords;
+  const missingRecords = currentRecords.filter((record) => !isValidMovementQuantity(record.quantity));
+  const shopMissingCount = missingRecords.length;
+  const unlinkedRecords = currentRecords.filter((record) => packing[record.movementId] === null);
+  const wouldHideEdits = currentRecords.some((record) => dirtyItemIds.has(record.movementId) && packing[record.movementId] !== null);
+  const visibleRecords = itemFilter === "missing" ? missingRecords
+    : itemFilter === "unlinked"
+      // Keep a draft visible if a product link is saved while its item is being edited.
+      ? currentRecords.filter((record) => packing[record.movementId] === null || dirtyItemIds.has(record.movementId))
+      : currentRecords;
+  const emptyDescription = itemFilter === "unlinked" ? "No unlinked items in this shop" : "All quantities for this shop are ready";
   const totalQuantity = sumQuantity(records);
   const missingQuantityCount = records.filter((record) => !isValidMovementQuantity(record.quantity)).length;
   const pendingProductCount = records.filter(record =>
@@ -471,9 +477,12 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
                   disabled={destinationBusy || destinationOpen || pendingDestination !== null}
                   block
                 />
-                {!destinationSelecting ? <div className={styles.itemFilters} aria-label="Filter movement items">
+                {!destinationSelecting ? <div className={styles.itemFilters} role="group" aria-label="Filter movement items">
                   <Button type={itemFilter === "all" ? "primary" : "default"} aria-pressed={itemFilter === "all"} onClick={() => setItemFilter("all")}>All items <span>{currentRecords.length}</span></Button>
                   <Button type={itemFilter === "missing" ? "primary" : "default"} aria-pressed={itemFilter === "missing"} onClick={() => setItemFilter("missing")}>Needs quantity <span>{shopMissingCount}</span></Button>
+                  <Button type={itemFilter === "unlinked" ? "primary" : "default"} aria-pressed={itemFilter === "unlinked"}
+                    disabled={itemFilter !== "unlinked" && wouldHideEdits} onClick={() => setItemFilter("unlinked")}>Unlinked <span>{unlinkedRecords.length}</span></Button>
+                  {wouldHideEdits ? <Text type="secondary" className={styles.filterHint}>Save or cancel edits to hide linked items.</Text> : null}
                 </div> : null}
                 <div className={styles.destinationToolbar}>
                   {destinationSelecting ? <>
@@ -494,7 +503,7 @@ export function MovementDetailPage({ movementMasterId }: { movementMasterId: str
                 </div>
               </div>
               <section id="movement-items" className={styles.itemGrid} aria-label={`${shopLabel(currentShop)} movement items`}>
-                {visibleRecords.length === 0 ? <Card className={styles.emptyCard}><Empty description="All quantities for this shop are ready"><Button onClick={() => setItemFilter("all")}>Show all items</Button></Empty></Card> : null}
+                {visibleRecords.length === 0 ? <Card className={styles.emptyCard}><Empty description={emptyDescription}><Button onClick={() => setItemFilter("all")}>Show all items</Button></Empty></Card> : null}
                 {visibleRecords.map((record) => (
                   <MovementItem
                     checked={packedIds.has(record.movementId)}

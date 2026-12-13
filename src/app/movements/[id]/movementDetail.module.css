@@ -26,6 +26,7 @@
 .itemFilters { display: flex; flex-wrap: wrap; gap: 8px; }
 .itemFilters :global(.ant-btn) { gap: 8px; font-size: 13px; }
 .itemFilters span { font-variant-numeric: tabular-nums; }
+.filterHint { flex-basis: 100%; font-size: 12px; }
 .itemGrid { display: grid; gap: 18px; scroll-margin-top: 132px; }
 .itemCard { overflow: hidden; border-radius: 16px; transition: background-color 160ms ease, border-color 160ms ease; }
 .itemCard :global(.ant-card-body) { padding: 20px; background: transparent; }
@@ -102,8 +103,8 @@
   .shopSummary strong { font-size: 23px; }
   .shopSummary span { font-size: 11px; }
   .reviewToolbar { gap: 10px; padding-block: 10px 14px; }
-  .itemFilters { flex-wrap: nowrap; }
-  .itemFilters :global(.ant-btn) { flex: 1; padding-inline: 9px; font-size: 12px; }
+  .itemFilters { gap: 6px; }
+  .itemFilters :global(.ant-btn) { flex: 1 0 auto; padding-inline: 8px; font-size: 12px; }
   .itemGrid { gap: 16px; }
   .itemCard :global(.ant-card-body) { padding: 14px; }
   .itemHeader { padding-bottom: 10px; margin-bottom: 14px; }
