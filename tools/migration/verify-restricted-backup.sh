@@ -15,7 +15,15 @@ containerId=$(docker --host="$host" run -d --memory=1g --cpus=1 -e POSTGRES_HOST
 pg(){ docker --host="$host" exec -i "$containerId" "$@"; }
 for attempt in $(seq 1 60); do if pg pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then break; fi; sleep 1; done
 pg psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated;' > "$artifacts/setup.log"
-for file in supabase/migrations/*.sql; do pg psql -U postgres -v ON_ERROR_STOP=1 < "$file" >> "$artifacts/setup.log"; done
+# This is a frozen compatibility drill for the restricted-reader recovery format.
+# Current-schema recovery is independently exercised in verify-current-postgres.sh.
+for version in 20261108184048 20261108191839 20261109205118 20261110011351 \
+ 20261111034402 20261112160852 20261116133534 20261116200541; do
+ files=(supabase/migrations/"$version"_*.sql)
+ test "${#files[@]}" -eq 1
+ test -f "$files"
+ pg psql -U postgres -v ON_ERROR_STOP=1 < "$files" >> "$artifacts/setup.log"
+done
 pg psql -U postgres -v ON_ERROR_STOP=1 >> "$artifacts/setup.log" <<'FIXTURE'
 INSERT INTO stock_operational.orders(id,status,seller,"totalPrice","createdAt","updatedAt","createdBy") VALUES ('WT_BACKUP_READER','draft','WT',12.34,'2026-01-01','2026-01-01','WT');
 CREATE ROLE ha_backup LOGIN CONNECTION LIMIT 2 NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;

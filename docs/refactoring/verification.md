@@ -34,7 +34,7 @@ not start PostgreSQL or replace the full suite.
 
 The app workflow calls [Migration acceptance](../../.github/workflows/migration-acceptance.yml)
 when the PR includes a schema, database adapter, API, recovery, dependency or
-CI change. Only recognized UI, ordinary docs, and narrowly scoped UI test
+CI change. Only recognized UI (including shared UI components and styles), ordinary docs, and narrowly scoped UI test
 changes omit that job. The scope check compares the complete Git diff from the
 merge base and runs full acceptance for missing history or unclassified paths.
 For a database or recovery PR, wait for both jobs to pass.
@@ -57,7 +57,7 @@ gh workflow run critical-release.yml --ref main -f source_sha=FULL_COMMIT_SHA -f
 Use [Migration acceptance](../../.github/workflows/migration-acceptance.yml)
 for database, API, runtime configuration, dependency, CI, backup and recovery
 changes, or whenever the critical workflow refuses the scope. The full
-`synthetic-acceptance` job and its recovery evidence are unchanged. A green
+`synthetic-acceptance` job still publishes evidence tied to the exact source SHA. A green
 app-only PR check or a legacy Sheets run is not production release evidence.
 For either eligible workflow, follow the
 [production release procedure](../database-migration.md#cloud-application-only-release).
@@ -77,9 +77,12 @@ gh workflow run legacy-sheets-acceptance.yml --ref main -f source_sha=FULL_COMMI
 `npm test -- --sheets-history` runs the historical Node and nested Python checks
 without Docker. `npm test -- --postgres-release` preserves the other historical
 regressions, historical type witnesses, and all current native source checks.
-Unqualified `npm test` runs both sets as before. Some required recovery checks
-still reuse the immutable synthetic workbook fixture data without running the
-retired Sheets tests. No import tool or recorded migration evidence was removed.
+Unqualified `npm test` runs both sets as before. Neither the historical runner nor
+the Sheets import runs in required CI. No import tool or migration evidence was removed.
+
+[Legacy PostgreSQL acceptance](../../.github/workflows/legacy-postgres-acceptance.yml)
+keeps the eight archived PostgreSQL rehearsals on demand. Select `extended` to
+also run the predecessor application, database and hosted-cutover harnesses.
 
 ### Codex Cloud
 
@@ -204,24 +207,34 @@ those pins: add a bounded test-only inverse for the reviewed files, never rewrit
 existing fixtures, skip assertions or silently accept arbitrary documentation drift.
 Keep source witnesses compact; original human-readable history stays linked in Git.
 
-Native acceptance independently proves historical schemas, then runs actual current
-owners on fresh synthetic final-schema databases. It revokes runtime execution of
-old typed row mappings, checks named projections, media, row edits, both LINE image
-flows, image retry/reload, Products and receipt JSONB with the operational payment
-table absent. Historical rebuild/inverse witnesses run only with matching source.
-Recovery checks retain archives, private configuration/permissions, Products and
-four sequence states. Known test-only canonicalizations of dropped column slots
-and exact equivalent media CHECK parentheses remain narrowly scoped in source;
-other definitions/validation flags stay exact. This does not change production
-fingerprint formats or authorize a DROP/restore.
+Required PostgreSQL acceptance runs `npm test -- --current` and builds an empty
+database in a disposable PostgreSQL 17 container. The schema-only CI checkpoint
+predates receiving, transfers and destination edits. The runner applies their
+reviewed SQL to reproduce the released schema. The checkpoint is a test fixture,
+not a deployment baseline or a production backup.
+
+New versioned SQL is applied to both empty and populated copies of that released
+schema. The populated data is written directly in SQL, with no Sheets credentials,
+exports or import. The manifest rejects edits to already-released SQL and flags
+new guarded operator SQL that needs an explicit synthetic rehearsal. When moving
+the checkpoint forward, review the new schema and migration list together and
+retain the original upgrade evidence.
+
+Current tests exercise production adapters and app routes against those databases,
+including LINE images, order retry/reload, receipt payments, receiving and stock
+transfers. The job restores a synthetic logical dump and compares table digests,
+sequence state, schema and permissions, including private configuration and the
+archive. It publishes checksums and counts only. Separate recovery checks retain
+restricted-reader safety and legacy fingerprint compatibility without importing a
+workbook. This does not change production recovery formats or authorize a restore.
 
 `bash tools/native-postgres/verify-accounts.sh` separately checks synthetic private
 account configuration, metadata/token separation, runtime/reader denials, constraints,
 wrong-target/populated-target refusal, redaction and dump/restore permissions.
 No real tokens, records, providers or hosted resource are involved.
 
-The full acceptance workflow retains regression/lint/types, historical/current
-PostgreSQL, pooling, accounts, recovery and the credential-free production build.
+The full acceptance workflow retains regression/lint/types, current PostgreSQL,
+pooling, accounts, recovery and the credential-free production build.
 Parent-owned historical scripts may be
 sourced phases, not standalone production commands. Reuse passing evidence where
 the delta permits; a failure warrants investigating/rechecking the affected chain.

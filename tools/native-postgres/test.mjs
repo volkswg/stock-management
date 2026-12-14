@@ -5,23 +5,28 @@ import {spawnSync} from 'node:child_process';
 import {selectHistoricalTests} from '../ci/historical-sheets-scope.mjs';
 const args=process.argv.slice(2);
 const scope=args.length===0?'all':args.length===1&&args[0]==='--postgres-release'?'postgres-release':
- args.length===1&&args[0]==='--sheets-history'?'sheets-history':null;
-if(!scope)throw Error('Expected no arguments, --postgres-release, or --sheets-history');
-const owned=mkdtempSync(join(tmpdir(),'stock-pre-native-'));
+ args.length===1&&args[0]==='--sheets-history'?'sheets-history':args.length===1&&args[0]==='--current'?'current':null;
+if(!scope)throw Error('Expected no arguments, --current, --postgres-release, or --sheets-history');
 function run(command,args,cwd){
  const result=spawnSync(command,args,{cwd,env:{PATH:process.env.PATH,CI:'1'},stdio:'inherit'});
  if(result.status!==0)throw Error(`${command} exited ${result.status}`);
 }
-try {
- run('python3',['tools/native-postgres/history-copy.py',owned]);
- console.log('Historical regression and type witnesses: pinned pre-native source (not current acceptance)');
- if(scope==='all')run('npm',['test'],owned);
- else run('node',['--test','--test-isolation=none',...selectHistoricalTests(readdirSync(join(owned,'tests')),scope)],owned);
- if(scope!=='sheets-history')run('npm',['run','typecheck'],owned);
- if(scope!=='sheets-history')currentChecks();
-} finally {rmSync(owned,{recursive:true,force:true});}
+if(scope==='current')currentChecks();
+else historicalChecks();
 
-function currentChecks(){
+function historicalChecks(){
+ const owned=mkdtempSync(join(tmpdir(),'stock-pre-native-'));
+ try {
+  run('python3',['tools/native-postgres/history-copy.py',owned]);
+  console.log('Historical regression and type witnesses: pinned pre-native source (not current acceptance)');
+  if(scope==='all')run('npm',['test'],owned);
+  else run('node',['--test','--test-isolation=none',...selectHistoricalTests(readdirSync(join(owned,'tests')),scope)],owned);
+  if(scope!=='sheets-history')run('npm',['run','typecheck'],owned);
+  if(scope!=='sheets-history')currentChecks({historical:true});
+ } finally {rmSync(owned,{recursive:true,force:true});}
+}
+
+function currentChecks({historical=false}={}){
  console.log('Current native PostgreSQL source checks');
  run('node',['--test','tests/native-postgres/movement-ai.test.cjs','tools/movement-ai-bridge.test.mjs','tools/movement-ai-photos.test.mjs']);
  run('node',['--test','tests/native-postgres/receiving.test.cjs']);
@@ -29,8 +34,8 @@ function currentChecks(){
  run('node',['--test','tests/native-postgres/receiving-ui.test.mjs']);
  run('node',['--test','tests/native-postgres/scoped-reads.test.cjs']);
  run('node',['--test','tests/native-postgres/scoped-order-pagination.test.mjs']);
- run('node',['--test','tests/native-postgres/order-page-size.test.mjs']);
- run('node',['--test','tests/native-postgres/order-list-pagination.test.mjs','tests/native-postgres/order-quantity-comparison.test.mjs']);
+ if(historical)run('node',['--test','tests/native-postgres/order-page-size.test.mjs','tests/native-postgres/order-list-pagination.test.mjs']);
+ run('node',['--test','tests/native-postgres/order-quantity-comparison.test.mjs']);
  run('node',['--test','tools/cloud/workflow.test.mjs']);
  run('node',['--test','tests/native-postgres/order-seller.test.cjs','tests/native-postgres/order-seller-ui.test.mjs']);
  run('node',['--test','tests/native-postgres/movement-shop-ids.test.cjs']);

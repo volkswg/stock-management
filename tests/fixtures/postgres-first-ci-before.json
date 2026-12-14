@@ -1,0 +1,113 @@
+{
+  "edits": {
+    ".github/workflows/migration-acceptance.yml": {
+      "afterSha256": "d761c4ea03a46532f3ee3ba7ac60749ac2376d5b6589dab7a4450a0e2e52815d",
+      "beforeSha256": "cee0a5686b0b1e2c0455f4c2e12ace9fb97cf074f379d8ed2d956742a6b1eb41",
+      "inverse": [
+        {
+          "start": 45,
+          "count": 0,
+          "before": "          python3 tools/native-postgres/history-copy.py \"$RUNNER_TEMP/stock-pre-native-ci\"\n"
+        },
+        {
+          "start": 50,
+          "count": 5,
+          "before": "          npm test -- --postgres-release 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/regression.log\"\n"
+        },
+        {
+          "start": 57,
+          "count": 0,
+          "before": "          cd \"$RUNNER_TEMP/stock-pre-native-ci\"\n          env -i PATH=\"$PATH\" node --test tools/migration/local-write/guard.test.cjs tools/migration/local-write/oracle.test.cjs tools/migration/local-write/binary-fixtures.test.cjs tools/migration/local-write/capacity.test.cjs tools/migration/local-write/capacity-workload.test.cjs tools/migration/local-write/capacity-context.test.cjs tools/migration/local-write/provider-outcomes.test.cjs tools/migration/local-write/legacy-fixtures.test.cjs tools/migration/local-write/browser-interception.test.cjs tools/migration/local-write/recovery-readonly.test.cjs 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/local-write-harness.log\"\n          env -i PATH=\"$PATH\" node --test tools/migration/hosted-write/adapter.test.cjs tools/migration/hosted-write/integration.test.cjs tools/migration/hosted-write/protocol.test.cjs 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/hosted-adapter-offline.log\"\n          env -i PATH=\"$PATH\" node tools/migration/hosted-write/inspect-packet.cjs > \"$GITHUB_WORKSPACE/evidence/hosted-packet-offline.json\"\n          python3 -m py_compile tools/migration/local-write/capacity-observer.py tools/migration/local-write/capacity-recovery.py tools/migration/local-write/capacity-start-app.py\n          python3 \"$GITHUB_WORKSPACE/tools/ci/postgres-python-tests.py\" 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/python.log\"\n"
+        },
+        {
+          "start": 58,
+          "count": 0,
+          "before": "        working-directory: ${{ runner.temp }}/stock-pre-native-ci\n"
+        },
+        {
+          "start": 61,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 64,
+          "count": 1,
+          "before": "          env -i PATH=\"$PATH\" node --test tools/migration/readonly-staging.test.cjs 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/readonly-staging.log\"\n          bash \"$GITHUB_WORKSPACE/tools/native-postgres/verify-postgres.sh\" 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/typed-postgres.log\"\n"
+        },
+        {
+          "start": 67,
+          "count": 0,
+          "before": "          STOCK_HA_EVIDENCE_DIR=\"$GITHUB_WORKSPACE/evidence\" bash tools/migration/verify-persistence-history.sh --hosted-tooling 2>&1 | tee \"$GITHUB_WORKSPACE/evidence/hosted-tooling-integration.log\"\n"
+        }
+      ]
+    },
+    "docs/refactoring/verification.md": {
+      "afterSha256": "ce72a3d6f0ed6c1646440f61fe186b7423e0e5de3ccb7148fec105eed0e217e8",
+      "beforeSha256": "df6f5eece667ff09d9a9a1a5d7f3fdafea462bbc93d4550233fdb1d61ac195f2",
+      "inverse": [
+        {
+          "start": 36,
+          "count": 1,
+          "before": "CI change. Only recognized UI, ordinary docs, and narrowly scoped UI test\n"
+        },
+        {
+          "start": 59,
+          "count": 1,
+          "before": "`synthetic-acceptance` job and its recovery evidence are unchanged. A green\n"
+        },
+        {
+          "start": 79,
+          "count": 6,
+          "before": "Unqualified `npm test` runs both sets as before. Some required recovery checks\nstill reuse the immutable synthetic workbook fixture data without running the\nretired Sheets tests. No import tool or recorded migration evidence was removed.\n"
+        },
+        {
+          "start": 209,
+          "count": 20,
+          "before": "Native acceptance independently proves historical schemas, then runs actual current\nowners on fresh synthetic final-schema databases. It revokes runtime execution of\nold typed row mappings, checks named projections, media, row edits, both LINE image\nflows, image retry/reload, Products and receipt JSONB with the operational payment\ntable absent. Historical rebuild/inverse witnesses run only with matching source.\nRecovery checks retain archives, private configuration/permissions, Products and\nfour sequence states. Known test-only canonicalizations of dropped column slots\nand exact equivalent media CHECK parentheses remain narrowly scoped in source;\nother definitions/validation flags stay exact. This does not change production\nfingerprint formats or authorize a DROP/restore.\n"
+        },
+        {
+          "start": 235,
+          "count": 2,
+          "before": "The full acceptance workflow retains regression/lint/types, historical/current\nPostgreSQL, pooling, accounts, recovery and the credential-free production build.\n"
+        }
+      ]
+    },
+    "tools/migration/verify-restricted-backup.sh": {
+      "afterSha256": "9060e52a7c775ea06ad54df1c4e7e85ad008b2c7753288c5f08882b9795b3965",
+      "beforeSha256": "cc73332ac4d1c8b76ad0c4beb41b31eb6fe36937491b58941dce2974a463bf56",
+      "inverse": [
+        {
+          "start": 17,
+          "count": 9,
+          "before": "for file in supabase/migrations/*.sql; do pg psql -U postgres -v ON_ERROR_STOP=1 < \"$file\" >> \"$artifacts/setup.log\"; done\n"
+        }
+      ]
+    },
+    "tools/native-postgres/test.mjs": {
+      "afterSha256": "8556c3d2d224a21ace949f565b4d0547877a91d8be88367e365edc54f7a06e04",
+      "beforeSha256": "2946e0775bb160d063d3c273d09f48ab772f7e87a63dd58322aa72dbd10e3d4a",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 2,
+          "before": " args.length===1&&args[0]==='--sheets-history'?'sheets-history':null;\nif(!scope)throw Error('Expected no arguments, --postgres-release, or --sheets-history');\nconst owned=mkdtempSync(join(tmpdir(),'stock-pre-native-'));\n"
+        },
+        {
+          "start": 13,
+          "count": 2,
+          "before": "try {\n run('python3',['tools/native-postgres/history-copy.py',owned]);\n console.log('Historical regression and type witnesses: pinned pre-native source (not current acceptance)');\n if(scope==='all')run('npm',['test'],owned);\n else run('node',['--test','--test-isolation=none',...selectHistoricalTests(readdirSync(join(owned,'tests')),scope)],owned);\n if(scope!=='sheets-history')run('npm',['run','typecheck'],owned);\n if(scope!=='sheets-history')currentChecks();\n} finally {rmSync(owned,{recursive:true,force:true});}\n"
+        },
+        {
+          "start": 16,
+          "count": 13,
+          "before": "function currentChecks(){\n"
+        },
+        {
+          "start": 36,
+          "count": 2,
+          "before": " run('node',['--test','tests/native-postgres/order-page-size.test.mjs']);\n run('node',['--test','tests/native-postgres/order-list-pagination.test.mjs','tests/native-postgres/order-quantity-comparison.test.mjs']);\n"
+        }
+      ]
+    }
+  }
+}

@@ -3,15 +3,19 @@ on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Full published commit SHA for the eight historical PostgreSQL rehearsals
+        description: Full published commit SHA for historical PostgreSQL rehearsals
         required: true
         type: string
+      extended:
+        description: Also run the predecessor app and hosted-cutover tooling checks
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   postgres-history:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Validate selected source
         env:
@@ -45,6 +49,27 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/migration/verify-persistence-history.sh schema 2>&1 | tee "$GITHUB_WORKSPACE/evidence/persistence-history.log"
+      - name: Extended archived regression
+        if: inputs.extended
+        run: |
+          set -euo pipefail
+          npm test -- --postgres-release 2>&1 | tee evidence/regression.log
+      - name: Extended archived database and cutover tooling
+        if: inputs.extended
+        working-directory: ${{ runner.temp }}/stock-legacy-postgres
+        env:
+          NODE_PATH: ${{ runner.temp }}/stock-browser-tools/node_modules
+          STOCK_CHROMIUM_EXECUTABLE: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          env -i PATH="$PATH" node --test tools/migration/local-write/guard.test.cjs tools/migration/local-write/oracle.test.cjs tools/migration/local-write/binary-fixtures.test.cjs tools/migration/local-write/capacity.test.cjs tools/migration/local-write/capacity-workload.test.cjs tools/migration/local-write/capacity-context.test.cjs tools/migration/local-write/provider-outcomes.test.cjs tools/migration/local-write/legacy-fixtures.test.cjs tools/migration/local-write/browser-interception.test.cjs tools/migration/local-write/recovery-readonly.test.cjs 2>&1 | tee "$GITHUB_WORKSPACE/evidence/local-write-harness.log"
+          env -i PATH="$PATH" node --test tools/migration/hosted-write/adapter.test.cjs tools/migration/hosted-write/integration.test.cjs tools/migration/hosted-write/protocol.test.cjs 2>&1 | tee "$GITHUB_WORKSPACE/evidence/hosted-adapter-offline.log"
+          env -i PATH="$PATH" node tools/migration/hosted-write/inspect-packet.cjs > "$GITHUB_WORKSPACE/evidence/hosted-packet-offline.json"
+          python3 -m py_compile tools/migration/local-write/capacity-observer.py tools/migration/local-write/capacity-recovery.py tools/migration/local-write/capacity-start-app.py
+          python3 "$GITHUB_WORKSPACE/tools/ci/postgres-python-tests.py" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/python.log"
+          env -i PATH="$PATH" node --test tools/migration/readonly-staging.test.cjs 2>&1 | tee "$GITHUB_WORKSPACE/evidence/readonly-staging.log"
+          bash "$GITHUB_WORKSPACE/tools/native-postgres/verify-postgres.sh" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/typed-postgres.log"
+          STOCK_HA_EVIDENCE_DIR="$GITHUB_WORKSPACE/evidence" bash tools/migration/verify-persistence-history.sh --hosted-tooling 2>&1 | tee "$GITHUB_WORKSPACE/evidence/hosted-tooling-integration.log"
       - name: Preserve synthetic historical evidence only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
