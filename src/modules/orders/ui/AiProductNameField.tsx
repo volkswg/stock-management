@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Alert, Button, Input, Space, Typography } from "antd";
+import { Alert, Button, Input, Typography } from "antd";
+import { InlineActionInput } from "@/shared/ui/InlineActionInput";
 import styles from "./orderItemCatalogue.module.css";
 
 type Props = {
@@ -95,13 +96,11 @@ export function AiProductNameField({ name, variant, orderId, itemId, imageUrl, d
   return (
     <div className={styles.aiName}>
       <label htmlFor={nameId}>Product name</label>
-      <Space.Compact block className={styles.aiNameControls}>
-        <Input id={nameId} value={name} placeholder="Enter a product name" maxLength={200} disabled={disabled}
-          onChange={event => { cancelSuggestion(); onChange(event.target.value); }} />
-        <Button type="primary" htmlType="button" icon={sparklesIcon}
+      <InlineActionInput id={nameId} value={name} placeholder="Enter a product name" maxLength={200} disabled={disabled}
+        onChange={event => { cancelSuggestion(); onChange(event.target.value); }}
+        suffix={<Button type="text" className={styles.aiNameButton} htmlType="button" icon={sparklesIcon}
           aria-label={suggestLabel} title={suggestLabel} disabled={disabled || !canSuggest || current?.kind === "loading"}
-          loading={current?.kind === "loading"} onClick={() => void getSuggestion()} />
-      </Space.Compact>
+          loading={current?.kind === "loading"} onClick={() => void getSuggestion()} />} />
       {photo && <Typography.Text type="secondary">AI uses this order item’s photo.</Typography.Text>}
       <label htmlFor={detailsId}>Product details for AI</label>
       <Input id={detailsId} value={details} maxLength={200} disabled={disabled}

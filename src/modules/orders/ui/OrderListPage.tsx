@@ -16,7 +16,6 @@ import {
   Card,
   ConfigProvider,
   Empty,
-  Input,
   Modal,
   Pagination,
   Select,
@@ -25,6 +24,7 @@ import {
   Typography,
 } from "antd";
 import { useEffect, useRef, useState } from "react";
+import { InlineActionInput } from "@/shared/ui/InlineActionInput";
 import type { OrderListQuery, OrderListItem, OrderListPageResult } from "@/modules/orders/contracts";
 import { getOrderPage } from "./api";
 import { OrderMobileCard } from "./OrderMobileCard";
@@ -243,10 +243,10 @@ export function OrderListPage() {
 
           <Card className={styles.orderList + " " + mobile.listPanel} styles={{ body: { padding: 0 } }}>
             <div className={styles.listToolbar + " " + mobile.toolbar}>
-              <Input
+              <InlineActionInput
                 aria-label="Search orders"
                 allowClear
-                className={imageSearch.enabled ? `${styles.searchInput} ${styles.withPhotoSearch}` : styles.searchInput}
+                className={styles.searchInput}
                 prefix={<SearchOutlined />}
                 suffix={imageSearch.enabled ? <OrderImageSearchButton lookup={imageSearch}/> : undefined}
                 placeholder="Seller, user or order ref"

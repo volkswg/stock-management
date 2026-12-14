@@ -71,11 +71,6 @@
   min-width: 0;
 }
 
-.searchInput.withPhotoSearch {
-  padding-block: 0;
-  padding-inline-end: 0;
-}
-
 .shipmentFilter {
   width: 160px;
   flex: 0 0 auto;
