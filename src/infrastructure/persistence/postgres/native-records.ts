@@ -2,7 +2,7 @@ import "server-only";
 import { currentTransaction, requireMutation, PersistenceFailure } from "./database";
 
 export type RecordValue = string | number | boolean | null;
-export type Column = { readonly column: string; readonly kind: "text" | "numeric" | "bigint" | "boolean" | "timestamp" | "jsonb" | "media"; readonly trimBoolean?: boolean; readonly textOnly?: boolean; readonly nullText?: "null"; readonly preserveEmptyText?: boolean };
+export type Column = { readonly column: string; readonly kind: "text" | "numeric" | "bigint" | "boolean" | "timestamp" | "jsonb" | "media"; readonly trimBoolean?: boolean; readonly textOnly?: boolean; readonly nullText?: "null" };
 export type NativeRecord = Readonly<Record<string, RecordValue>>;
 export type Columns = Readonly<Record<string, Column>>;
 export type NamedRecord<C extends Columns> = { readonly [K in keyof C]: RecordValue };
@@ -116,7 +116,6 @@ export class NativeRecords<C extends Columns> {
     const field = this.columns[name];
     if (!field) throw new PersistenceFailure(409, "Unknown record field.");
     if (numericKey && name === this.key) return this.keyParameter(position, true);
-    if (field.kind === "text" && field.preserveEmptyText) return `$${position}::text`;
     const value = `nullif($${position}::text,'')`;
     return field.kind === "timestamp" ? `stock_operational.native_timestamp_input($${position}::text)`
       : field.kind === "media" ? `stock_operational.media_ref_for_url_v1(${value})`

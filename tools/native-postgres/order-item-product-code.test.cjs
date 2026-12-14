@@ -60,10 +60,10 @@ async function stored(item) {
   return (await owner.query('SELECT "productCode", "quoteQuantity", "deliveredQuantity" FROM stock_operational.order_items WHERE id=$1', [item])).rows[0];
 }
 
-test('Order Detail clears an existing code to an actual empty string and reads it back', async () => {
+test('Order Detail stores a cleared product code as SQL NULL and displays it as blank', async () => {
   const {items} = await patch(itemId, {productCode: ''}, true);
   assert.equal(items[0].productCode, '');
-  assert.deepEqual(await stored(itemId), {productCode: '', quoteQuantity: '5', deliveredQuantity: '3'});
+  assert.deepEqual(await stored(itemId), {productCode: null, quoteQuantity: '5', deliveredQuantity: '3'});
   const {order} = await readOrder();
   const saved = order.productImages.find(item => item.id === itemId);
   assert.equal(saved.productCode, '');
@@ -73,7 +73,7 @@ test('single-item edits accept a code and clear whitespace without changing quan
   assert.equal((await patch(itemId, {productCode: ' NEXT '}, false)).item.productCode, 'NEXT');
   assert.equal((await stored(itemId)).productCode, 'NEXT');
   assert.equal((await patch(itemId, {productCode: '  '}, false)).item.productCode, '');
-  assert.deepEqual(await stored(itemId), {productCode: '', quoteQuantity: '5', deliveredQuantity: '3'});
+  assert.deepEqual(await stored(itemId), {productCode: null, quoteQuantity: '5', deliveredQuantity: '3'});
 });
 
 test('quantity-only edits preserve a pre-existing SQL NULL product code', async () => {
