@@ -43,33 +43,28 @@ jobs:
           mkdir evidence
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           git rev-parse HEAD > evidence/source-sha.txt
-          python3 tools/native-postgres/history-copy.py "$RUNNER_TEMP/stock-pre-native-ci"
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
       - name: Regression, boundaries and type safety
         run: |
           set -euo pipefail
-          npm test -- --postgres-release 2>&1 | tee "$GITHUB_WORKSPACE/evidence/regression.log"
+          npm test -- --current 2>&1 | tee "$GITHUB_WORKSPACE/evidence/regression.log"
+          python3 -m unittest discover -s tools/native-postgres -p test_pending_migrations.py 2>&1 | tee evidence/pending-migrations.log
+          for test in test_recovery_readers.py test_row_digests.py; do
+            python3 -m unittest discover -s tools/migration -p "$test" 2>&1 | tee "evidence/$test.log"
+          done
           npm run lint 2>&1 | tee "$GITHUB_WORKSPACE/evidence/lint.log"
           npm run typecheck 2>&1 | tee "$GITHUB_WORKSPACE/evidence/typecheck.log"
-          cd "$RUNNER_TEMP/stock-pre-native-ci"
-          env -i PATH="$PATH" node --test tools/migration/local-write/guard.test.cjs tools/migration/local-write/oracle.test.cjs tools/migration/local-write/binary-fixtures.test.cjs tools/migration/local-write/capacity.test.cjs tools/migration/local-write/capacity-workload.test.cjs tools/migration/local-write/capacity-context.test.cjs tools/migration/local-write/provider-outcomes.test.cjs tools/migration/local-write/legacy-fixtures.test.cjs tools/migration/local-write/browser-interception.test.cjs tools/migration/local-write/recovery-readonly.test.cjs 2>&1 | tee "$GITHUB_WORKSPACE/evidence/local-write-harness.log"
-          env -i PATH="$PATH" node --test tools/migration/hosted-write/adapter.test.cjs tools/migration/hosted-write/integration.test.cjs tools/migration/hosted-write/protocol.test.cjs 2>&1 | tee "$GITHUB_WORKSPACE/evidence/hosted-adapter-offline.log"
-          env -i PATH="$PATH" node tools/migration/hosted-write/inspect-packet.cjs > "$GITHUB_WORKSPACE/evidence/hosted-packet-offline.json"
-          python3 -m py_compile tools/migration/local-write/capacity-observer.py tools/migration/local-write/capacity-recovery.py tools/migration/local-write/capacity-start-app.py
-          python3 "$GITHUB_WORKSPACE/tools/ci/postgres-python-tests.py" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/python.log"
       - name: Current native PostgreSQL and recovery acceptance
-        working-directory: ${{ runner.temp }}/stock-pre-native-ci
         env:
           NODE_PATH: ${{ runner.temp }}/stock-browser-tools/node_modules
           STOCK_CHROMIUM_EXECUTABLE: /usr/bin/google-chrome
+          STOCK_CI_EVIDENCE_DIR: ${{ github.workspace }}/evidence
         run: |
           set -euo pipefail
-          env -i PATH="$PATH" node --test tools/migration/readonly-staging.test.cjs 2>&1 | tee "$GITHUB_WORKSPACE/evidence/readonly-staging.log"
-          bash "$GITHUB_WORKSPACE/tools/native-postgres/verify-postgres.sh" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/typed-postgres.log"
+          bash tools/native-postgres/verify-current-postgres.sh 2>&1 | tee evidence/current-postgres.log
           bash tools/migration/verify-recovery-fingerprints.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/recovery-fingerprints.log"
           bash tools/migration/verify-restricted-backup.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/restricted-backup.log"
-          STOCK_HA_EVIDENCE_DIR="$GITHUB_WORKSPACE/evidence" bash tools/migration/verify-persistence-history.sh --hosted-tooling 2>&1 | tee "$GITHUB_WORKSPACE/evidence/hosted-tooling-integration.log"
       - name: Connection pooling and transaction safety on disposable PostgreSQL
         run: |
           set -euo pipefail

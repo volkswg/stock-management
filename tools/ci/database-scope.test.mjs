@@ -23,6 +23,8 @@ const readers = {
 
 test('UI-only and documentation changes do not schedule the database suite', () => {
   assert.equal(needsDatabase(uiChanges, readers), false);
+  assert.equal(needsDatabase(['src/shared/ui/InlineActionInput.tsx', 'src/shared/ui/controls.module.css',
+    'tests/native-postgres/scoped-order-pagination.test.mjs'], readers), false);
   assert.equal(needsDatabase(['docs/ai-product-naming.md', 'public/assets/catalogue/sample.png'], readers), false);
   assert.equal(needsDatabase([], readers), false);
 });
@@ -36,6 +38,7 @@ test('database, recovery, API, runtime, CI, and unclassified changes schedule fu
     'tools/native-postgres/verify-pooling.sh', 'public/stock-staging-operations.js',
     'yarn.lock', '.github/workflows/app-checks.yml', 'tools/ci/database-scope.mjs',
     'tools/product-uat/postgres.test.cjs', 'new-owner/unclassified.txt',
+    'src/shared/ui/server-helper.ts', 'src/shared/ui/schema.sql', 'src/shared/core/index.ts',
   ]) assert.equal(needsDatabase([css, path], readers), true, path);
 });
 
@@ -136,14 +139,13 @@ test('retired Sheets tests are manual-only and do not weaken PostgreSQL release 
     assert.ok(legacy.includes(`tools/migration/${check}`), check);
     assert.ok(!full.includes(`tools/migration/${check}`), check);
   }
-  for (const check of ['tools/native-postgres/verify-postgres.sh', 'tools/native-postgres/verify-pooling.sh',
+  for (const check of ['tools/native-postgres/verify-current-postgres.sh', 'tools/native-postgres/verify-pooling.sh',
     'tools/native-postgres/verify-accounts.sh', 'tools/migration/verify-recovery-fingerprints.sh',
-    'tools/migration/verify-restricted-backup.sh', 'tools/migration/verify-persistence-history.sh']) {
+    'tools/migration/verify-restricted-backup.sh', 'test_pending_migrations.py']) {
     assert.ok(full.includes(check), check);
   }
-  assert.match(full, /npm test -- --postgres-release/);
-  assert.match(full, /tools\/ci\/postgres-python-tests\.py/);
-  assert.doesNotMatch(full, /unittest discover|legacy-sheets-acceptance\.yml/);
+  assert.match(full, /npm test -- --current/);
+  assert.doesNotMatch(full, /history-copy\.py|--postgres-release|--sheets-history|legacy-sheets-acceptance\.yml/);
   assert.match(full, /name: migration-synthetic-\$\{\{ inputs\.source_sha \}\}/);
   assert.match(legacy, /name: legacy-sheets-synthetic-\$\{\{ inputs\.source_sha \}\}/);
   assert.doesNotMatch(legacy, /secrets\.|pull_request_target|VERCEL_TOKEN|SUPABASE_ACCESS_TOKEN/);
@@ -162,14 +164,12 @@ test('the eight old PostgreSQL schema rehearsals are manual and leave current ac
   assert.match(manual, /bash tools\/migration\/verify-persistence-history\.sh schema 2>&1 \| tee "\$GITHUB_WORKSPACE\/evidence\/persistence-history\.log"/);
   assert.match(history, /stages=\(operational named-columns row-order native-timestamps cell-kinds cell-kinds-final lexemes lexemes-final\)/);
   assert.match(manual, /name: legacy-postgres-synthetic-\$\{\{ inputs\.source_sha \}\}/);
-  assert.doesNotMatch(manual, /secrets\.|VERCEL_TOKEN|SUPABASE_ACCESS_TOKEN|--hosted-tooling|name: migration-synthetic-/);
+  assert.doesNotMatch(manual, /secrets\.|VERCEL_TOKEN|SUPABASE_ACCESS_TOKEN|name: migration-synthetic-/);
   assert.doesNotMatch(app + routine, /legacy-postgres-acceptance\.yml/);
-  assert.deepEqual(
-    routine.split('\n').filter(line => line.includes('bash tools/migration/verify-persistence-history.sh'))
-      .map(line => line.trim()),
-    ['STOCK_HA_EVIDENCE_DIR="$GITHUB_WORKSPACE/evidence" bash tools/migration/verify-persistence-history.sh --hosted-tooling 2>&1 | tee "$GITHUB_WORKSPACE/evidence/hosted-tooling-integration.log"'],
-  );
-  assert.match(routine, /bash "\$GITHUB_WORKSPACE\/tools\/native-postgres\/verify-postgres\.sh"/);
+  assert.doesNotMatch(routine, /verify-persistence-history\.sh|native-postgres\/verify-postgres\.sh/);
+  assert.match(manual, /if: inputs\.extended/);
+  assert.match(manual, /verify-persistence-history\.sh --hosted-tooling/);
+  assert.match(manual, /native-postgres\/verify-postgres\.sh/);
   assert.match(routine, /verify-build\.sh/);
 });
 

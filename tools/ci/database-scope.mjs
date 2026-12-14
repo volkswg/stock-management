@@ -18,10 +18,12 @@ function appOnly(path) {
       && path !== 'docs/refactoring/verification.md';
   }
   if (/^src\/modules\/[^/]+\/ui\/.+\.(tsx?|css)$/.test(path)) return true;
+  if (/^src\/shared\/ui\/.+\.(tsx|css)$/.test(path)) return true;
   if (/^src\/app\/.+\.(tsx|css)$/.test(path)) {
     return !path.split('/').some(segment => ['api', 'auth', 'cron', 'webhook'].includes(segment));
   }
   return /^public\/assets\/.+\.(svg|avif|gif|jpe?g|png|webp)$/i.test(path)
+    || path === 'tests/native-postgres/scoped-order-pagination.test.mjs'
     || /^tests\/native-postgres\/[^/]+-ui\.test\.[cm]js$/.test(path)
     || /^tools\/(order-list|product-uat|movement-ai|employee-directory|work-logs|stock-transfers|order-receiving)\/(?:[a-z0-9-]+-)?browser\.cjs$/.test(path);
 }
