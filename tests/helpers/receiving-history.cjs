@@ -12,6 +12,7 @@ function restore(name, data, fixture) {
   return result;
 }
 exports.beforeReceiving = (name, data) => {
+  data = restore(name, data, 'order-item-blank-product-code-before.json');
   data = restore(name, data, 'postgres-first-ci-before.json');
   data = restore(name, data, 'inline-product-name-action-before.json');
   data = restore(name, data, 'movement-detail-unlinked-filter-before.json');
