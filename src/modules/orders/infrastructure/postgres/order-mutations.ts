@@ -15,11 +15,7 @@ export function createOrderMutationStore(storage: Pick<Storage, "orders" | "orde
         items.set(target, record); return target;
       } };
     },
-    writeQuantities(target, read) {
-      const { quoteQuantity, deliveredQuantity, createdAt, updatedAt } = read();
-      // A quantity edit must not materialize a historical NULL code as empty text.
-      return storage.orderItems.update(items.get(target)!, { quoteQuantity, deliveredQuantity, createdAt, updatedAt });
-    },
+    writeQuantities: (target, read) => storage.orderItems.update(items.get(target)!, read()),
     writeProductCode: (target, productCode, createdAt, updatedAt) => storage.orderItems.update(items.get(target)!, { productCode, createdAt, updatedAt }),
     async writeItemChanges(read) { for (const change of read()) await storage.orderItems.update(items.get(change.target)!, { [change.field]: change.value }); },
     async readOrders() {

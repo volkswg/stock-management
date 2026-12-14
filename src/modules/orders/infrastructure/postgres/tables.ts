@@ -20,7 +20,7 @@ export function ordersTables() {
       imageUrl: { column: "imageMediaId", kind: "media" },
       quoteQuantity: { column: "quoteQuantity", kind: "numeric" },
       deliveredQuantity: { column: "deliveredQuantity", kind: "numeric" },
-      productCode: { column: "productCode", kind: "text", preserveEmptyText: true },
+      productCode: { column: "productCode", kind: "text" },
       createdAt: { column: "createdAt", kind: "timestamp" },
       updatedAt: { column: "updatedAt", kind: "timestamp" },
       deletedAt: { column: "deletedAt", kind: "timestamp" },
