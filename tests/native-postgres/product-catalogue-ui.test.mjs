@@ -81,7 +81,6 @@ function aiField(initialName=''){
  const h=componentHarness('src/modules/orders/ui/AiProductNameField.tsx',{
   load:(file,options)=>{let id=0;return load(file,{...options,imports:{...options.imports,
    react:{...options.imports.react,useId:()=>':ai-'+(id++)+':'},
-   antd:new Proxy(options.imports.antd,{get:(target,key)=>key==='Space'?{Compact:'Space.Compact'}:target[key]}),
   }});},
   globals:{fetch:(path,options)=>new Promise(resolve=>{requests.push({path,options,resolve});})},
  });
@@ -89,7 +88,7 @@ function aiField(initialName=''){
   onChange(value){values.push(value);props={...props,name:value};}};
  h.mount(h.module.AiProductNameField,props);
  const draw=()=>h.render(h.module.AiProductNameField,props);
- const input=()=>elements(draw(),'Input')[0];
+ const input=()=>elements(draw(),'InlineActionInput')[0];
  const button=()=>elements(draw(),'Button').find(e=>e.props['aria-label']==='Suggest name with AI');
  return {h,draw,input,button,requests,values,set(next){props={...props,...next};draw();}};
 }
@@ -107,17 +106,31 @@ test('a successful AI result fills the editable name immediately without a secon
  assert.equal(b.input().props.value,'ชามสีเขียวทรงกลม');assert.equal(b.requests.length,1);
  b.h.unmount();
 });
-test('the name input shares one compact control with an accessible two-sparkle button',()=>{
+test('the name input uses a single field with an accessible trailing two-sparkle action',()=>{
  const b=aiField();
- const [compact]=elements(b.draw(),'Space.Compact');assert.ok(compact);
- assert.deepEqual(plain(compact.props.children.map(child=>typeof child.type==='string'?child.type:child.type.name)),['Input','Button']);
- const button=b.button().props;
+ const field=b.input();assert.equal(field.props.placeholder,'Enter a product name');
+ assert.equal(field.props.suffix.type,'Button');
+ assert.equal(field.props.suffix.props['aria-label'],'Suggest name with AI');
+ const button=b.button().props;assert.equal(button.type,'text');
  assert.equal(button.icon.type,'svg');assert.equal(button.icon.props['data-icon'],'sparkles');
  assert.equal(button.icon.props['aria-hidden'],'true');assert.equal(button.icon.props.focusable,'false');
  assert.equal(elements(button.icon,'path').length,2);
  assert.equal(button.htmlType,'button');assert.equal(button.children,undefined);
  assert.equal(button.title,'Suggest name with AI');assert.equal(b.requests.length,0);
  b.h.unmount();
+});
+test('the shared input forwards text, accessibility, and optional leading and trailing controls',()=>{
+ const prefix={type:'SearchIcon'},suffix={type:'PhotoAction'},onChange=()=>{};
+ const h=componentHarness('src/shared/ui/InlineActionInput.tsx',{load});
+ const props={className:'orders-search',prefix,suffix,placeholder:'Find an order',value:'test',allowClear:true,onChange,'aria-label':'Search orders'};
+ const [affixed]=elements(h.mount(h.module.InlineActionInput,props),'Input');
+ assert.equal(affixed.props.prefix,prefix);assert.equal(affixed.props.suffix,suffix);
+ assert.equal(affixed.props.placeholder,props.placeholder);assert.equal(affixed.props['aria-label'],props['aria-label']);
+ assert.equal(affixed.props.onChange,onChange);assert.equal(affixed.props.allowClear,true);
+ assert.equal(affixed.props.className,'hasAction orders-search');
+ const [plainInput]=elements(h.render(h.module.InlineActionInput,{...props,suffix:undefined}),'Input');
+ assert.equal(plainInput.props.className,'orders-search');assert.equal(plainInput.props.suffix,undefined);
+ h.unmount();
 });
 test('late suggestions cannot overwrite typing or fill a changed or closed form',async()=>{
  const b=aiField('Original draft');b.button().props.onClick();

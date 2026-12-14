@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Opt-in Playwright with synthetic responses. */
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
-const base='http://127.0.0.1:3222';
+const base='http://127.0.0.1:'+(process.env.STOCK_TEST_PORT||'3222');
 const orderId='ORDER-AI-NAME-LAYOUT',itemId='101',orderPath='/orders/'+orderId,detail='/api'+orderPath;
 const photo='/assets/movement-ai-uat/chair-red.png',now='2026-12-07T00:00:00Z';
 const namePath='/api/products/name-suggestion';
@@ -40,12 +40,26 @@ async function verify(browser,width){
   const create=dialog.getByRole('button',{name:'Create and link',exact:true});
   await suggest.click({trial:true});
   assert.equal(await suggest.locator('svg[data-icon="sparkles"] path').count(),2);
-  const [inputBox,buttonBox,dialogBox]=await Promise.all([name.boundingBox(),suggest.boundingBox(),dialog.boundingBox()]);
-  assert.ok(Math.abs(inputBox.x+inputBox.width-buttonBox.x)<=2,'Input and AI button are joined without a gap');
-  assert.ok(Math.abs(inputBox.y-buttonBox.y)<=1&&Math.abs(inputBox.height-buttonBox.height)<=1,'Input and AI button have the same height');
-  assert.ok(buttonBox.width>=44&&buttonBox.height>=44&&buttonBox.x+buttonBox.width<=Math.min(width,dialogBox.x+dialogBox.width),`AI button fits with a full touch target at ${width}px: ${JSON.stringify({inputBox,buttonBox,dialogBox})}`);
+  const [buttonBox,dialogBox]=await Promise.all([suggest.boundingBox(),dialog.boundingBox()]);
+  assert.ok(buttonBox.width>=44&&buttonBox.height>=44&&buttonBox.x+buttonBox.width<=Math.min(width,dialogBox.x+dialogBox.width),
+   `AI action fits with a full touch target at ${width}px`);
   await dialog.getByRole('textbox',{name:'Product details for AI',exact:true}).click();
-  assert.equal(await suggest.evaluate(button=>getComputedStyle(button).boxShadow),'none','The attached button must not cast a line below the input');
+  await page.mouse.move(0,0);
+  await page.waitForFunction(()=>{
+   const button=document.querySelector('[role="dialog"] button[aria-label="Suggest name with AI"]');
+   return button&&getComputedStyle(button).backgroundColor==='rgba(0, 0, 0, 0)';
+  });
+  const surface=await suggest.evaluate(button=>{
+   const field=button.closest('.ant-input-affix-wrapper'), box=button.getBoundingClientRect(), edge=field?.getBoundingClientRect();
+   const style=getComputedStyle(button), separator=getComputedStyle(button,'::before');
+   return {sharedField:!!field?.querySelector('input[placeholder="Enter a product name"]'),
+    inset:edge?edge.right-box.right:-100, border:style.borderInlineStartWidth,
+    separator:separator.borderInlineStartWidth, background:style.backgroundColor, shadow:style.boxShadow};
+  });
+  assert.equal(surface.sharedField,true,'The sparkle action sits inside the name field border');
+  assert.ok(surface.inset>=0&&surface.inset<=3,'The action is inside the trailing edge');
+  assert.equal(surface.border,'0px');assert.equal(surface.separator,'0px');
+  assert.equal(surface.background,'rgba(0, 0, 0, 0)');assert.equal(surface.shadow,'none');
   assert.equal(await create.isDisabled(),true);
   await name.focus();
   await page.keyboard.press('Tab');
@@ -63,7 +77,7 @@ async function verify(browser,width){
   assert.equal(await name.inputValue(),manual);
   assert.deepEqual(requests.map(r=>[r.orderId,r.itemId,r.currentName]),[[orderId,itemId,''],[orderId,itemId,manual]]);
   assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
-  console.log(`PASS ${width}px: joined two-sparkle control, no button shadow, keyboard focus, autofill and no auto-save`);
+  console.log(`PASS ${width}px: inline two-sparkle action, no divider or button shadow, keyboard focus, autofill and no auto-save`);
  }finally{await context.close();}
 }
 

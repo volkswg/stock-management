@@ -47,14 +47,32 @@
   gap: 6px;
 }
 
-.aiNameControls > :global(.ant-input) {
-  min-width: 0;
-  min-height: 44px;
-}
-
-.aiNameControls > :global(.ant-btn.ant-btn-variant-solid) {
+.aiNameButton:global(.ant-btn.ant-btn-icon-only) {
   flex: none;
   min-width: 44px;
   min-height: 44px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 5px;
   box-shadow: none;
+  padding: 0;
+  color: #52665d;
+  background: transparent;
+}
+
+.aiNameButton:global(.ant-btn.ant-btn-icon-only):not(:disabled):hover,
+.aiNameButton:global(.ant-btn.ant-btn-icon-only):focus-visible {
+  color: #157347;
+  background: #edf5f0;
+}
+
+.aiNameButton:global(.ant-btn.ant-btn-icon-only):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.aiNameButton:global(.ant-btn.ant-btn-icon-only):disabled {
+  color: #8b9690;
+  background: transparent;
 }

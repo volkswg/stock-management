@@ -43,7 +43,7 @@ test('server clamping, empty results and popstate restore page/size without a du
 });
 test('search is debounced and all filters are server requests, reset page and retain the chosen page size',async()=>{
  const b=setup('https://example.invalid/orders?page=3&pageSize=20');await b.settle();
- elements(b.tree(),'Input')[0].props.onChange({target:{value:'ไทย'}});b.tree();await b.settle();assert.equal(b.calls.length,1);
+ elements(b.tree(),'InlineActionInput')[0].props.onChange({target:{value:'ไทย'}});b.tree();await b.settle();assert.equal(b.calls.length,1);
  await new Promise(resolve=>setTimeout(resolve,270));await b.settle();assert.equal(b.calls.at(-1).query.query,'ไทย');assert.equal(b.calls.at(-1).query.page,1);assert.equal(b.calls.at(-1).query.pageSize,20);assert.equal(b.controls()[0].props.total,67);
  elements(b.tree(),'Tabs')[0].props.onChange('completed');await b.settle();assert.equal(b.calls.at(-1).query.status,'completed');assert.ok(b.rows().every(o=>o.status==='complete'));
  elements(b.tree(),'Select')[0].props.onChange('linked');await b.settle();assert.equal(b.calls.at(-1).query.shipmentLink,'linked');assert.ok(b.rows().every(o=>o.shipmentId));b.h.unmount();

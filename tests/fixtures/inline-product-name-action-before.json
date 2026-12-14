@@ -1,0 +1,156 @@
+{
+  "edits": {
+    "src/modules/orders/ui/AiProductNameField.tsx": {
+      "afterSha256": "e99090cb2e703caaa8614bc55e5e68a9048d171940ff8c9319b42584bb9cd895",
+      "beforeSha256": "699f2e2a28ab21804d9e365adb088c9fcd59c936c1b5bb1310bb4c287d4f2cc8",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 2,
+          "before": "import { Alert, Button, Input, Space, Typography } from \"antd\";\n"
+        },
+        {
+          "start": 98,
+          "count": 3,
+          "before": "      <Space.Compact block className={styles.aiNameControls}>\n        <Input id={nameId} value={name} placeholder=\"Enter a product name\" maxLength={200} disabled={disabled}\n          onChange={event => { cancelSuggestion(); onChange(event.target.value); }} />\n        <Button type=\"primary\" htmlType=\"button\" icon={sparklesIcon}\n"
+        },
+        {
+          "start": 102,
+          "count": 1,
+          "before": "          loading={current?.kind === \"loading\"} onClick={() => void getSuggestion()} />\n      </Space.Compact>\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderListPage.tsx": {
+      "afterSha256": "ec7a19b47385329fb0b8cff0badf395ff868a9d4c3fa2971acb176fd42534b47",
+      "beforeSha256": "709c0e146011cdcbad2e957b5d450a73ab24ce2e25c58deac79545a90b6566a3",
+      "inverse": [
+        {
+          "start": 18,
+          "count": 0,
+          "before": "  Input,\n"
+        },
+        {
+          "start": 26,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 245,
+          "count": 1,
+          "before": "              <Input\n"
+        },
+        {
+          "start": 248,
+          "count": 1,
+          "before": "                className={imageSearch.enabled ? `${styles.searchInput} ${styles.withPhotoSearch}` : styles.searchInput}\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/orderItemCatalogue.module.css": {
+      "afterSha256": "f556dd3b0bfb69dde0f24aa437baede6b84a8a0c13a7976ce74f3563f7f9c70c",
+      "beforeSha256": "bdd98b0a31d2a235c9521ad0af21a2d43e073f23adced6305693b8dd094be9f6",
+      "inverse": [
+        {
+          "start": 49,
+          "count": 1,
+          "before": ".aiNameControls > :global(.ant-input) {\n  min-width: 0;\n  min-height: 44px;\n}\n\n.aiNameControls > :global(.ant-btn.ant-btn-variant-solid) {\n"
+        },
+        {
+          "start": 53,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 58,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 62,
+          "count": 16,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/ui/orders.module.css": {
+      "afterSha256": "97ae43809048a171f74c8645a9c224c58ccd2c1edb1bab3bda553dd23fd6e195",
+      "beforeSha256": "fcd1c646b95974de18f7e521c2098115e38f72964a496cd211dd793f8450a379",
+      "inverse": [
+        {
+          "start": 71,
+          "count": 0,
+          "before": "}\n\n.searchInput.withPhotoSearch {\n  padding-block: 0;\n  padding-inline-end: 0;\n"
+        }
+      ]
+    },
+    "tests/native-postgres/product-catalogue-ui.test.mjs": {
+      "afterSha256": "72f17cf727f358d76701408c4f26d44dfe049206998726a435bca745c582d27c",
+      "beforeSha256": "03220021464bde2376f9c3cae979f3f713ce7eac3889cba68d961a83cde8f186",
+      "inverse": [
+        {
+          "start": 83,
+          "count": 0,
+          "before": "   antd:new Proxy(options.imports.antd,{get:(target,key)=>key==='Space'?{Compact:'Space.Compact'}:target[key]}),\n"
+        },
+        {
+          "start": 90,
+          "count": 1,
+          "before": " const input=()=>elements(draw(),'Input')[0];\n"
+        },
+        {
+          "start": 108,
+          "count": 1,
+          "before": "test('the name input shares one compact control with an accessible two-sparkle button',()=>{\n"
+        },
+        {
+          "start": 110,
+          "count": 4,
+          "before": " const [compact]=elements(b.draw(),'Space.Compact');assert.ok(compact);\n assert.deepEqual(plain(compact.props.children.map(child=>typeof child.type==='string'?child.type:child.type.name)),['Input','Button']);\n const button=b.button().props;\n"
+        },
+        {
+          "start": 120,
+          "count": 13,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/scoped-order-pagination.test.mjs": {
+      "afterSha256": "b8cad2b8e8f3404efbef4d4b8c8e619ffb1735ee86e57b6e7fcea23ed41c0526",
+      "beforeSha256": "3dbe753303d2b05a97848e7f067c2ba24d9df898e3bb09536cbe2178227ce4d7",
+      "inverse": [
+        {
+          "start": 45,
+          "count": 1,
+          "before": " elements(b.tree(),'Input')[0].props.onChange({target:{value:'\u0e44\u0e17\u0e22'}});b.tree();await b.settle();assert.equal(b.calls.length,1);\n"
+        }
+      ]
+    },
+    "tools/product-uat/ai-name-browser.cjs": {
+      "afterSha256": "8ed419ed62ffd1b240bf8972832382fd5d164c9033ec896528d1ec7327e38c8a",
+      "beforeSha256": "dfe82a84fc3895a61ac529bd461e4106e0b3a6fd9337de9479a65de3ba53c38b",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 1,
+          "before": "const base='http://127.0.0.1:3222';\n"
+        },
+        {
+          "start": 42,
+          "count": 3,
+          "before": "  const [inputBox,buttonBox,dialogBox]=await Promise.all([name.boundingBox(),suggest.boundingBox(),dialog.boundingBox()]);\n  assert.ok(Math.abs(inputBox.x+inputBox.width-buttonBox.x)<=2,'Input and AI button are joined without a gap');\n  assert.ok(Math.abs(inputBox.y-buttonBox.y)<=1&&Math.abs(inputBox.height-buttonBox.height)<=1,'Input and AI button have the same height');\n  assert.ok(buttonBox.width>=44&&buttonBox.height>=44&&buttonBox.x+buttonBox.width<=Math.min(width,dialogBox.x+dialogBox.width),`AI button fits with a full touch target at ${width}px: ${JSON.stringify({inputBox,buttonBox,dialogBox})}`);\n"
+        },
+        {
+          "start": 46,
+          "count": 16,
+          "before": "  assert.equal(await suggest.evaluate(button=>getComputedStyle(button).boxShadow),'none','The attached button must not cast a line below the input');\n"
+        },
+        {
+          "start": 79,
+          "count": 1,
+          "before": "  console.log(`PASS ${width}px: joined two-sparkle control, no button shadow, keyboard focus, autofill and no auto-save`);\n"
+        }
+      ]
+    }
+  }
+}
