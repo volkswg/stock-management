@@ -1,0 +1,42 @@
+{
+  "edits": {
+    "src/infrastructure/persistence/postgres/native-records.ts": {
+      "afterSha256": "b6e387399a2293d1aacdff0df35e3cd42441e2bc3e5130281512f7fb5f4c0818",
+      "beforeSha256": "4ac532fca8dbd1493ec4c4d6c1a8285fd93fa0f3d73f6292c6cf91b271748c97",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 1,
+          "before": "export type Column = { readonly column: string; readonly kind: \"text\" | \"numeric\" | \"bigint\" | \"boolean\" | \"timestamp\" | \"jsonb\" | \"media\"; readonly trimBoolean?: boolean; readonly textOnly?: boolean; readonly nullText?: \"null\" };\n"
+        },
+        {
+          "start": 118,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/infrastructure/postgres/order-mutations.ts": {
+      "afterSha256": "eecf2ce71d765b67355c29a4fe485811dcb40d6d210d88f8156253c68c21df78",
+      "beforeSha256": "f97d0b6385c52b592feb028520ff6037ee32558bd512b6cdfddf4072d2de1ce9",
+      "inverse": [
+        {
+          "start": 17,
+          "count": 5,
+          "before": "    writeQuantities: (target, read) => storage.orderItems.update(items.get(target)!, read()),\n"
+        }
+      ]
+    },
+    "src/modules/orders/infrastructure/postgres/tables.ts": {
+      "afterSha256": "6c86aa7c95dc546969cd6ed41f7d662ab5ac2053348bd0a9e9f3e9f29cbebf10",
+      "beforeSha256": "109a7868aab083a3fe6f895769f3848bd38e34b481bd4de1783439eed585d377",
+      "inverse": [
+        {
+          "start": 22,
+          "count": 1,
+          "before": "      productCode: { column: \"productCode\", kind: \"text\" },\n"
+        }
+      ]
+    }
+  }
+}

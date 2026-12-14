@@ -121,6 +121,7 @@ runtime(){
    STOCK_STAGING_AUTH_TOKEN=synthetic-authorization-token-32-characters node --test "$@"
 }
 suite(){ local from=$1 db=$2; shift 2; clone "$from" "$db"; runtime "$db" "$@"; }
+suite ci_candidate np_blank_product_code tools/native-postgres/order-item-product-code.test.cjs
 suite ci_candidate np_application tools/native-postgres/application.test.cjs
 suite ci_candidate np_line tools/native-postgres/media-line.test.cjs
 suite ci_restore np_browser tools/native-postgres/browser.test.cjs
