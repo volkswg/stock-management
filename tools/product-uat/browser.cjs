@@ -29,7 +29,23 @@ assert.equal(url.hostname,'127.0.0.1');assert.equal(url.pathname,'/orders/UAT-PR
   // Catalogue edits belong to Product Master, never to the order-item link popup.
   await page.goto(url.origin+'/products');await page.getByRole('button',{name:'Edit product: Synthetic catalogue chair',exact:true}).click();
   await dialog.getByLabel('Product name',{exact:true}).fill('Synthetic catalogue chair edited');
+  const exclusion=dialog.getByRole('checkbox',{name:'Exclude from Movement AI suggestions',exact:true});
+  assert.equal(await exclusion.isChecked(),false);
+  await exclusion.check();
   await dialog.getByRole('button',{name:'Save product',exact:true}).click();await closed();
+  await page.setViewportSize({width:390,height:844});
+  await page.reload();
+  await page.getByRole('button',{name:'Edit product: Synthetic catalogue chair edited',exact:true}).click();
+  await exclusion.waitFor();
+  assert.equal(await exclusion.isChecked(),true);
+  await exclusion.uncheck();
+  await dialog.getByRole('button',{name:'Save product',exact:true}).click();await closed();
+  await page.reload();
+  await page.getByRole('button',{name:'Edit product: Synthetic catalogue chair edited',exact:true}).click();
+  await exclusion.waitFor();
+  assert.equal(await exclusion.isChecked(),false);
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();await closed();
+  await page.setViewportSize({width:1280,height:720});
   await page.goto(url.href);await edit('Synthetic catalogue chair edited').click();
   assert.equal(await dialog.getByLabel('Product name',{exact:true}).count(),0);
   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();await closed();

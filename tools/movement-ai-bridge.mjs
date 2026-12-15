@@ -67,7 +67,10 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
       if (Object.keys(input).length !== 2) throw new Error();
       catalogPhoto = orderSearchUploadSource(input.photo);
     } else if (!orderSearch && input?.phase === "product-catalog" && environment === "production") {
-      if (Object.keys(input).length !== 2) throw new Error();
+      // The previous app can still call the bridge during the rollout.
+      const keys = Object.keys(input).length;
+      if (keys !== (input.exclusionKey === undefined ? 2 : 3) ||
+          (input.exclusionKey !== undefined && (typeof input.exclusionKey !== "string" || !/^[a-f0-9]{64}$/.test(input.exclusionKey)))) throw new Error();
       catalogPhoto = movementAIPhotoSource(input.photo, 800, environment);
     } else if (!orderSearch && input?.phase === "movement-catalog" && environment === "production") {
       if (Object.keys(input).length !== 3 ||
@@ -131,7 +134,11 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
     }
     if (catalogPhoto) {
       const readCatalog = orderSearch ? readOrderCatalog : readProductCatalog;
-      const catalog = await readCatalog?.().catch(() => undefined);
+      const expectedExclusionKey = orderSearch ? undefined : input.exclusionKey;
+      const catalog = await readCatalog?.(expectedExclusionKey).catch(() => undefined);
+      if (expectedExclusionKey !== undefined && catalog?.exclusionKey !== expectedExclusionKey) {
+        return fail(503, "product_catalog_stale");
+      }
       if (!catalog) return fail(503, "catalog_unavailable");
       if (!catalog.sheets.length) return reply(res, 200, { ...context, value: {
         references: [], unavailablePhotos: 0, ...(orderSearch ? {} : { calls: 0 }),

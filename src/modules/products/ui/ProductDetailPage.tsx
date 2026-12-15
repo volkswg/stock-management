@@ -45,6 +45,7 @@ export function ProductDetailPage({productId}:{productId:string}){
        {key:'id',label:'Product ID',children:product.id},
        {key:'code',label:'Product code',children:product.productCode||'—'},
        {key:'variant',label:'Variant',children:product.variant||'—'},
+       ...(product.excludeFromMovementAI?[{key:'movement-ai',label:'Movement AI suggestions',children:'Excluded'}]:[]),
        {key:'created',label:'Created (Bangkok)',children:timestamp(product.createdAt)},
        {key:'updated',label:'Updated (Bangkok)',children:timestamp(product.updatedAt)},
       ]}/>

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -76,7 +77,10 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     AI_MOVEMENT_QUOTA_DB: join(temp, "quota.sqlite"),
   };
   const start = async (overrides = {}, bridgeSettings = env) => {
-    const child = spawn(process.execPath, ["--import", join(temp, "fake-drive.mjs"), "tools/movement-ai-bridge.mjs"], { env: { ...bridgeSettings, ...overrides }, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, ["tools/movement-ai-bridge.mjs"], {
+      env: { ...bridgeSettings, ...overrides, NODE_OPTIONS: "--import=" + join(temp, "fake-drive.mjs") },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     try { await Promise.race([
       once(child.stdout, "data"),
       once(child, "exit").then(() => { throw new Error("Movement bridge did not start"); }),
@@ -224,15 +228,20 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     await stop(proc);
 
     const products = refs.map((item, index) => ({ productId: String(index + 31), imageUrl: item.imageUrl }));
-    await writeFile(join(temp, "movement-product-photos.json"), JSON.stringify({ version: 1, kind: "products", references: products,
+    const exclusionKey = "a".repeat(64);
+    await writeFile(join(temp, "movement-product-photos.json"), JSON.stringify({ version: 1, kind: "products", exclusionKey, references: products,
       sheets: products.slice(0, 8).map((item, i) => ({ firstId: i + 1, urls: [item.imageUrl], photo: upload.photo })),
     }));
     upstreamCalls.length = 0;
     proc = await launch("products-catalog-quota.sqlite");
-    const productQuery = { phase: "product-catalog", photo: "https://drive.google.com/thumbnail?id=SyntheticInput&sz=w800" };
+    const productQuery = { phase: "product-catalog", photo: "https://drive.google.com/thumbnail?id=SyntheticInput&sz=w800", exclusionKey };
     assert.equal((await post(productQuery, "wrong")).status, 401);
     assert.equal((await post({ ...productQuery, photo: upload.photo })).status, 400);
     assert.equal((await post(productQuery, bridgeKey, "/order-photo-search")).status, 400);
+    const stale = await post({ ...productQuery, exclusionKey: "b".repeat(64) });
+    assert.equal(stale.status, 503);
+    assert.equal((await stale.json()).error, "product_catalog_stale");
+    assert.equal(upstreamCalls.length, 0);
     const matched = await post(productQuery);
     assert.equal(matched.status, 200);
     assert.deepEqual(await matched.json(), {
@@ -310,11 +319,14 @@ console.log(JSON.stringify(tiles.map(tile => tile.id)));
       { id: "20", productCode: "SKU-YELLOW", imageUrl: photo(20) },
       { id: "19", productCode: "UAT-IGNORED", imageUrl: photo(19) },
       { id: "18", productCode: "OLD", imageUrl: photo(18), deletedAt: "2026-12-11" },
+      { id: "17", productCode: "EXCLUDED", imageUrl: photo(17), excludeFromMovementAI: true },
+      { id: "7", productCode: "EXCLUDED-NO-PHOTO", imageUrl: "", excludeFromMovementAI: true },
     ], nextCursor: null } : { products: first, nextCursor: '21' });
   };
   assert.deepEqual(await refreshPhotoCatalog(tool, path, fetcher, "products"), { photos: 1, sheets: 1 });
   const catalog = JSON.parse(await readFile(path, "utf8"));
   assert.deepEqual(catalog.references, [{ productId: "20", imageUrl: photo(20) }]);
+  assert.equal(catalog.exclusionKey, createHash("sha256").update("7,17").digest("hex"));
   assert.deepEqual(reads, [null, "21"]);
   await assert.rejects(refreshPhotoCatalog(tool, path, async () => Response.json({ products: first, nextCursor: "21" }), "products"),
     /Invalid Product Master photo reference/);

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
@@ -64,6 +65,7 @@ const productId = /^[1-9][0-9]{0,18}$/;
 
 async function readProductReferences(fetcher) {
   const references = [];
+  const excludedIds = [];
   const seen = new Set();
   let after = null;
   do {
@@ -82,13 +84,19 @@ async function readProductReferences(fetcher) {
         throw Error("Invalid Product Master photo reference.");
       }
       seen.add(row.id);
-      if (!row.deletedAt && !/^UAT-/i.test(row.productCode) && imageReference(row)) {
+      if (row.excludeFromMovementAI !== undefined && typeof row.excludeFromMovementAI !== "boolean") {
+        throw Error("Invalid Product Master movement AI exclusion.");
+      }
+      if (row.deletedAt || /^UAT-/i.test(row.productCode)) continue;
+      if (row.excludeFromMovementAI) excludedIds.push(row.id);
+      else if (imageReference(row)) {
         references.push({ productId: row.id, imageUrl: row.imageUrl });
       }
     }
     after = nextCursor;
   } while (after !== null);
-  return references;
+  excludedIds.sort((a, b) => a.length - b.length || a.localeCompare(b));
+  return { references, exclusionKey: createHash("sha256").update(excludedIds.join(",")).digest("hex") };
 }
 
 function imageReference(value) {
@@ -108,6 +116,10 @@ async function loadCatalog(path, kind) {
     : orderPhotoReference;
   if (catalog?.version !== 1 || (catalog.kind ?? "orders") !== kind || !Array.isArray(catalog.references) ||
       !catalog.references.every(reference) || !Array.isArray(catalog.sheets)) throw Error("Invalid photo catalog.");
+  if (kind === "products" && catalog.exclusionKey !== undefined &&
+      (typeof catalog.exclusionKey !== "string" || !/^[a-f0-9]{64}$/.test(catalog.exclusionKey))) {
+    throw Error("Invalid Product Master catalogue exclusion key.");
+  }
   const photos = new Set(catalog.references.map(row => row.imageUrl));
   const used = new Set();
   let minimumFirstId = 1;
@@ -130,7 +142,8 @@ async function loadCatalog(path, kind) {
 export async function refreshPhotoCatalog(tool, path, fetcher = fetch, kind = "orders") {
   if (!isAbsolute(tool) || !isAbsolute(path)) throw Error("The photo catalog requires absolute paths.");
   if (kind !== "orders" && kind !== "products") throw Error("Invalid photo catalog type.");
-  const references = await (kind === "products" ? readProductReferences : readReferences)(fetcher);
+  const productCatalog = kind === "products" ? await readProductReferences(fetcher) : undefined;
+  const references = productCatalog?.references ?? await readReferences(fetcher);
   const urls = [...new Set(references.map(row => row.imageUrl))].sort();
   const work = await mkdtemp(join(dirname(path), ".order-photo-catalog-"));
   try {
@@ -140,7 +153,9 @@ export async function refreshPhotoCatalog(tool, path, fetcher = fetch, kind = "o
       previousUrls.every((url, index) => url === urls[index]) ? previous.sheets : await buildSheets(tool, work, urls, fetcher);
     if (urls.length && !sheets.length) throw Error("The Orders photo catalog has no readable images.");
     const draft = join(work, "catalog.json");
-    await writeFile(draft, JSON.stringify({ version: 1, ...(kind === "products" ? { kind } : {}), references, sheets }), { mode: 0o600 });
+    await writeFile(draft, JSON.stringify({
+      version: 1, ...(productCatalog ? { kind, exclusionKey: productCatalog.exclusionKey } : {}), references, sheets,
+    }), { mode: 0o600 });
     await rename(draft, path);
     return { photos: sheets.reduce((total, sheet) => total + sheet.urls.filter(Boolean).length, 0), sheets: sheets.length };
   } finally {
@@ -242,20 +257,22 @@ export function createPhotoCatalog(tool, path, kind = "orders") {
   let refreshing = false;
   let lastAttempt = 0;
   let cached;
-  return async () => {
+  return async (expectedExclusionKey) => {
     const current = await stat(path).catch(() => undefined);
-    if ((!current || Date.now() - current.mtimeMs > maxAge) && !refreshing && Date.now() - lastAttempt > retryDelay) {
+    if (current && (!cached || current.ino !== cached.inode || current.mtimeMs !== cached.mtime)) {
+      cached = { inode: current.ino, mtime: current.mtimeMs, catalog: await loadCatalog(path, kind).catch(() => undefined) };
+    }
+    const catalog = current && cached?.catalog;
+    const mismatched = expectedExclusionKey !== undefined && catalog?.exclusionKey !== expectedExclusionKey;
+    if ((!catalog || mismatched || Date.now() - current.mtimeMs > maxAge) && !refreshing && Date.now() - lastAttempt > retryDelay) {
       refreshing = true;
       lastAttempt = Date.now();
       void execute(process.execPath, [fileURLToPath(import.meta.url), tool, path, kind], "", refreshLimit).catch(() => {
         console.warn(`The ${kind} photo catalog could not refresh.`);
       }).finally(() => { refreshing = false; });
     }
-    if (!current) throw Error("The photo catalog is warming up.");
-    if (!cached || current.ino !== cached.inode || current.mtimeMs !== cached.mtime) {
-      cached = { inode: current.ino, mtime: current.mtimeMs, catalog: await loadCatalog(path, kind) };
-    }
-    return cached.catalog;
+    if (!catalog) throw Error("The photo catalog is warming up.");
+    return catalog;
   };
 }
 

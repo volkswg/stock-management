@@ -137,13 +137,13 @@ test('the Product Master bridge has a longer deadline, preserves usage and rejec
   const imageUrl = 'https://drive.google.com/file/d/Match/view';
   t.mock.method(global, 'fetch', async (url, options) => {
     assert.equal(url, connection.endpoint);
-    assert.deepEqual(JSON.parse(options.body), { phase: 'product-catalog', photo: 'synthetic' });
+    assert.deepEqual(JSON.parse(options.body), { phase: 'product-catalog', photo: 'synthetic', exclusionKey: 'a'.repeat(64) });
     if (routerTimeout) return Response.json({ error: 'unavailable' }, { status: 504 });
     return Response.json({ phase: 'product-catalog', source: 'stock-movement-bridge', usage,
       challenge: options.headers['X-Stock-Movement-AI-Challenge'],
       value: { references: [{ productId, imageUrl }], calls: 2, unavailablePhotos: 1 } });
   });
-  const search = () => searchMovementProductPhotos(connection, 'synthetic', new AbortController().signal);
+  const search = () => searchMovementProductPhotos(connection, 'synthetic', 'a'.repeat(64), new AbortController().signal);
   assert.deepEqual(await search(), { references: [{ productId, imageUrl }], unavailablePhotos: 1, usage: { calls: 2, ...usage } });
   productId = '9223372036854775808';
   await assert.rejects(search(), { code: 'bridge_unavailable' });

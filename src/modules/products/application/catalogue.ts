@@ -1,6 +1,6 @@
 import type { ProductCreateInput } from '../contracts';
 import type { ProductStore } from './ports/catalogue';
-import { ProductError,productInput,productId,revision } from '../domain/validation';
+import { ProductError,productInput,productUpdateInput,productId,revision } from '../domain/validation';
 function searchTerm(query:string) {
   if(query.length>200)throw new ProductError('Search is too long.');
   return query.trim();
@@ -18,7 +18,7 @@ export function catalogue(store:ProductStore) {
       return store.create(fields,input.referenceImageMediaId);
     },
     async update(id:string,expected:string,input:unknown) {
-      const result=await store.update(productId(id),revision(expected),productInput(input));
+      const result=await store.update(productId(id),revision(expected),productUpdateInput(input));
       if(!result)throw new ProductError('This product changed or was archived. Refresh and review your edit.',409,'product_revision_conflict');return result;
     },
     async archive(id:string,expected:string) {

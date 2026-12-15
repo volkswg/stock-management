@@ -1,4 +1,4 @@
-import type {Product, ProductCataloguePage, ProductInput} from './contracts';
+import type {Product, ProductCataloguePage, ProductUpdateInput} from './contracts';
 type Pending = { version: 1; key: string; body: string; method: string; path: string; scope: string };
 const prefix = 'stock-product-catalogue-pending:v1:';
 const inFlight = new Map<string, { body: string; promise: Promise<unknown> }>();
@@ -70,7 +70,7 @@ export function retryCatalogueRequest<T>(scope: string) {
   if (!saved) throw new Error('No pending product operation.');
   return catalogueMutation<T>(saved.path, saved.method, JSON.parse(saved.body), scope);
 }
-export function updateCatalogueProduct(product: Product, input: ProductInput, scope: string) {
+export function updateCatalogueProduct(product: Product, input: ProductUpdateInput, scope: string) {
   return catalogueMutation<{ product: Product }>('/api/products/' + encodeURIComponent(product.id), 'PATCH', { ...input, expectedRevision: product.revision }, scope);
 }
 export function archiveCatalogueProduct(product: Product, scope: string) {

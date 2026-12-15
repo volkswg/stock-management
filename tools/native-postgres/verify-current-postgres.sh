@@ -129,6 +129,7 @@ suite ci_candidate np_delivery tools/order-list/postgres-delivery-filter.test.cj
 suite ci_candidate np_uploads --test-name-pattern='current order creation commits more than 10 separate uploads per type|current Order Detail durably replays' tools/native-postgres/order-image-uploads.test.cjs
 suite ci_pre_receiving np_receiving tools/order-receiving/postgres.test.cjs
 clone ci_pre_transfer np_stock_transfers
+sql np_stock_transfers < supabase/migrations/20261215182324_product_movement_ai_exclusion.sql
 sql np_stock_transfers </dev/null -c "INSERT INTO stock_operational.stock_locations(name,type) VALUES('CI warehouse','warehouse'); INSERT INTO stock_operational.movement_location_settings(singleton,\"defaultSourceLocationId\") SELECT true,id FROM stock_operational.stock_locations WHERE name='CI warehouse';"
 runtime np_stock_transfers tools/stock-transfers/postgres.test.cjs
 suite ci_pre_transfer np_web_movement_item tools/stock-transfers/web-item-postgres.test.cjs

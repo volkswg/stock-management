@@ -65,7 +65,11 @@ export class MovementAIServiceError extends Error {
   ) { super(message); }
 }
 
-type BridgeInput = { phase: "clues" | "catalog" | "product-catalog"; photo: string } | {
+type BridgeInput = { phase: "clues" | "catalog"; photo: string } | {
+  phase: "product-catalog";
+  photo: string;
+  exclusionKey: string;
+} | {
   phase: "rank";
   photo: string;
   candidates: { id: string; label: string; photo: string }[];
@@ -117,6 +121,8 @@ function bridgeFailure(data: BridgeError, phase: BridgeInput["phase"]) {
     case "catalog_unavailable":
       return fromBridge(phase === "product-catalog" ? "The Product Master photo index is being prepared. Try again in a moment."
         : "The saved order photos are being prepared. Try again in a moment.", 503, data.error);
+    case "product_catalog_stale":
+      return fromBridge("The Product Master photo index is refreshing.", 503, data.error);
     case "capacity_reached":
       return fromBridge("The movement AI bridge is processing another suggestion. Try again in a moment or search manually.", 429, data.error);
     default:
@@ -205,8 +211,8 @@ export async function searchUnlinkedMovementPhotos(connection: Connection, refer
   };
 }
 
-export async function searchMovementProductPhotos(connection: Connection, photo: string, signal: AbortSignal) {
-  const { value, usage } = await request(connection, { phase: "product-catalog", photo }, signal);
+export async function searchMovementProductPhotos(connection: Connection, photo: string, exclusionKey: string, signal: AbortSignal) {
+  const { value, usage } = await request(connection, { phase: "product-catalog", photo, exclusionKey }, signal);
   const result = value as { references?: unknown; unavailablePhotos?: unknown; calls?: unknown } | null;
   const validId = (id: unknown) => typeof id === "string" && /^[1-9][0-9]{0,18}$/.test(id) &&
     (id.length < 19 || id <= "9223372036854775807");

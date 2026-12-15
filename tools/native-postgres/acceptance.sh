@@ -225,6 +225,7 @@ SQL
  printf "SELECT set_config('stock.expected_isolation_id',isolation_id::text,false) FROM stock_operational.environment;\n"
  cat "$STOCK_NATIVE_ROOT/supabase/migrations/20261122050700_product_master_order_item_uat.sql"
 } | pg psql -U postgres -d np_product_uat -v ON_ERROR_STOP=1 > "$artifacts/product-uat-install.log"
+pg psql -U postgres -d np_product_uat -v ON_ERROR_STOP=1 < "$STOCK_NATIVE_ROOT/supabase/migrations/20261215182324_product_movement_ai_exclusion.sql" > "$artifacts/product-ai-exclusion-install.log"
 native_run np_product_uat tools/product-uat/postgres.test.cjs
 
 # Production-specific SQL is exercised on another owned synthetic localhost copy.
