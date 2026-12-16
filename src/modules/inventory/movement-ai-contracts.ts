@@ -17,7 +17,13 @@ export type MovementAIResult = {
 export const movementAIFixtureId = /^UAT-TRANSFER-AI-[A-Z0-9-]{1,70}$/;
 export const movementAIFixturePhoto = /^\/assets\/movement-ai-uat\/(chair-red|chair-blue|desk|red-label|unlisted|unclear)\.png$/;
 export const movementAIMaxCandidates = 5;
+export const movementAIMaxSeenProducts = 30;
 export const productMovementPageSize = 100;
+
+export function isMovementAIProductId(id: unknown): id is string {
+  return typeof id === "string" && /^[1-9][0-9]{0,18}$/.test(id) &&
+    (id.length < 19 || id <= "9223372036854775807");
+}
 
 export type ProductMovementCandidate = {
   itemId: string;

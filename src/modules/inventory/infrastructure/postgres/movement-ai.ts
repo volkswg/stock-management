@@ -27,14 +27,14 @@ export async function readMovementAIPhoto(masterId: string, itemId: string) {
   return rows[0];
 }
 
-export async function readMovementSamePhoto(photoId: string): Promise<MovementAISuggestion[]> {
+export async function readMovementSamePhoto(photoId: string, seenProductIds: readonly string[] = []): Promise<MovementAISuggestion[]> {
   const { rows } = await currentTransaction().query<MovementAISuggestion>(`
     SELECT p.id::text,p."productCode",p."productName",coalesce(p.variant,'') AS variant,media."sourceUrl" AS "imageUrl"
     FROM stock_operational.products p
     JOIN stock_operational.media media ON media.id=p."referenceImageMediaId" AND media."deletedAt" IS NULL
     WHERE p."referenceImageMediaId"=$1::uuid AND p."deletedAt" IS NULL AND NOT p."excludeFromMovementAI"
-      AND NOT starts_with(upper(p."productCode"),'UAT-')
-    ORDER BY p.id LIMIT 3`, [photoId]);
+      AND NOT starts_with(upper(p."productCode"),'UAT-') AND p.id <> ALL($2::bigint[])
+    ORDER BY p.id LIMIT 3`, [photoId, seenProductIds]);
   return rows;
 }
 
@@ -52,7 +52,7 @@ export async function readMovementPhotoMatches(references: ProductPhotoReference
   return rows;
 }
 
-export async function readMovementAICandidates(clues: Clues, environment: "preview" | "production") {
+export async function readMovementAICandidates(clues: Clues, environment: "preview" | "production", seenProductIds: readonly string[] = []) {
   const { rows } = await currentTransaction().query<MovementAISuggestion & { exact: boolean; score: number }>(`
     SELECT candidates.* FROM (
       SELECT p.id::text,p."productCode",p."productName",coalesce(p.variant,'') AS variant,
@@ -63,11 +63,11 @@ export async function readMovementAICandidates(clues: Clues, environment: "previ
       FROM stock_operational.products p
       LEFT JOIN stock_operational.media media ON media.id=p."referenceImageMediaId" AND media."deletedAt" IS NULL
       WHERE p."deletedAt" IS NULL AND NOT p."excludeFromMovementAI" AND starts_with(upper(p."productCode"),'UAT-')=$4
-        AND (NOT $4 OR starts_with(p."productCode",'UAT-TRANSFER-AI-'))
+        AND (NOT $4 OR starts_with(p."productCode",'UAT-TRANSFER-AI-')) AND p.id <> ALL($5::bigint[])
     ) candidates
     WHERE $4 OR exact OR score>0
     ORDER BY exact DESC,score DESC,("imageUrl"<>'') DESC,id::bigint
-    LIMIT $3`, [clues.code, clues.terms, movementAIMaxCandidates, environment === "preview"]);
+    LIMIT $3`, [clues.code, clues.terms, movementAIMaxCandidates, environment === "preview", seenProductIds]);
   return rows;
 }
 

@@ -53,9 +53,12 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
         return;
       }
       const partsCount = request.messages[1].content.filter(part => part.type === "image_url").length;
+      const checkingMore = request.messages[0].content.includes("Skip these previously reviewed tile IDs");
       const content = movementCatalog
         ? JSON.stringify({ matches: [{ id: "1", score: 70 }, { id: "2", score: 98 }, { id: "3", score: 95 },
           { id: "100", score: 99 }, { id: "999", score: 100 }] })
+        : checkingMore
+        ? JSON.stringify({ matches: [{ id: "1", score: 99 }, { id: "2", score: 92 }, { id: "8", score: 84 }] })
         : productCatalog
         ? JSON.stringify({ matches: partsCount === 8
           ? [{ id: "1", score: 80 }, { id: "4", score: 88 }, { id: "2", score: 95 }, { id: "3", score: 20 }, { id: "999", score: 100 }]
@@ -252,6 +255,26 @@ test("only authenticated bounded images reach the gateway, and the daily quota p
     assert.ok(upstreamCalls.every(call => call.model === "openclaw/inventra-movement" && call.max_tokens === 4096));
     assert.deepEqual(upstreamCalls.map(call => call.messages[1].content.filter(part => part.type === "image_url").length).sort(), [2, 8]);
     assert.equal((await post(productQuery)).status, 429, "A request cannot search part of the Product Master after the quota is used");
+    await stop(proc);
+
+    // Another variant shares tile 2. Keep that tile eligible for its unseen product.
+    const sharedPhoto = { productId: "60", imageUrl: products[1].imageUrl };
+    await writeFile(join(temp, "movement-product-photos.json"), JSON.stringify({ version: 1, kind: "products", exclusionKey,
+      references: [...products, sharedPhoto], sheets: [{ firstId: 1, urls: products.slice(0, 8).map(item => item.imageUrl), photo: upload.photo }],
+    }));
+    upstreamCalls.length = 0;
+    proc = await launch("products-check-more-quota.sqlite");
+    const moreQuery = { ...productQuery, seenProductIds: [products[0].productId, products[1].productId, products[3].productId] };
+    assert.equal((await post({ ...moreQuery, seenProductIds: ["31", "31"] })).status, 400);
+    assert.equal((await post({ ...moreQuery, seenProductIds: ["9223372036854775808"] })).status, 400);
+    const more = await post(moreQuery);
+    assert.equal(more.status, 200);
+    assert.deepEqual((await more.json()).value, { references: [sharedPhoto, products[7]], unavailablePhotos: 1, calls: 1 });
+    assert.match(upstreamCalls[0].messages[0].content, /Skip these previously reviewed tile IDs and examine the remaining tiles: 1, 4\./);
+    const exhausted = await post({ ...productQuery, seenProductIds: [...products, sharedPhoto].map(row => row.productId) });
+    assert.equal(exhausted.status, 200);
+    assert.deepEqual((await exhausted.json()).value, { references: [], unavailablePhotos: 1, calls: 0 });
+    assert.equal(upstreamCalls.length, 1, "No model call when the indexed products have all been shown");
     await stop(proc);
 
     await writeFile(nativeTool, `#!${process.execPath}

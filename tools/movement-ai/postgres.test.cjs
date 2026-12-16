@@ -15,7 +15,7 @@ const origin='https://'+host;
 const master='UAT-TRANSFER-AI-DEMO-20261207';
 const ids=slot=>'UAT-TRANSFER-AI-ITEM-20261207-'+slot;
 const ctx=(item, id=master)=>({params:Promise.resolve({id,itemId:ids(item)})});
-const req=(slot, opts={})=>new Request(origin+'/api/movements/'+master+'/items/'+ids(slot)+'/product-suggestion',{
+const req=(slot, opts={})=>new Request(origin+'/api/movements/'+master+'/items/'+ids(slot)+'/product-suggestion'+(opts.query||''),{
  method:opts.method||'POST',headers:{origin:opts.origin||origin,...(opts.noAuth?{}:{authorization:auth})},...(opts.body?{body:opts.body}:{})
 });
 const {POST,GET}=require('../../src/app/api/movements/[id]/items/[itemId]/product-suggestion/route.ts');
@@ -98,6 +98,14 @@ test('database shortlist, exact SKU, ranking, caching and no movement writes',as
  assert.equal(cached.reused,true);
  assert.equal(cached.usage.calls,0);
  assert.equal(calls.length,3);
+ const moreRequest=()=>req('A',{query:'?seen='+exact.suggestions[0].id});
+ const more=await POST(moreRequest(),ctx('A'));
+ assert.equal(more.status,200,await more.clone().text());
+ assert.deepEqual((await more.json()).suggestions.map(row=>row.productCode),[candidate]);
+ assert.equal(calls.at(-1).phase,'rank');
+ assert.ok(calls.at(-1).candidates.every(row=>row.id!==exact.suggestions[0].id));
+ assert.equal((await (await POST(moreRequest(),ctx('A'))).json()).reused,true);
+ assert.equal(calls.length,5,'Follow-up results have their own cache entry');
  assert.equal((await owner.query('SELECT count(*)::int FROM stock_operational.movement_details WHERE "movementMasterId"=$1 AND "productId" IS NOT NULL',[master])).rows[0].count,0);
  assert.deepEqual((await owner.query('SELECT value::text FROM stock_operational.revision')).rows[0],before);
 });

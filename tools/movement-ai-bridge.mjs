@@ -7,6 +7,8 @@ import { MovementAIPhotoError, movementAIPhotoPart, movementAIPhotoSource, order
 import { buildMovementSearchSheets, createPhotoCatalog, orderCatalogMatches, orderCatalogSheetsPerCall, productCatalogMatches } from "./order-photo-catalog.mjs";
 const tokenText = /^[a-f0-9]{64}$/;
 const id = /^[1-9][0-9]{0,18}$/;
+// Keep the standalone worker limit aligned with movementAIMaxSeenProducts.
+const maxSeenProducts = 30;
 const port = setting("AI_MOVEMENT_BRIDGE_PORT", "STOCK_MOVEMENT_AI_PORT", 8792, 65535);
 const gatewayPort = setting("AI_MOVEMENT_GATEWAY_PORT", "STOCK_MOVEMENT_AI_GATEWAY_PORT", 19790, 65535);
 const environment = (process.env.AI_MOVEMENT_ENVIRONMENT ?? process.env.STOCK_MOVEMENT_AI_ENVIRONMENT) || "preview";
@@ -54,6 +56,7 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
   if (typeof challenge !== "string" || !/^[a-f0-9]{32}$/.test(challenge)) return reply(res, 400, { error: "invalid_challenge" });
   if (req.headers["content-type"] !== "application/json") return reply(res, 415, { error: "expected_json" });
   let input, photos, catalogPhoto, movementSearch;
+  const seenProductIds = new Set();
   try {
     const chunks = [];
     let bytes = 0;
@@ -68,9 +71,17 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
       catalogPhoto = orderSearchUploadSource(input.photo);
     } else if (!orderSearch && input?.phase === "product-catalog" && environment === "production") {
       // The previous app can still call the bridge during the rollout.
-      const keys = Object.keys(input).length;
-      if (keys !== (input.exclusionKey === undefined ? 2 : 3) ||
+      const keys = 2 + Number(input.exclusionKey !== undefined) + Number(input.seenProductIds !== undefined);
+      if (Object.keys(input).length !== keys ||
           (input.exclusionKey !== undefined && (typeof input.exclusionKey !== "string" || !/^[a-f0-9]{64}$/.test(input.exclusionKey)))) throw new Error();
+      if (input.seenProductIds !== undefined) {
+        if (!Array.isArray(input.seenProductIds) || input.seenProductIds.length > maxSeenProducts) throw new Error();
+        for (const product of input.seenProductIds) {
+          if (typeof product !== "string" || !id.test(product) || (product.length === 19 && product > "9223372036854775807") ||
+              seenProductIds.has(product)) throw new Error();
+          seenProductIds.add(product);
+        }
+      }
       catalogPhoto = movementAIPhotoSource(input.photo, 800, environment);
     } else if (!orderSearch && input?.phase === "movement-catalog" && environment === "production") {
       if (Object.keys(input).length !== 3 ||
@@ -140,19 +151,32 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
         return fail(503, "product_catalog_stale");
       }
       if (!catalog) return fail(503, "catalog_unavailable");
-      if (!catalog.sheets.length) return reply(res, 200, { ...context, value: {
-        references: [], unavailablePhotos: 0, ...(orderSearch ? {} : { calls: 0 }),
+      const byUrl = new Map();
+      for (const reference of catalog.references) {
+        if (seenProductIds.has(reference.productId)) continue;
+        if (!byUrl.has(reference.imageUrl)) byUrl.set(reference.imageUrl, []);
+        byUrl.get(reference.imageUrl).push(reference);
+      }
+      const eligibleSheets = seenProductIds.size
+        ? catalog.sheets.filter(sheet => sheet.urls.some(url => byUrl.has(url)))
+        : catalog.sheets;
+      if (!eligibleSheets.length) return reply(res, 200, { ...context, value: {
+        references: [], unavailablePhotos: seenProductIds.size ? catalog.unavailable : 0, ...(orderSearch ? {} : { calls: 0 }),
       } });
       const batches = [];
-      for (let first = 0; first < catalog.sheets.length; first += orderCatalogSheetsPerCall) {
-        batches.push(catalog.sheets.slice(first, first + orderCatalogSheetsPerCall));
+      for (let first = 0; first < eligibleSheets.length; first += orderCatalogSheetsPerCall) {
+        batches.push(eligibleSheets.slice(first, first + orderCatalogSheetsPerCall));
       }
       if (batches.length > availableCalls()) return fail(429, "quota_reached");
       const upload = await movementAIPhotoPart(catalogPhoto, lifecycle.signal);
       const results = await Promise.all(batches.map(async sheets => {
         const images = [{ type: "text", text: orderSearch ? "Uploaded order item photo" : "Saved movement photo" }, upload];
         for (const sheet of sheets) images.push({ type: "image_url", image_url: { url: sheet.photo } });
-        const result = await askOpenClaw(images, orderSearch ? orderCatalogPrompt : productCatalogPrompt,
+        const ignoredTiles = seenProductIds.size ? sheets.flatMap(sheet => sheet.urls.flatMap((url, index) =>
+          url && !byUrl.has(url) ? [sheet.firstId + index] : [])) : [];
+        const prompt = orderSearch ? orderCatalogPrompt : productCatalogPrompt + (ignoredTiles.length
+          ? ` Skip these previously reviewed tile IDs and examine the remaining tiles: ${ignoredTiles.join(", ")}.` : "");
+        const result = await askOpenClaw(images, prompt,
           { phase: input.phase, signal: lifecycle.signal, orderSearch });
         const matches = orderSearch
           ? orderCatalogMatches(result.content, sheets).map((url, rank) => ({ url, score: -rank }))
@@ -160,11 +184,6 @@ createServer({ headersTimeout: 8000, requestTimeout: 10_000, connectionsChecking
         return { matches, usage: result.usage };
       }));
       const references = new Map();
-      const byUrl = new Map();
-      for (const reference of catalog.references) {
-        if (!byUrl.has(reference.imageUrl)) byUrl.set(reference.imageUrl, []);
-        byUrl.get(reference.imageUrl).push(reference);
-      }
       const ranked = results.flatMap(({ matches }) => matches).sort((a, b) => b.score - a.score);
       for (const { url } of ranked) {
         for (const reference of byUrl.get(url) ?? []) {

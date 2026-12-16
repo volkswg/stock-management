@@ -128,6 +128,7 @@ test('the Product Master bridge has a longer deadline, preserves usage and rejec
     endpoint: new URL('https://bridge.example.com/movement-suggestions') };
   let productId = '9223372036854775807';
   let routerTimeout = false;
+  let seenProductIds = [];
   const timeout = AbortSignal.timeout.bind(AbortSignal);
   const deadlines = [];
   t.mock.method(AbortSignal, 'timeout', duration => {
@@ -137,19 +138,22 @@ test('the Product Master bridge has a longer deadline, preserves usage and rejec
   const imageUrl = 'https://drive.google.com/file/d/Match/view';
   t.mock.method(global, 'fetch', async (url, options) => {
     assert.equal(url, connection.endpoint);
-    assert.deepEqual(JSON.parse(options.body), { phase: 'product-catalog', photo: 'synthetic', exclusionKey: 'a'.repeat(64) });
+    assert.deepEqual(JSON.parse(options.body), { phase: 'product-catalog', photo: 'synthetic', exclusionKey: 'a'.repeat(64),
+      ...(seenProductIds.length ? { seenProductIds } : {}) });
     if (routerTimeout) return Response.json({ error: 'unavailable' }, { status: 504 });
     return Response.json({ phase: 'product-catalog', source: 'stock-movement-bridge', usage,
       challenge: options.headers['X-Stock-Movement-AI-Challenge'],
       value: { references: [{ productId, imageUrl }], calls: 2, unavailablePhotos: 1 } });
   });
-  const search = () => searchMovementProductPhotos(connection, 'synthetic', 'a'.repeat(64), new AbortController().signal);
+  const search = () => searchMovementProductPhotos(connection, 'synthetic', 'a'.repeat(64), new AbortController().signal, seenProductIds);
   assert.deepEqual(await search(), { references: [{ productId, imageUrl }], unavailablePhotos: 1, usage: { calls: 2, ...usage } });
+  seenProductIds = ['17', '23', '42'];
+  assert.deepEqual((await search()).references, [{ productId, imageUrl }]);
   productId = '9223372036854775808';
   await assert.rejects(search(), { code: 'bridge_unavailable' });
   routerTimeout = true;
   await assert.rejects(search(), { status: 504, code: 'bridge_timeout', errorSource: 'ai_bridge' });
-  assert.deepEqual(deadlines, [55_000, 55_000, 55_000]);
+  assert.deepEqual(deadlines, [55_000, 55_000, 55_000, 55_000]);
 });
 
 test('Product Master movement suggestions accept only distinct results from the submitted page', async t => {
@@ -294,8 +298,12 @@ test('production HTTP configuration and guards reject unapproved requests before
   assert.equal(ready.status,200);
   assert.deepEqual(await ready.json(),{enabled:true});
   const post=(caller,body,c=ctx)=>route.POST(new Request(endpoint,{method:'POST',headers:{origin:caller},...(body?{body}:{})}),c);
+ const more=(ids)=>route.POST(new Request(endpoint+'?'+new URLSearchParams(ids.map(id=>['seen',id])),{method:'POST',headers:{origin}}),ctx);
   assert.equal((await post('https://external.invalid')).status,403);
   assert.equal((await post(origin,'{}')).status,400);
+ for(const ids of [['1','1'],['https://example.invalid'],['9223372036854775808'],Array.from({length:31},(_,i)=>String(i+1))]) {
+  assert.equal((await more(ids)).status,400);
+ }
   const product={params:Promise.resolve({id:'9007199254740993'})};
   const searchUrl=origin+'/api/products/9007199254740993/movement-suggestions';
   assert.deepEqual(await (await reverse.GET(new Request(searchUrl),product)).json(),{enabled:true});
@@ -305,6 +313,7 @@ test('production HTTP configuration and guards reject unapproved requests before
   assert.equal((await post(origin,undefined,{params:Promise.resolve({id:'UAT-TRANSFER-AI-DEMO',itemId:'UAT-TRANSFER-AI-ITEM'})})).status,404);
   process.env.VERCEL_GIT_COMMIT_SHA='b'.repeat(40);
   assert.equal((await get()).status,401,'Unbound deployment cannot advertise production AI');
+  assert.equal((await more(['1','9223372036854775807'])).status,503,'Valid IDs proceed to the release binding guard');
   assert.equal((await reverse.POST(new Request(searchUrl,{method:'POST',headers:{origin}}),product)).status,503);
   assert.equal((await post(origin)).status,503);
   // Vercel represents an empty POST as a present, immediately closed stream.
