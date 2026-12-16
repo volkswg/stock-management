@@ -1,6 +1,6 @@
 import { authorizeStaging } from "@/composition/postgres/route";
 import { PersistenceFailure } from "@/infrastructure/persistence/postgres/database";
-import { movementAIIdsAllowed } from "@/modules/inventory/movement-ai-contracts";
+import { isMovementAIProductId, movementAIIdsAllowed, movementAIMaxSeenProducts } from "@/modules/inventory/movement-ai-contracts";
 import { MovementAICapacityExceeded, movementAIConnection, MovementAIServiceError, MovementAIUnavailable, runMovementAI } from "@/modules/inventory/movement-ai-server";
 
 export const runtime = "nodejs";
@@ -22,14 +22,18 @@ export async function GET(request: Request, { params }: Context) {
 export async function POST(request: Request, { params }: Context) {
   const connection = movementAIConnection();
   if (!connection) return failure("AI suggestions are unavailable. Search manually.", 404);
-  if (new URL(request.url).origin !== connection.origin || request.headers.get("origin") !== connection.origin) return failure("Open Inventra directly to request a suggestion.", 403);
-  // The IDs are the entire request. A browser cannot supply a URL, prompt, or candidate.
+  const url = new URL(request.url);
+  if (url.origin !== connection.origin || request.headers.get("origin") !== connection.origin) return failure("Open Inventra directly to request a suggestion.", 403);
+  // The browser can only tell the server which Product Master IDs to skip.
   if (!await emptyRequestBody(request)) return failure("Unexpected request input.", 400);
+  const seenProductIds = url.searchParams.getAll("seen");
+  if (seenProductIds.length > movementAIMaxSeenProducts || !seenProductIds.every(isMovementAIProductId) ||
+    new Set(seenProductIds).size !== seenProductIds.length) return failure("Invalid previously suggested products.", 400);
   const { id, itemId } = await params;
   if (!movementAIIdsAllowed(connection.environment, id, itemId)) return failure("Movement item was not found.", 404);
   try {
     authorizeStaging(request);
-    return Response.json(await runMovementAI(connection, id, itemId), { headers });
+    return Response.json(await runMovementAI(connection, id, itemId, seenProductIds), { headers });
   } catch (error) {
     if (error instanceof MovementAIUnavailable) return failure(error.message, error.status);
     if (error instanceof MovementAIServiceError) return Response.json({

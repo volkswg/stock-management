@@ -3,7 +3,7 @@ import { aiFeatureEnabled } from "@/config/ai-features";
 import { createOpenClawBridgeRequest, openClawBridgeConnection, type OpenClawBridgeConnection as Connection } from "@/infrastructure/external/openclaw/bridge-client";
 import { drivePhotoPreview } from "@/shared/lib/drive-photo-preview";
 import type { Candidate, Clues, Usage } from "../application/suggest-movement-product";
-import { movementAIFixturePhoto } from "../movement-ai-contracts";
+import { isMovementAIProductId, movementAIFixturePhoto } from "../movement-ai-contracts";
 
 export function movementAIConnection(): Connection | undefined {
   if (aiFeatureEnabled("movement", process.env)) return movementBridgeConnection();
@@ -69,6 +69,7 @@ type BridgeInput = { phase: "clues" | "catalog"; photo: string } | {
   phase: "product-catalog";
   photo: string;
   exclusionKey: string;
+  seenProductIds?: readonly string[];
 } | {
   phase: "rank";
   photo: string;
@@ -211,12 +212,13 @@ export async function searchUnlinkedMovementPhotos(connection: Connection, refer
   };
 }
 
-export async function searchMovementProductPhotos(connection: Connection, photo: string, exclusionKey: string, signal: AbortSignal) {
-  const { value, usage } = await request(connection, { phase: "product-catalog", photo, exclusionKey }, signal);
+export async function searchMovementProductPhotos(connection: Connection, photo: string, exclusionKey: string, signal: AbortSignal,
+  seenProductIds: readonly string[] = []) {
+  const { value, usage } = await request(connection, {
+    phase: "product-catalog", photo, exclusionKey, ...(seenProductIds.length ? { seenProductIds } : {}),
+  }, signal);
   const result = value as { references?: unknown; unavailablePhotos?: unknown; calls?: unknown } | null;
-  const validId = (id: unknown) => typeof id === "string" && /^[1-9][0-9]{0,18}$/.test(id) &&
-    (id.length < 19 || id <= "9223372036854775807");
-  if (!Array.isArray(result?.references) || result.references.length > 12 || !result.references.every(row => validId(row?.productId) &&
+  if (!Array.isArray(result?.references) || result.references.length > 12 || !result.references.every(row => isMovementAIProductId(row?.productId) &&
       typeof row.imageUrl === "string" && row.imageUrl.length > 0 && row.imageUrl.length <= 2048) ||
       new Set(result.references.map(row => row.productId)).size !== result.references.length ||
       typeof result.unavailablePhotos !== "number" || !Number.isSafeInteger(result.unavailablePhotos) || result.unavailablePhotos < 0 ||

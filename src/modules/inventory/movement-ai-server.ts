@@ -18,7 +18,7 @@ const cache = new Map<string, { at: number; value: MovementAIResult }>();
 const pending = new Map<string, Promise<MovementAIResult>>();
 const cacheMs = 5 * 60_000;
 
-export async function runMovementAI(connection: Connection, master: string, item: string) {
+export async function runMovementAI(connection: Connection, master: string, item: string, seenProductIds: readonly string[] = []) {
   const read = () => transaction(false, async () => ({
     source: await readMovementAIPhoto(master, item),
     exclusionKey: await readMovementAIExclusionKey(connection.environment),
@@ -29,7 +29,8 @@ export async function runMovementAI(connection: Connection, master: string, item
   const photo = movementPhotoForAI(source.imageUrl, 800, connection.environment);
   const photoId = source.photoId;
   if (!photoId || !photo) throw new MovementAIUnavailable("There is no readable saved photo. You can still search manually.", 422);
-  const identity = JSON.stringify([connection.environment, master, item, photoId, photo, exclusionKey]);
+  const seen = new Set(seenProductIds);
+  const identity = JSON.stringify([connection.environment, master, item, photoId, photo, exclusionKey, [...seen].sort()]);
   const assertCurrent = async () => {
     const latest = await read();
     if (!latest.source || latest.source.posted || latest.source.photoId !== photoId || latest.source.imageUrl !== source.imageUrl) {
@@ -56,10 +57,11 @@ export async function runMovementAI(connection: Connection, master: string, item
     let indexRefreshing = false;
     const result = await suggestMovementProduct({
       photo,
-      findSamePhoto: production ? () => transaction(false, () => readMovementSamePhoto(photoId)) : undefined,
+      findSamePhoto: production ? () => transaction(false, () => readMovementSamePhoto(photoId, seenProductIds)) : undefined,
       searchPhotos: production ? async (p, hasSavedMatch) => {
-        const visual = await searchMovementProductPhotos(connection, p, exclusionKey, signal).catch(error => {
+        const visual = await searchMovementProductPhotos(connection, p, exclusionKey, signal, seenProductIds).catch(error => {
           if (error instanceof MovementAIServiceError && error.code === "product_catalog_stale") {
+            if (seen.size) throw error;
             indexRefreshing = true;
             return;
           }
@@ -68,12 +70,12 @@ export async function runMovementAI(connection: Connection, master: string, item
         });
         if (!visual) return;
         return {
-          suggestions: await transaction(false, () => readMovementPhotoMatches(visual.references)),
+          suggestions: await transaction(false, () => readMovementPhotoMatches(visual.references.filter(row => !seen.has(row.productId)))),
           usage: visual.usage,
           ...(visual.unavailablePhotos ? { unavailablePhotos: visual.unavailablePhotos } : {}),
         };
       } : undefined,
-      find: async clues => (await transaction(false, () => readMovementAICandidates(clues, connection.environment))).map(row => ({ ...row, photo: movementPhotoForAI(row.imageUrl, 400, connection.environment) })),
+      find: async clues => (await transaction(false, () => readMovementAICandidates(clues, connection.environment, seenProductIds))).map(row => ({ ...row, photo: movementPhotoForAI(row.imageUrl, 400, connection.environment) })),
       extract: p => readMovementAIClues(connection, p, signal),
       compare: (p, candidates) => rankMovementAICandidates(connection, p, candidates, signal),
     });

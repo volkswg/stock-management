@@ -12,6 +12,8 @@ const api = detail + '/items/' + item + '/product-suggestion';
 const stock = detail + '/items/' + item + '/stock-transfer';
 const synthetic = { id: '19', productCode: 'UAT-TRANSFER-AI-CHAIR-RED', productName: 'Folding chair',
   imageUrl: '/assets/movement-ai-uat/chair-red.png', variant: 'Red' };
+const firstSuggestions = [synthetic, {...synthetic,id:'20',variant:'Gray'}, {...synthetic,id:'21',variant:'Black'}];
+const nextSuggestion = {...synthetic,id:'22',variant:'Blue',imageUrl:'/assets/movement-ai-uat/chair-blue.png'};
 const sample = { movementId: item, movementMasterId: master, shopId: 'UAT-SHOP', shopName: 'UAT Shop',
   fromLocation: 'Home', toLocation: 'UAT Shop', productImageUrl: '/assets/movement-ai-uat/red-label.png',
   createdAt: '2026-12-07T01:00:00Z', updatedAt: '2026-12-07T01:00:00Z', quantity: '1',
@@ -27,13 +29,15 @@ async function verify(browser, width) {
     if (url.pathname === api && method === 'POST') {
       calls++;
       assert.equal(req.postData(), null);
-      if (calls === 3) return route.fulfill({ status: 429, json: { error: 'The AI limit was reached or the bridge is busy. Search manually.' } });
-      if (calls === 4) return route.fulfill({ status: 504, json: {
+      const seen = calls === 2 || calls === 3 ? ['19','20','21'] : calls === 4 ? ['19','20','21','22'] : [];
+      assert.deepEqual(url.searchParams.getAll('seen'),seen);
+      if (calls === 2) return route.fulfill({ status: 429, json: { error: 'The AI limit was reached or the bridge is busy. Search manually.' } });
+      if (calls === 6) return route.fulfill({ status: 504, json: {
         error: 'The AI engine timed out while comparing the product photos.',
         code: 'engine_timeout', errorSource: 'ai_engine', phase: 'rank',
       } });
       return route.fulfill({ json: {
-        suggestions: calls === 1 ? [synthetic] : [],
+        suggestions: calls === 1 ? firstSuggestions : calls === 3 ? [nextSuggestion] : [],
         usage: { calls: calls, inputTokens: 410, outputTokens: 52 },
       } });
     }
@@ -83,14 +87,24 @@ async function verify(browser, width) {
     await dialog.getByText('1 AI call · 410 in / 52 out tokens',{exact:true}).waitFor();
     const confirm=dialog.getByRole('button',{name:'Link product',exact:true});
     assert.equal(await confirm.isDisabled(),true,'AI cannot silently pick or save the link');
+    const checkMore=dialog.getByRole('button',{name:'Check more',exact:true});
+    await checkMore.click();
+    await dialog.getByText('The AI limit was reached or the bridge is busy. Search manually.').waitFor();
+    assert.equal(await result.isVisible(),true,'A failed continuation preserves the original suggestions');
+    await checkMore.click();
+    const next=dialog.getByRole('button',{name:/Folding chair.*Blue/});
+    await next.waitFor();
+    assert.equal(await confirm.isDisabled(),true,'An additional suggestion also needs user selection');
+    await checkMore.click();
+    await dialog.getByText('No more likely matches. Search manually.',{exact:true}).waitFor();
+    assert.equal(await checkMore.count(),0);
+    assert.equal(await next.isVisible(),true);
     await result.click();
     await dialog.getByRole('img',{name:'Product Master reference photo'}).waitFor();
     assert.equal(await confirm.isEnabled(),true);
     assert.ok((await dialog.boundingBox()).width<=width);
     await suggest.click();
     await dialog.getByText('No match. Search manually.',{exact:true}).waitFor();
-    await suggest.click();
-    await dialog.getByText('The AI limit was reached or the bridge is busy. Search manually.').waitFor();
     await suggest.click();
     await dialog.getByText('The AI engine timed out while comparing the product photos.').waitFor();
     assert.equal(await picker.isEnabled(),true);
@@ -102,7 +116,7 @@ async function verify(browser, width) {
     assert.ok(menuBox.width>=Math.min(280,width-64)&&menuBox.x>=0&&menuBox.x+menuBox.width<=width,`Results fit at ${width}px: ${JSON.stringify(menuBox)}`);
     await option.click();
     assert.equal(await confirm.isEnabled(),true);
-    assert.equal(calls,4);
+    assert.equal(calls,6);
     assert.deepEqual(errors,[]);
     assert.deepEqual(blocked,[],'No record changes or provider calls');
     console.log(`PASS ${width}px: inline picker, comparison, manual search and AI error handling`);
