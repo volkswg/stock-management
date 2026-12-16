@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Real route and SQL, fake authenticated bridge only. */
 require('../../tests/helpers/postgres-runtime.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const {randomUUID}=require('node:crypto');
 const { Client }=require('pg');
 const { closePool }=require('../../src/infrastructure/persistence/postgres/database.ts');
 const { configureTestLocations }=require('../movement-locations/test-setup.cjs');
@@ -19,12 +20,20 @@ const req=(slot, opts={})=>new Request(origin+'/api/movements/'+master+'/items/'
 });
 const {POST,GET}=require('../../src/app/api/movements/[id]/items/[itemId]/product-suggestion/route.ts');
 const candidate='UAT-TRANSFER-AI-CHAIR-BLUE';
-let calls=[], quota=false, mutate=false, replyFailure;
+let calls=[], quota=false, mutate=false, excludeDuringRank, replyFailure, stalePhotoIndex=false;
 global.fetch = async (url, request) => {
  assert.equal(url.href,'https://synthetic.trycloudflare.com/movement-suggestions');
  assert.equal(request.headers.Authorization,'Bearer '+'a'.repeat(64));
  const payload=JSON.parse(request.body);
  calls.push(payload);
+ const bridgeResponse=(value,status=200)=>Response.json({
+  ...value,phase:payload.phase,source:'stock-movement-bridge',challenge:request.headers['X-Stock-Movement-AI-Challenge'],
+ },{status});
+ if(stalePhotoIndex){
+  if(payload.phase==='product-catalog')return bridgeResponse({error:'product_catalog_stale'},503);
+  assert.equal(payload.phase,'clues');
+  return bridgeResponse({value:{code:'TBL-222',terms:[]}});
+ }
  if(quota)return new Response(null,{status:429});
  if(replyFailure) {
   const {status, ...details}=replyFailure;
@@ -32,6 +41,9 @@ global.fetch = async (url, request) => {
    rawProviderMessage:'Private input https://example.invalid must never be returned',...details},{status});
  }
  if(mutate)await owner.query('UPDATE stock_operational.movement_details SET "productImageMediaId"=NULL WHERE id=$1',[ids('D')]);
+ if(excludeDuringRank && payload.phase==='rank') {
+  await owner.query('UPDATE stock_operational.products SET "excludeFromMovementAI"=true WHERE id=$1',[excludeDuringRank]);
+ }
  const value=payload.phase==='rank' ? [payload.candidates.find(c=>c.label.includes(candidate)).id,'99999999'] :
    { code:payload.photo.endsWith('/red-label.png')?'UAT-TRANSFER-AI-CHAIR-RED':'',terms:['chair'] };
  return Response.json({value,phase:payload.phase,source:'stock-movement-bridge',challenge:request.headers['X-Stock-Movement-AI-Challenge'],usage:{inputTokens:123,outputTokens:17}});
@@ -45,6 +57,9 @@ test.before(async()=>{
   set_config('stock.expected_revision',(SELECT value::text FROM stock_operational.revision),false)
   FROM stock_operational.environment WHERE singleton`);
  await owner.query(fs.readFileSync('supabase/migrations/20261129153000_home_to_shop_stock_transfers.sql','utf8'));
+ // The historical runner inherits the column from Product UAT.
+ const {rows:[layout]}=await owner.query("SELECT EXISTS(SELECT FROM pg_attribute WHERE attrelid='stock_operational.products'::regclass AND attname='excludeFromMovementAI' AND NOT attisdropped) AS installed");
+ if(!layout.installed)await owner.query(fs.readFileSync('supabase/migrations/20261215182324_product_movement_ai_exclusion.sql','utf8'));
  await owner.query('BEGIN;'+fs.readFileSync('tools/movement-ai/synthetic-fixtures.sql','utf8')+'COMMIT;');
  Object.assign(process.env,{
   VERCEL_ENV:'preview',VERCEL_URL:host,AI_MOVEMENT_PREVIEW_URL:'https://synthetic.trycloudflare.com/movement-suggestions',
@@ -125,6 +140,11 @@ test('production photo matches preserve variants and recheck active products and
  assert.deepEqual(same.map(p => p.productCode), ['PIC-1', 'PIC-2']);
  const ranked = [4, 3, 2, 1, 0].map(i => ({ productId: products[i].productId, imageUrl: image }));
  assert.deepEqual((await transaction(false, () => readMovementPhotoMatches(ranked))).map(p => p.productCode), ['PIC-2', 'PIC-1']);
+ await owner.query('UPDATE stock_operational.products SET "excludeFromMovementAI"=true WHERE id=$1',[products[0].productId]);
+ assert.deepEqual((await transaction(false, () => readMovementSamePhoto(media.first))).map(p=>p.productCode),['PIC-2']);
+ assert.deepEqual((await transaction(false, () => readMovementPhotoMatches(ranked))).map(p=>p.productCode),['PIC-2']);
+ const {readMovementAICandidates}=require('../../src/modules/inventory/infrastructure/postgres/movement-ai.ts');
+ assert.deepEqual(await transaction(false,()=>readMovementAICandidates({code:'PIC-1',terms:[]},'production')),[]);
 });
 
 test('returns explicit photo or engine errors and never exposes upstream text or retries the bridge',async()=>{
@@ -214,4 +234,75 @@ test('Product Master scans unlinked items by cursor and reuses confirmed angles 
  await owner.query('UPDATE stock_operational.movement_details SET "productId"=NULL WHERE id=$1',[item(101)]);
  await search(first.nextBefore);
  assert.ok(!lastPayload.references.some(photo=>photo.includes('ReverseAngle101&')),'Unlinking removes the reference angle');
+});
+
+test('Product Master saves the flag, keeps manual linking available and invalidates cached suggestions', async () => {
+ const name='UAT-TRANSFER-AI-CHAIR-RED';
+ const {rows:[product]}=await owner.query(
+  'SELECT id::text, revision::text, "productCode","productName",variant,"excludeFromMovementAI" FROM stock_operational.products WHERE "productCode"=$1',
+  [name],
+ );
+ const {id,revision,excludeFromMovementAI,...fields}=product;
+ const productRoute=require('../../src/app/api/products/[id]/route.ts');
+ const list=require('../../src/app/api/products/route.ts');
+ const productPath=origin+'/api/products/'+id,params={params:Promise.resolve({id})};
+ const save=(expectedRevision, extra)=>productRoute.PATCH(new Request(productPath,{
+  method:'PATCH',headers:{authorization:auth,'Content-Type':'application/json','Idempotency-Key':'product:'+randomUUID()},
+  body:JSON.stringify({...fields,expectedRevision,...extra}),
+ }),params);
+ assert.equal(excludeFromMovementAI,false);
+ const invalid=await save(revision,{excludeFromMovementAI:'true'});
+ assert.equal(invalid.status,400);
+ const before=await POST(req('A'),ctx('A'));
+ assert.equal((await before.json()).suggestions[0].productCode,name);
+ const disabled=await save(revision,{excludeFromMovementAI:true});
+ assert.equal(disabled.status,200,await disabled.clone().text());
+ const excluded=(await disabled.json()).product;
+ assert.equal(excluded.excludeFromMovementAI,true);
+ assert.equal((await save(revision,{excludeFromMovementAI:false})).status,409);
+ const oldClient=await save(excluded.revision,{});
+ assert.equal(oldClient.status,200);
+ const preserved=(await oldClient.json()).product;
+ assert.equal(preserved.excludeFromMovementAI,true);
+ const options=await list.GET(new Request(origin+'/api/products?paged=1&q='+name,{headers:{authorization:auth}}));
+ assert.equal(options.status,200);
+ assert.ok((await options.json()).products.some(row=>row.id===id && row.excludeFromMovementAI));
+ const after=await POST(req('A'),ctx('A'));
+ assert.equal(after.status,200,await after.clone().text());
+ assert.ok((await after.json()).suggestions.every(row=>row.id!==id));
+ const newRank=calls.findLast(call=>call.phase==='rank');
+ assert.ok(newRank.candidates.every(row=>row.id!==id),'Excluded photos never reach ranking');
+ const enabled=await save(preserved.revision,{excludeFromMovementAI:false});
+ assert.equal(enabled.status,200);
+ assert.equal((await enabled.json()).product.excludeFromMovementAI,false);
+ assert.equal((await (await POST(req('A'),ctx('A'))).json()).suggestions[0].id,id);
+});
+
+test('an exclusion saved while a model call is running rejects results from the older selection', async () => {
+ const {rows:[blue]}=await owner.query('SELECT id::text FROM stock_operational.products WHERE "productCode"=$1',[candidate]);
+ excludeDuringRank=blue.id;
+ try {
+  const response=await POST(req('C'),ctx('C'));
+  assert.equal(response.status,409,await response.clone().text());
+  assert.match((await response.json()).error,/exclusions changed/);
+ } finally {
+  excludeDuringRank=undefined;
+  await owner.query('UPDATE stock_operational.products SET "excludeFromMovementAI"=false WHERE id=$1',[blue.id]);
+ }
+});
+
+test('a stale visual index falls back to the eligible SQL shortlist within the existing call budget', async () => {
+ const {runMovementAI}=require('../../src/modules/inventory/movement-ai-server.ts');
+ const prodPhoto='https://drive.google.com/file/d/FallbackFixturePhoto/view';
+ await owner.query('UPDATE stock_operational.movement_details SET "productImageMediaId"=stock_operational.media_ref_for_url_v1($1) WHERE id=$2',[prodPhoto,ids('C')]);
+ stalePhotoIndex=true;
+ try {
+  const connection={environment:'production',origin,endpoint:new URL('https://synthetic.trycloudflare.com/movement-suggestions'),token:'a'.repeat(64)};
+  const before=calls.length;
+  const result=await runMovementAI(connection,master,ids('C'));
+  assert.deepEqual(result.suggestions.map(row=>row.productCode),['TBL-222']);
+  assert.equal(result.usage.calls,1);
+  assert.deepEqual(calls.slice(before).map(row=>row.phase),['product-catalog','clues']);
+  assert.match(calls[before].exclusionKey,/^[0-9a-f]{64}$/);
+ } finally {stalePhotoIndex=false;}
 });

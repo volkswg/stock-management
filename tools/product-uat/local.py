@@ -123,6 +123,7 @@ try:
  install_location_type('uat_browser')
  receiving_settings="SELECT set_config('stock.receiving_install','reviewed-order-receiving-v1',false);SELECT set_config('stock.expected_isolation_id',isolation_id::text,false) FROM stock_operational.environment;SELECT set_config('stock.expected_revision',value::text,false) FROM stock_operational.revision;"
  sql(receiving_settings+(root/'supabase/migrations/20261129123325_order_receiving_stock_after_location_type.sql').read_text(),db='uat_browser')
+ sql((root/'supabase/migrations/20261215182324_product_movement_ai_exclusion.sql').read_text(),db='uat_browser')
  childenv['STOCK_DATABASE_URL']=childenv['STOCK_DATABASE_URL'].replace('/uat','/uat_browser')
  app=Path(tempfile.mkdtemp(prefix='product-uat-app-',dir=a.artifacts))
  for entry in ['src','public'] :shutil.copytree(root/entry,app/entry)

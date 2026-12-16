@@ -2,19 +2,19 @@
 
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeftOutlined,ReloadOutlined} from '@ant-design/icons';
-import {Alert,Button,Card,ConfigProvider,Empty,Image,Input,Modal,Popconfirm,Space,Table,Typography} from 'antd';
+import {Alert,Button,Card,Checkbox,ConfigProvider,Empty,Image,Input,Modal,Popconfirm,Space,Table,Typography} from 'antd';
 import {drivePhotoPreview} from '@/shared/lib/drive-photo-preview';
-import type {Product,ProductInput} from '../contracts';
+import type {Product,ProductUpdateInput} from '../contracts';
 import {archiveCatalogueProduct,CatalogueRequestError,pendingCatalogueRequest,readCatalogueProduct,retryCatalogueRequest,searchCatalogue,updateCatalogueProduct} from '../browser';
 import styles from './productMaster.module.css';
 
 const scope='product-master';
-const empty:ProductInput={productCode:'',productName:'',variant:''};
-const fieldsOf=(product:Product):ProductInput=>({productCode:product.productCode,productName:product.productName,variant:product.variant});
+const empty:ProductUpdateInput={productCode:'',productName:'',variant:'',excludeFromMovementAI:false};
+const fieldsOf=(product:Product):ProductUpdateInput=>({productCode:product.productCode,productName:product.productName,variant:product.variant,excludeFromMovementAI:product.excludeFromMovementAI});
 export function ProductMasterPage(){
  const [products,setProducts]=useState<Product[]>([]),[query,setQuery]=useState(''),[filter,setFilter]=useState('');
  const [loading,setLoading]=useState(true),[listError,setListError]=useState('');
- const [open,setOpen]=useState(false),[product,setProduct]=useState<Product>(),[fields,setFields]=useState<ProductInput>(empty);
+ const [open,setOpen]=useState(false),[product,setProduct]=useState<Product>(),[fields,setFields]=useState<ProductUpdateInput>(empty);
  const [pending,setPending]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [stale,setStale]=useState(false),[needsRefresh,setNeedsRefresh]=useState(false);
  const sequence=useRef(0),saving=useRef(false),dialogId=useRef<string>(undefined);
@@ -105,6 +105,10 @@ export function ProductMasterPage(){
       <label>Product name<Input aria-label="Product name" value={fields.productName} maxLength={200} disabled={blocked||!!product.deletedAt} onChange={e=>setFields(previous=>({...previous,productName:e.target.value}))}/></label>
       <label>Product code<Input aria-label="Product code" value={fields.productCode} maxLength={100} disabled={blocked||!!product.deletedAt} onChange={e=>setFields(previous=>({...previous,productCode:e.target.value}))}/></label>
       <label>Variant<Input aria-label="Product variant" value={fields.variant} maxLength={100} disabled={blocked||!!product.deletedAt} onChange={e=>setFields(previous=>({...previous,variant:e.target.value}))}/></label>
+      <Checkbox checked={fields.excludeFromMovementAI ?? false} disabled={blocked||!!product.deletedAt}
+       onChange={e=>setFields(previous=>({...previous,excludeFromMovementAI:e.target.checked}))}>
+       Exclude from Movement AI suggestions
+      </Checkbox>
       <Typography.Text type="secondary">Changes update this catalogue product wherever it is linked.</Typography.Text>
       {!product.deletedAt?<details><summary>More options</summary><Popconfirm title="Archive this product?" description="It will be unavailable for new links. Existing links and photos are kept." disabled={blocked} onConfirm={()=>act(()=>archiveCatalogueProduct(product,scope))}><Button danger disabled={blocked}>Archive product</Button></Popconfirm></details>:null}
      </>}

@@ -1,0 +1,475 @@
+{
+  "edits": {
+    "docs/architecture/migration-map.md": {
+      "afterSha256": "bb452059907b1f67b43ad6717954b9720625bfc1b9bac999dad469294ec6087c",
+      "beforeSha256": "3a5a9cbb5a63773da9fb1e67056f22af14d206bb840feb3085aab00ce085c171",
+      "inverse": [
+        {
+          "start": 94,
+          "count": 8,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/movement-ai-bridge.ts": {
+      "afterSha256": "df2700efec98c0b643d209e262d56f179b680c0d05a23609132f8a2ff0773f96",
+      "beforeSha256": "637b03c3d1704082d8deda561f70608dea8f8b1ad60c706dbff169df0d012040",
+      "inverse": [
+        {
+          "start": 67,
+          "count": 5,
+          "before": "type BridgeInput = { phase: \"clues\" | \"catalog\" | \"product-catalog\"; photo: string } | {\n"
+        },
+        {
+          "start": 123,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 213,
+          "count": 2,
+          "before": "export async function searchMovementProductPhotos(connection: Connection, photo: string, signal: AbortSignal) {\n  const { value, usage } = await request(connection, { phase: \"product-catalog\", photo }, signal);\n"
+        }
+      ]
+    },
+    "src/modules/inventory/infrastructure/postgres/movement-ai.ts": {
+      "afterSha256": "49a4bf287840cb4bd8baa1bbe17c34aed7e4794ec19379802ebe5c396468a6c9",
+      "beforeSha256": "9f27eecc9c040802c43b5f427fdf918f12fe71a9ad6874ed313bf364e1b1bb08",
+      "inverse": [
+        {
+          "start": 7,
+          "count": 10,
+          "before": ""
+        },
+        {
+          "start": 34,
+          "count": 2,
+          "before": "    WHERE p.\"referenceImageMediaId\"=$1::uuid AND p.\"deletedAt\" IS NULL AND NOT starts_with(upper(p.\"productCode\"),'UAT-')\n"
+        },
+        {
+          "start": 49,
+          "count": 1,
+          "before": "    WHERE NOT starts_with(upper(p.\"productCode\"),'UAT-')\n"
+        },
+        {
+          "start": 64,
+          "count": 1,
+          "before": "      WHERE p.\"deletedAt\" IS NULL AND starts_with(upper(p.\"productCode\"),'UAT-')=$4\n"
+        }
+      ]
+    },
+    "src/modules/inventory/movement-ai-server.ts": {
+      "afterSha256": "cc0e79495da58f59b8f2143a1a151efbc021efe9f2b318f378131006f1d2c5eb",
+      "beforeSha256": "7008a033e38365c3765076c0f95d783167fcd0daa37c02f5311425653c04bf29",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": "import { readMovementAICandidates, readMovementAIPhoto, readMovementSamePhoto, readMovementPhotoMatches } from \"./infrastructure/postgres/movement-ai\";\n"
+        },
+        {
+          "start": 21,
+          "count": 5,
+          "before": "  const read = () => transaction(false, () => readMovementAIPhoto(master, item));\n  const source = await read();\n"
+        },
+        {
+          "start": 31,
+          "count": 10,
+          "before": "  const identity = JSON.stringify([connection.environment, master, item, photoId, photo]);\n"
+        },
+        {
+          "start": 48,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 55,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 60,
+          "count": 5,
+          "before": "        const visual = await searchMovementProductPhotos(connection, p, signal).catch(error => {\n"
+        },
+        {
+          "start": 79,
+          "count": 2,
+          "before": "    const latest = await read();\n    if (!latest || latest.posted || latest.photoId !== source.photoId || latest.imageUrl !== source.imageUrl) {\n      throw new MovementAIUnavailable(\"The movement photo or transfer changed. Refresh and try again.\", 409);\n    }\n    if (!result.additionalMatchesUnavailable) cache.set(identity, { value: result, at: Date.now() });\n"
+        }
+      ]
+    },
+    "src/modules/products/application/catalogue.ts": {
+      "afterSha256": "e7c265bb4acbf029dbac314897d416180c3ffa45d724a95e9b135882700b6ca9",
+      "beforeSha256": "7e917cc206ce5535c6cb1b9edd90b8fc455e888ed0d1b3cb21500294a5d21f25",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 1,
+          "before": "import { ProductError,productInput,productId,revision } from '../domain/validation';\n"
+        },
+        {
+          "start": 20,
+          "count": 1,
+          "before": "      const result=await store.update(productId(id),revision(expected),productInput(input));\n"
+        }
+      ]
+    },
+    "src/modules/products/application/ports/catalogue.ts": {
+      "afterSha256": "4dc91d5e226f8e739e8335afd8f6de5c7ba1a24932e4247bd1d2f21edc0eb266",
+      "beforeSha256": "07d2a99a2dff8ef3aa8a4f5fd6d8082657f7ed09575dc7c2a798ea8faca6d56e",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 1,
+          "before": "import type { Product, ProductCataloguePage, ProductInput } from '../../contracts';\n"
+        },
+        {
+          "start": 8,
+          "count": 1,
+          "before": "  update(id:string,expected:string,input:ProductInput):Promise<Product|undefined>;\n"
+        }
+      ]
+    },
+    "src/modules/products/browser.ts": {
+      "afterSha256": "1d852102c35bd1a480c8c703d6e08ef67727a133a8c05bc474b790736047a1c8",
+      "beforeSha256": "0ee2656fb609c7a324c5e67132a0a18015bb72c3b43c777b67223769a4edb7a9",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 1,
+          "before": "import type {Product, ProductCataloguePage, ProductInput} from './contracts';\n"
+        },
+        {
+          "start": 72,
+          "count": 1,
+          "before": "export function updateCatalogueProduct(product: Product, input: ProductInput, scope: string) {\n"
+        }
+      ]
+    },
+    "src/modules/products/contracts.ts": {
+      "afterSha256": "8357045991037799e8f39008dbbb80aaae59a0cf0930e3d10ed6a5266a6c7785",
+      "beforeSha256": "16b38df876a296bcf7278b353f6289f3136830506bee4e1757f54f3b91fbbf88",
+      "inverse": [
+        {
+          "start": 1,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 5,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/products/domain/validation.ts": {
+      "afterSha256": "3d4a4e607908fe600a0141832a0e4958fa3f9d5c2d7146e0bcbdf8d6dd13f88b",
+      "beforeSha256": "a0531074919649dd3e5a4632751b4925666f1077cd0dd4ca22216c329bdef7b9",
+      "inverse": [
+        {
+          "start": 0,
+          "count": 1,
+          "before": "import type { ProductInput } from '../contracts';\n"
+        },
+        {
+          "start": 17,
+          "count": 8,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/products/infrastructure/postgres/catalogue.ts": {
+      "afterSha256": "701e41172ff41f688b299b5421fb841c7cfb094353bf4b459a96ed473a414e81",
+      "beforeSha256": "a6e9e07056c7cb64da9495fbebe4cc36fa5140a0601d4b9b600de609ec84f2f6",
+      "inverse": [
+        {
+          "start": 2,
+          "count": 1,
+          "before": "import type {Product,ProductInput} from '../../contracts';\n"
+        },
+        {
+          "start": 4,
+          "count": 1,
+          "before": "const projection=`p.id::text AS id,p.\"productCode\",p.\"productName\",p.variant,p.\"referenceImageMediaId\"::text AS \"referenceImageMediaId\",coalesce(m.\"sourceUrl\",'') AS \"imageUrl\",stock_operational.native_timestamp_text(p.\"createdAt\") AS \"createdAt\",stock_operational.native_timestamp_text(p.\"updatedAt\") AS \"updatedAt\",CASE WHEN p.\"deletedAt\" IS NULL THEN NULL ELSE stock_operational.native_timestamp_text(p.\"deletedAt\") END AS \"deletedAt\",p.revision::text AS revision`;\n"
+        },
+        {
+          "start": 32,
+          "count": 5,
+          "before": " async update(id:string,expected:string,input:ProductInput) {await requireProductSchema();const result=await requireMutation().query(`UPDATE stock_operational.products SET \"productCode\"=$3,\"productName\"=$4,variant=$5,\"updatedAt\"=now() WHERE id=$1::bigint AND revision=$2::bigint AND \"deletedAt\" IS NULL`,[id,expected,input.productCode,input.productName,input.variant]);return result.rowCount===1?this.find(id):undefined;}\n"
+        }
+      ]
+    },
+    "src/modules/products/ui/ProductDetailPage.tsx": {
+      "afterSha256": "891477b700dceba050f0fb5738b0895932961c15ab91f56f72a763d62b255308",
+      "beforeSha256": "44d199915830a9970c9f6512d4934c15b1d0c05112374347280727ef5870c7b1",
+      "inverse": [
+        {
+          "start": 47,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/products/ui/ProductMasterPage.tsx": {
+      "afterSha256": "6bc50678a9f3370b09036d3d39de8541765c2c6c31e833b6cab6e46d459566d1",
+      "beforeSha256": "91da78a34ae34665c2940735cfb3c6b52c9de20aa54cff2ab08cfdc06a2cd39f",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 1,
+          "before": "import {Alert,Button,Card,ConfigProvider,Empty,Image,Input,Modal,Popconfirm,Space,Table,Typography} from 'antd';\n"
+        },
+        {
+          "start": 6,
+          "count": 1,
+          "before": "import type {Product,ProductInput} from '../contracts';\n"
+        },
+        {
+          "start": 11,
+          "count": 2,
+          "before": "const empty:ProductInput={productCode:'',productName:'',variant:''};\nconst fieldsOf=(product:Product):ProductInput=>({productCode:product.productCode,productName:product.productName,variant:product.variant});\n"
+        },
+        {
+          "start": 16,
+          "count": 1,
+          "before": " const [open,setOpen]=useState(false),[product,setProduct]=useState<Product>(),[fields,setFields]=useState<ProductInput>(empty);\n"
+        },
+        {
+          "start": 107,
+          "count": 4,
+          "before": ""
+        }
+      ]
+    },
+    "tests/native-postgres/movement-ai.test.cjs": {
+      "afterSha256": "1eb9bc7e7cba1071329e2ba1164b569d26628dbc6189c3da4354b5cc6d0c8dc8",
+      "beforeSha256": "c16ae299fae872764d8338b42e3a75644bbd1d32385d48d9aff7bc4318978135",
+      "inverse": [
+        {
+          "start": 139,
+          "count": 1,
+          "before": "    assert.deepEqual(JSON.parse(options.body), { phase: 'product-catalog', photo: 'synthetic' });\n"
+        },
+        {
+          "start": 145,
+          "count": 1,
+          "before": "  const search = () => searchMovementProductPhotos(connection, 'synthetic', new AbortController().signal);\n"
+        }
+      ]
+    },
+    "tests/native-postgres/product-master-page.test.mjs": {
+      "afterSha256": "ccce2d8ab4f3f053247af1922294e906435140ccc5df5984d4cd3fc2d40a8ca5",
+      "beforeSha256": "3feac4dc12406b1835189552f23f9127cc79b04ed7680bc1e12c8d6978449079",
+      "inverse": [
+        {
+          "start": 10,
+          "count": 1,
+          "before": "const product={id:'9007199254740993',productName:'Chair',productCode:'C1',variant:'Blue',revision:'3',imageUrl:'/synthetic.svg',deletedAt:null};\n"
+        },
+        {
+          "start": 14,
+          "count": 1,
+          "before": "test('the master lists products and loads a fresh revision only when editing',async()=>{const b=setup();await b.ready();assert.equal(elements(b.tree,'Table')[0].props.dataSource[0].id,product.id);assert.equal(elements(b.tree,'Modal').length,0);assert.equal(b.calls.some(c=>c[0]==='read'),false);await b.edit();assert.equal(elements(b.tree,'Input')[0].props.value,'Chair');elements(b.tree,'Input')[0].props.onChange({target:{value:'Edited chair'}});footer(b,'Save product').props.onClick();await b.ready();assert.deepEqual(b.calls.find(c=>c[0]==='save'),['save','9',{productCode:'C1',productName:'Edited chair',variant:'Blue'},'product-master']);assert.equal(elements(b.tree,'Modal').length,0);});\n"
+        },
+        {
+          "start": 122,
+          "count": 24,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.mjs": {
+      "afterSha256": "5c8c06e0f7dbd9ba7c6a0913cc2e509211ddf2ef320c871ab8856991729cb872",
+      "beforeSha256": "92391614d4ea5c97760bf86bf947bfcdf6d13eb2e9cbb1fdd11a817d5e5838af",
+      "inverse": [
+        {
+          "start": 69,
+          "count": 4,
+          "before": "      if (Object.keys(input).length !== 2) throw new Error();\n"
+        },
+        {
+          "start": 136,
+          "count": 5,
+          "before": "      const catalog = await readCatalog?.().catch(() => undefined);\n"
+        }
+      ]
+    },
+    "tools/movement-ai-bridge.test.mjs": {
+      "afterSha256": "b281c33a361b0263c2511b199b6ab7b24321792ea5afaa65a486b69650ee4a31",
+      "beforeSha256": "2e48fe44bbf01e7800c857bcd4582b3bebc73b9720e4b8ad02441df2ddadabdc",
+      "inverse": [
+        {
+          "start": 4,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 79,
+          "count": 4,
+          "before": "    const child = spawn(process.execPath, [\"--import\", join(temp, \"fake-drive.mjs\"), \"tools/movement-ai-bridge.mjs\"], { env: { ...bridgeSettings, ...overrides }, stdio: [\"ignore\", \"pipe\", \"pipe\"] });\n"
+        },
+        {
+          "start": 230,
+          "count": 2,
+          "before": "    await writeFile(join(temp, \"movement-product-photos.json\"), JSON.stringify({ version: 1, kind: \"products\", references: products,\n"
+        },
+        {
+          "start": 236,
+          "count": 1,
+          "before": "    const productQuery = { phase: \"product-catalog\", photo: \"https://drive.google.com/thumbnail?id=SyntheticInput&sz=w800\" };\n"
+        },
+        {
+          "start": 240,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 321,
+          "count": 2,
+          "before": ""
+        },
+        {
+          "start": 328,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "tools/movement-ai/postgres.test.cjs": {
+      "afterSha256": "eabcd828bc1845d3253dc014dab4815e0f06083fde97c5f4df7ac94a7a10eb27",
+      "beforeSha256": "504970a0eed7cd1c18b551b2773c027937a7f40d5f69f232ec832961a6b6efea",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 22,
+          "count": 1,
+          "before": "let calls=[], quota=false, mutate=false, replyFailure;\n"
+        },
+        {
+          "start": 28,
+          "count": 8,
+          "before": ""
+        },
+        {
+          "start": 43,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 59,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 142,
+          "count": 5,
+          "before": ""
+        },
+        {
+          "start": 237,
+          "count": 71,
+          "before": ""
+        }
+      ]
+    },
+    "tools/native-postgres/acceptance.sh": {
+      "afterSha256": "3fbbe0b56f9c93a9f814fd810ffd2097db7b9f3301828f2d5fda7037e8083120",
+      "beforeSha256": "d8e2610e5f02eddab0047666689caa7504e7422f15f96abbc4b14b273b583a45",
+      "inverse": [
+        {
+          "start": 227,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    },
+    "tools/order-photo-catalog.mjs": {
+      "afterSha256": "0737e7ffbab54d96f009a20da62888b30608161872c165d200d81697cc451a65",
+      "beforeSha256": "0fefbfa55eb8bc0dd2cecd455ddee14df48b1f6d75d9aaf70229d887e9c25978",
+      "inverse": [
+        {
+          "start": 1,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 67,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 86,
+          "count": 6,
+          "before": "      if (!row.deletedAt && !/^UAT-/i.test(row.productCode) && imageReference(row)) {\n"
+        },
+        {
+          "start": 97,
+          "count": 2,
+          "before": "  return references;\n"
+        },
+        {
+          "start": 118,
+          "count": 4,
+          "before": ""
+        },
+        {
+          "start": 144,
+          "count": 2,
+          "before": "  const references = await (kind === \"products\" ? readProductReferences : readReferences)(fetcher);\n"
+        },
+        {
+          "start": 155,
+          "count": 3,
+          "before": "    await writeFile(draft, JSON.stringify({ version: 1, ...(kind === \"products\" ? { kind } : {}), references, sheets }), { mode: 0o600 });\n"
+        },
+        {
+          "start": 259,
+          "count": 1,
+          "before": "  return async () => {\n"
+        },
+        {
+          "start": 261,
+          "count": 6,
+          "before": "    if ((!current || Date.now() - current.mtimeMs > maxAge) && !refreshing && Date.now() - lastAttempt > retryDelay) {\n"
+        },
+        {
+          "start": 273,
+          "count": 2,
+          "before": "    if (!current) throw Error(\"The photo catalog is warming up.\");\n    if (!cached || current.ino !== cached.inode || current.mtimeMs !== cached.mtime) {\n      cached = { inode: current.ino, mtime: current.mtimeMs, catalog: await loadCatalog(path, kind) };\n    }\n    return cached.catalog;\n"
+        }
+      ]
+    },
+    "tools/product-uat/browser.cjs": {
+      "afterSha256": "2e5c4836d1bcd6e4a42990706a2f300819024abb8751af1439552d5e5b25ff62",
+      "beforeSha256": "fa5b8da744be2d8da5807373caa473f44ae28ce8886dcb18c70ca7afd983b518",
+      "inverse": [
+        {
+          "start": 31,
+          "count": 3,
+          "before": ""
+        },
+        {
+          "start": 35,
+          "count": 13,
+          "before": ""
+        }
+      ]
+    },
+    "tools/product-uat/local.py": {
+      "afterSha256": "439d3ea1f9a07d702ad16e69ec56e6144a53e75ea0aec89be23d1f61c6b0ac3a",
+      "beforeSha256": "90f08def5466920d794ad1af58ef0446f10af6fb04eb65bbaae44bc255dba145",
+      "inverse": [
+        {
+          "start": 125,
+          "count": 1,
+          "before": ""
+        }
+      ]
+    }
+  }
+}

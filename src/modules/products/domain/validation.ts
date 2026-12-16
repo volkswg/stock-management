@@ -1,4 +1,4 @@
-import type { ProductInput } from '../contracts';
+import type { ProductInput, ProductUpdateInput } from '../contracts';
 export class ProductError extends Error {
   constructor(message: string, readonly status=400, readonly code='product_invalid') { super(message); }
 }
@@ -14,6 +14,14 @@ export function productInput(input: unknown): ProductInput {
 export function productId(value: unknown): string {
   if (typeof value!=='string' || !/^[1-9][0-9]{0,18}$/.test(value) || BigInt(value)>BigInt('9223372036854775807')) throw new ProductError('Invalid product identity.');
   return value;
+}
+export function productUpdateInput(input: unknown): ProductUpdateInput {
+  const fields = productInput(input);
+  const values = input as Record<string, unknown>;
+  if (!Object.hasOwn(values, 'excludeFromMovementAI')) return fields;
+  const excluded = values.excludeFromMovementAI;
+  if (typeof excluded !== 'boolean') throw new ProductError('Choose whether to exclude this product from Movement AI suggestions.');
+  return { ...fields, excludeFromMovementAI: excluded };
 }
 export function revision(value: unknown): string {
   if (typeof value!=='string' || !/^(0|[1-9][0-9]{0,18})$/.test(value) || BigInt(value)>BigInt('9223372036854775807')) throw new ProductError('Refresh this record before editing.',428);

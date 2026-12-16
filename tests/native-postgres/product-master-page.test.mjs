@@ -8,11 +8,11 @@ function load(file,{imports={},globals={},source=readFileSync(file,'utf8')}={}){
 const{componentHarness,elements}=load('tests/helpers/component-harness.mjs',{source:readFileSync('tests/helpers/component-harness.mjs','utf8').replace(/^import .*;\n/gm,'').replace('const imports = {','const imports = {\"next/link\":{__esModule:true,default:\"Link\"},'),globals:{readFileSync,dirname,resolve,ts,canonicalPath:path=>path,loadSource:load}});
 const photoHelper={'@/shared/lib/drive-photo-preview':load('src/shared/lib/drive-photo-preview.ts',{globals:{URL}})};
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-const product={id:'9007199254740993',productName:'Chair',productCode:'C1',variant:'Blue',revision:'3',imageUrl:'/synthetic.svg',deletedAt:null};
+const product={id:'9007199254740993',productName:'Chair',productCode:'C1',variant:'Blue',revision:'3',imageUrl:'/synthetic.svg',deletedAt:null,excludeFromMovementAI:false};
 class RequestError extends Error{constructor(message,code,uncertain=false){super(message);this.code=code;this.uncertain=uncertain;}}
 function setup(overrides={}){const calls=[];const api={CatalogueRequestError:RequestError,pendingCatalogueRequest:()=>null,searchCatalogue:async q=>{calls.push(['search',q]);return{products:[structuredClone(product)]};},readCatalogueProduct:async id=>{calls.push(['read',id]);return{product:{...product,revision:'9'}};},updateCatalogueProduct:async(p,input,scope)=>{calls.push(['save',p.revision,structuredClone(input),scope]);return{product:{...p,...input,revision:'10'}};},archiveCatalogueProduct:async()=>{throw Error('Unexpected archive');},retryCatalogueRequest:async()=>{throw Error('Unexpected retry');},...overrides};const h=componentHarness('src/modules/products/ui/ProductMasterPage.tsx',{load:(file,options)=>load(file,{...options,imports:{...options.imports,...photoHelper,'../browser':api,'next/link':{__esModule:true,default:'Link'}}})});h.mount(h.module.ProductMasterPage,{});return{h,calls,get tree(){return h.render();},async ready(){await flush();return this.tree;},async edit(){const table=elements(this.tree,'Table')[0];table.props.columns.find(c=>c.key==='actions').render(null,product).props.onClick();await flush();return this.tree;}};}
 const footer=(b,name)=>{const modal=elements(b.tree,'Modal')[0];const children=modal.props.footer.props.children;const button=(Array.isArray(children)?children:[children]).find(v=>v?.props.children===name);assert.ok(button,name);return button;};
-test('the master lists products and loads a fresh revision only when editing',async()=>{const b=setup();await b.ready();assert.equal(elements(b.tree,'Table')[0].props.dataSource[0].id,product.id);assert.equal(elements(b.tree,'Modal').length,0);assert.equal(b.calls.some(c=>c[0]==='read'),false);await b.edit();assert.equal(elements(b.tree,'Input')[0].props.value,'Chair');elements(b.tree,'Input')[0].props.onChange({target:{value:'Edited chair'}});footer(b,'Save product').props.onClick();await b.ready();assert.deepEqual(b.calls.find(c=>c[0]==='save'),['save','9',{productCode:'C1',productName:'Edited chair',variant:'Blue'},'product-master']);assert.equal(elements(b.tree,'Modal').length,0);});
+test('the master lists products and loads a fresh revision only when editing',async()=>{const b=setup();await b.ready();assert.equal(elements(b.tree,'Table')[0].props.dataSource[0].id,product.id);assert.equal(elements(b.tree,'Modal').length,0);assert.equal(b.calls.some(c=>c[0]==='read'),false);await b.edit();assert.equal(elements(b.tree,'Input')[0].props.value,'Chair');elements(b.tree,'Input')[0].props.onChange({target:{value:'Edited chair'}});footer(b,'Save product').props.onClick();await b.ready();assert.deepEqual(b.calls.find(c=>c[0]==='save'),['save','9',{productCode:'C1',productName:'Edited chair',variant:'Blue',excludeFromMovementAI:false},'product-master']);assert.equal(elements(b.tree,'Modal').length,0);});
 test('Cancel never issues a product mutation',async()=>{const b=setup();await b.ready();await b.edit();elements(b.tree,'Input')[0].props.onChange({target:{value:'Unsaved'}});footer(b,'Cancel').props.onClick();assert.equal(elements(b.tree,'Modal').length,0);assert.equal(b.calls.some(c=>c[0]==='save'),false);});
 test('a completed but uncertain archive remains recoverable even when it is absent from the active list',async()=>{let pending=true,retries=0;const b=setup({pendingCatalogueRequest:()=>pending?{path:'/api/products/'+product.id,method:'DELETE',key:'same-key'}:null,searchCatalogue:async()=>({products:[]}),readCatalogueProduct:async()=>({product:{...product,deletedAt:'2026-11-22T00:00:00Z'}}),retryCatalogueRequest:async scope=>{assert.equal(scope,'product-master');retries++;pending=false;return{product:{...product,deletedAt:'2026-11-22T00:00:00Z'}};}});await b.ready();const review=elements(b.tree,'Button').find(c=>c.props.children==='Review saved change');assert.ok(review);review.props.onClick();await b.ready();assert.equal(elements(b.tree,'Input').length,0);footer(b,'Retry saved request').props.onClick();await b.ready();assert.equal(retries,1);assert.equal(elements(b.tree,'Modal').length,0);});
 test('stale edits require an explicit reload and never adopt the new revision with an old draft',async()=>{let latest=false;const b=setup({updateCatalogueProduct:async()=>{throw new RequestError('Changed','product_revision_conflict');},readCatalogueProduct:async()=>({product:{...product,productName:latest?'Latest':'Chair',revision:latest?'99':'9'}})});await b.ready();await b.edit();footer(b,'Save product').props.onClick();await b.ready();assert.ok(elements(b.tree,'Input').every(i=>i.props.disabled));latest=true;footer(b,'Reload latest values').props.onClick();await b.ready();assert.equal(elements(b.tree,'Input')[0].props.value,'Latest');});
@@ -119,4 +119,28 @@ test('the Product Master list and detail use Drive thumbnails in both the card a
   assert.equal(image.props.src,`https://drive.google.com/thumbnail?id=SYNTHETIC&sz=w${width}&resourcekey=0-Test`);
   assert.equal(image.props.preview.src,'https://drive.google.com/thumbnail?id=SYNTHETIC&sz=w1600&resourcekey=0-Test');
  }
+});
+
+test('the Product Master checkbox loads the saved flag and can re-enable AI suggestions', async () => {
+ const b=setup({readCatalogueProduct:async()=>({product:{...product,revision:'9',excludeFromMovementAI:true}})});
+ await b.ready();
+ await b.edit();
+ const checkbox=elements(b.tree,'Checkbox')[0];
+ assert.equal(checkbox.props.checked,true);
+ assert.match(checkbox.props.children,/Exclude from Movement AI suggestions/);
+ checkbox.props.onChange({target:{checked:false}});
+ footer(b,'Save product').props.onClick();
+ await b.ready();
+ assert.deepEqual(b.calls.find(call=>call[0]==='save'),['save','9',{
+  productCode:'C1',productName:'Chair',variant:'Blue',excludeFromMovementAI:false,
+ },'product-master']);
+});
+
+test('the Product detail shows exclusion while keeping its Find matching movements feature', async () => {
+ const imageUrl='https://drive.google.com/file/d/ProductReference/view';
+ const b=detail(async()=>({product:{...product,imageUrl,excludeFromMovementAI:true}}));
+ await b.ready();
+ const information=elements(b.tree,'Card')[0].props.children.props.children.find(x=>x?.props?.items).props.items;
+ assert.equal(information.find(item=>item.key==='movement-ai').children,'Excluded');
+ assert.equal(elements(b.tree,'ProductLinkedMovements')[0].props.matchProduct.imageUrl,imageUrl);
 });

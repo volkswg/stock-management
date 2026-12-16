@@ -92,6 +92,14 @@ owns the item-specific link endpoint/modal, original item snapshots and quantiti
 `composition/order-products.ts` joins those public surfaces. UAT tools remain
 isolated verification tools; their staging migration is not production installation.
 
+Product Master stores the per-product Movement AI exclusion. Inventory applies
+it to exact photo matches, SQL ranking and validated visual results. The Mac
+bridge filters excluded products while building its photo index and checks that
+index against the current exclusion key before a visual comparison. A stale
+index triggers an eligible SQL shortlist while the bridge refreshes it.
+Release the compatible bridge and apply the additive column migration before
+promoting the app that reads and edits the flag.
+
 The review-only order-receiving stage consumes the separate PR #115 location
 foundation and adds Inventory-owned receipt reconciliation and append-only stock entries. Its narrow PostgreSQL receiving projection
 reads stable order/item/product IDs, saved Delivered quantities and row revisions;

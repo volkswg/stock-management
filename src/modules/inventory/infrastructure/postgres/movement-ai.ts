@@ -5,6 +5,16 @@ import { movementAIMaxCandidates, productMovementPageSize, type MovementAISugges
 import type { ProductPhotoReference } from "../movement-ai-bridge";
 
 type Source = { id: string; photoId: string | null; imageUrl: string; posted: boolean };
+
+export async function readMovementAIExclusionKey(environment: "preview" | "production") {
+  // The bridge hashes the same numerically sorted IDs when building its photo index.
+  const { rows: [result] } = await currentTransaction().query<{ key: string }>(`
+    SELECT encode(sha256(convert_to(coalesce(string_agg(p.id::text, ',' ORDER BY p.id), ''), 'UTF8')), 'hex') AS key
+    FROM stock_operational.products p
+    WHERE p."deletedAt" IS NULL AND p."excludeFromMovementAI"
+      AND starts_with(upper(p."productCode"),'UAT-')=$1`, [environment === "preview"]);
+  return result.key;
+}
 export async function readMovementAIPhoto(masterId: string, itemId: string) {
   const { rows } = await currentTransaction().query<Source>(`
     SELECT m.id,m."productImageMediaId"::text AS "photoId",coalesce(media."sourceUrl",'') AS "imageUrl",
@@ -22,7 +32,8 @@ export async function readMovementSamePhoto(photoId: string): Promise<MovementAI
     SELECT p.id::text,p."productCode",p."productName",coalesce(p.variant,'') AS variant,media."sourceUrl" AS "imageUrl"
     FROM stock_operational.products p
     JOIN stock_operational.media media ON media.id=p."referenceImageMediaId" AND media."deletedAt" IS NULL
-    WHERE p."referenceImageMediaId"=$1::uuid AND p."deletedAt" IS NULL AND NOT starts_with(upper(p."productCode"),'UAT-')
+    WHERE p."referenceImageMediaId"=$1::uuid AND p."deletedAt" IS NULL AND NOT p."excludeFromMovementAI"
+      AND NOT starts_with(upper(p."productCode"),'UAT-')
     ORDER BY p.id LIMIT 3`, [photoId]);
   return rows;
 }
@@ -36,7 +47,7 @@ export async function readMovementPhotoMatches(references: ProductPhotoReference
     JOIN stock_operational.products p ON p.id=ranked."productId" AND p."deletedAt" IS NULL
     JOIN stock_operational.media media ON media.id=p."referenceImageMediaId" AND media."deletedAt" IS NULL
       AND media."sourceUrl"=ranked."imageUrl"
-    WHERE NOT starts_with(upper(p."productCode"),'UAT-')
+    WHERE NOT p."excludeFromMovementAI" AND NOT starts_with(upper(p."productCode"),'UAT-')
     ORDER BY ranked.position LIMIT 3`, [JSON.stringify(ranked)]);
   return rows;
 }
@@ -51,7 +62,7 @@ export async function readMovementAICandidates(clues: Clues, environment: "previ
          WHERE position(term IN lower(concat_ws(' ', p."productCode", p."productName", p.variant)))>0) AS score
       FROM stock_operational.products p
       LEFT JOIN stock_operational.media media ON media.id=p."referenceImageMediaId" AND media."deletedAt" IS NULL
-      WHERE p."deletedAt" IS NULL AND starts_with(upper(p."productCode"),'UAT-')=$4
+      WHERE p."deletedAt" IS NULL AND NOT p."excludeFromMovementAI" AND starts_with(upper(p."productCode"),'UAT-')=$4
         AND (NOT $4 OR starts_with(p."productCode",'UAT-TRANSFER-AI-'))
     ) candidates
     WHERE $4 OR exact OR score>0
