@@ -10,6 +10,7 @@ const movementList=require('../../src/app/api/movements/route.ts');
 const movementRoute=require('../../src/app/api/movements/[id]/route.ts');
 const edit=require('../../src/app/api/movements/[id]/items/[itemId]/route.ts');
 const receiving=require('../../src/app/api/orders/[id]/receiving/route.ts');
+const orders=require('../../src/app/api/orders/route.ts');
 const inventory=require('../../src/app/api/products/[id]/inventory/route.ts');
 const {closePool}=require('../../src/infrastructure/persistence/postgres/database.ts');
 global.fetch=()=>{throw Error('No external providers in transfer acceptance');};
@@ -270,6 +271,60 @@ test('a reasoned reversal is append-only and two concurrent withdrawals cannot o
  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
  assert.deepEqual(await balance(),['2','8']);assert.equal((await stock()).transfers.length,3);
 });
+test('Orders show a linked product’s shop posting until its last shop transfer is reversed',async()=>{
+  const product=(await owner.query(`
+    INSERT INTO stock_operational.products("productName") VALUES ('Synthetic badge product') RETURNING id::text
+  `)).rows[0].id;
+  const otherWarehouse=(await owner.query(`
+    INSERT INTO stock_operational.stock_locations(name,type) VALUES ('Badge warehouse','warehouse') RETURNING id::text
+  `)).rows[0].id;
+  await owner.query(`
+    INSERT INTO stock_operational.orders(id,status) VALUES ('MOVED-BADGE-ORDER-A','complete'),('MOVED-BADGE-ORDER-B','complete');
+    INSERT INTO stock_operational.movements(id,status) VALUES ('MOVED-BADGE-MASTER','delivered');
+  `);
+  await owner.query(`
+    INSERT INTO stock_operational.order_items ("orderId","productCode","productId") VALUES
+      ('MOVED-BADGE-ORDER-A','LINKED-A',$1),('MOVED-BADGE-ORDER-A','UNLINKED',NULL),
+      ('MOVED-BADGE-ORDER-B','LINKED-B',$1);
+    `,[product]);
+  await owner.query(`
+    INSERT INTO stock_operational.movement_details (id,"movementMasterId","productId",quantity,status) VALUES
+      ('MOVED-BADGE-WAREHOUSE','MOVED-BADGE-MASTER',$1,1,'delivered'),
+      ('MOVED-BADGE-SHOP-A','MOVED-BADGE-MASTER',$1,1,'delivered'),
+      ('MOVED-BADGE-SHOP-B','MOVED-BADGE-MASTER',$1,1,'delivered');
+    `,[product]);
+  const url='/api/orders?page=1&query=MOVED-BADGE-ORDER-';
+  const read=async (includeStatus=true)=>{
+    const page=await json(orders.GET(request(url+(includeStatus?'&includeProductLinkStatus=1':''))),200);
+    assert.equal(page.total,2);
+    return page.orders.flatMap(o=>[...o.productImages,...(o.productsWithoutImages??[])]);
+  };
+  const badges=async()=> (await read()).filter(item=>item.movedToShop===true).map(item=>item.productCode).sort();
+  const post=async (item,destination)=>{
+    const r=await owner.query(`
+      INSERT INTO stock_operational.stock_transfer_postings ("movementItemId","productId","fromLocationId","toLocationId",quantity)
+      VALUES ($1,$2,$3,$4,1) RETURNING id::text
+    `,[item,product,home,destination]);
+    return r.rows[0].id;
+  };
+  const reverse=(id)=>owner.query(`
+    INSERT INTO stock_operational.stock_transfer_postings ("movementItemId","productId","fromLocationId","toLocationId",quantity,"reversesId",note)
+    SELECT "movementItemId","productId","toLocationId","fromLocationId",quantity,id,'Synthetic reversal'
+    FROM stock_operational.stock_transfer_postings WHERE id=$1
+  `,[id]);
+  assert.deepEqual(await badges(),[],'Delivered and identified items without postings do not qualify');
+  await post('MOVED-BADGE-WAREHOUSE',otherWarehouse);
+  assert.deepEqual(await badges(),[],'Warehouse destinations do not qualify');
+  const firstShop=await post('MOVED-BADGE-SHOP-A',shop);
+  const secondShop=await post('MOVED-BADGE-SHOP-B',shop);
+  assert.deepEqual(await badges(),['LINKED-A','LINKED-B'],'Orders reflect shared product history');
+  assert.ok((await read(false)).every(item=>!Object.hasOwn(item,'movedToShop')));
+  await reverse(firstShop);
+  assert.deepEqual(await badges(),['LINKED-A','LINKED-B'],'The second valid posting keeps the badge');
+  await reverse(secondShop);
+  assert.deepEqual(await badges(),[]);
+});
+
 test('the ledger is private and runtime cannot overwrite or remove history',async()=>{
  const perms=(await owner.query(`SELECT has_table_privilege('anon','stock_operational.stock_transfer_postings','SELECT') AS anonymous,
  has_table_privilege('authenticated','stock_operational.stock_transfer_postings','SELECT,INSERT,UPDATE,DELETE') AS authenticated,

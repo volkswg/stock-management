@@ -59,7 +59,7 @@ export class PostgresOrderListReader implements OrderListReader {
       const searchRows = await currentTransaction().query<{ id: string; createdBy: string | null; seller: string | null }>(`SELECT o.id,o."createdBy",o.seller FROM stock_operational.orders o WHERE o."deletedAt" IS NULL AND (${candidate})`,[query]);
       matchingIds = searchRows.rows.filter(row => fields.some(field => toStringValue(row[field as keyof typeof row]).toLowerCase().includes(query))).map(row => row.id);
     }
-    const result = await currentTransaction().query<{ total: string; page: string; ids: string[] }>(`
+    const result = await currentTransaction().query<{ total: string; page: string; ids: string[]; hasStockTransfers: boolean }>(`
       WITH filtered AS MATERIALIZED (
         SELECT o.id,o."createdAt" FROM stock_operational.orders o
         WHERE o."deletedAt" IS NULL AND ${text("id")}<>'' AND ${text("status")}=ANY($6::text[])
@@ -69,18 +69,20 @@ export class PostgresOrderListReader implements OrderListReader {
           ${deliveryFilter}
       ), totals AS (SELECT count(*) AS total FROM filtered), paging AS (
         SELECT total,least($1::bigint,greatest(1,(total+$2::bigint-1)/$2::bigint)) AS page FROM totals
-      ) SELECT total::text,page::text,coalesce((SELECT jsonb_agg(p.id ORDER BY p."createdAt" DESC NULLS LAST,p.id COLLATE "C" ASC) FROM (
+      ) SELECT total::text,page::text,
+        CASE WHEN $8::boolean THEN to_regclass('stock_operational.stock_transfer_postings') IS NOT NULL ELSE false END AS "hasStockTransfers",
+        coalesce((SELECT jsonb_agg(p.id ORDER BY p."createdAt" DESC NULLS LAST,p.id COLLATE "C" ASC) FROM (
         SELECT id,"createdAt" FROM filtered ORDER BY "createdAt" DESC NULLS LAST,id COLLATE "C" ASC LIMIT $2 OFFSET ((paging.page-1)*$2)
       ) p),'[]'::jsonb) AS ids FROM paging`,
-      [input.page,input.pageSize,matchingIds,input.status,input.shipmentLink,Object.values(OrderStatus),[OrderStatus.Draft,OrderStatus.WaitingForBillImage,OrderStatus.WaitingForProductImage,OrderStatus.WaitingForTotalPrice]],
+      [input.page,input.pageSize,matchingIds,input.status,input.shipmentLink,Object.values(OrderStatus),[OrderStatus.Draft,OrderStatus.WaitingForBillImage,OrderStatus.WaitingForProductImage,OrderStatus.WaitingForTotalPrice],input.includeProductLinkStatus===true],
     );
-    const { total, page, ids } = result.rows[0];
+    const { total, page, ids, hasStockTransfers } = result.rows[0];
     const keys = ids.map(id => id.trim());
     const [orders, items, links, productLinks] = ids.length ? await Promise.all([
       this.storage.orders.select('t.id=ANY($1::text[])',[ids],"descending"),
       this.storage.orderItems.select(`${trimmedSql('t."orderId"')}=ANY($1::text[])`,[keys]),
       this.storage.shipmentOrders.select(`${trimmedSql('t."orderId"')}=ANY($1::text[])`,[keys]),
-      input.includeProductLinkStatus ? this.readProductLinks(keys) : null,
+      input.includeProductLinkStatus ? this.readProductLinks(keys, hasStockTransfers) : null,
     ]) : [[],[],[],null];
     const images = new Map<string, OrderProductImage[]>();
     const withoutImages = new Map<string, OrderProductImage[]>();
@@ -89,7 +91,11 @@ export class PostgresOrderListReader implements OrderListReader {
       if (!item) continue;
       const index = item.imageUrl ? images : withoutImages;
       const group = index.get(item.orderId) ?? [];
-      group.push(productLinks ? {...item,productLinked:productLinks.has(item.id)} : item);
+      group.push(productLinks ? {
+        ...item,
+        productLinked: productLinks.has(item.id),
+        ...(productLinks.get(item.id) ? { movedToShop: true as const } : {}),
+      } : item);
       index.set(item.orderId, group);
     }
     const shipments = groupShipmentIdsByOrderId(links);
@@ -103,13 +109,19 @@ export class PostgresOrderListReader implements OrderListReader {
     return { orders:visible,total:Number(total),page:Number(page),pageSize:input.pageSize };
   }
 
-  private async readProductLinks(orderIds: string[]): Promise<Set<string>> {
+  private async readProductLinks(orderIds: string[], hasStockTransfers: boolean): Promise<Map<string, boolean>> {
     // Keep existing references to archived products linked, as Order Detail does.
-    const result = await currentTransaction().query<{id: string}>(`
-      SELECT i.id::text AS id FROM stock_operational.order_items i
+    const movedToShop = hasStockTransfers ? `EXISTS (
+      SELECT 1 FROM stock_operational.stock_transfer_postings p
+      JOIN stock_operational.stock_locations l ON l.id=p."toLocationId"
+      WHERE p."productId"=i."productId" AND l.type='shop' AND p."reversesId" IS NULL
+        AND NOT EXISTS (SELECT 1 FROM stock_operational.stock_transfer_postings r WHERE r."reversesId"=p.id)
+    )` : 'false';
+    const result = await currentTransaction().query<{id: string; movedToShop: boolean}>(`
+      SELECT i.id::text AS id, ${movedToShop} AS "movedToShop" FROM stock_operational.order_items i
       WHERE ${trimmedSql('i."orderId"')}=ANY($1::text[])
         AND i."deletedAt" IS NULL AND i."productId" IS NOT NULL`, [orderIds]);
-    return new Set(result.rows.map(row => row.id));
+    return new Map(result.rows.map(row => [row.id, row.movedToShop]));
   }
 }
 

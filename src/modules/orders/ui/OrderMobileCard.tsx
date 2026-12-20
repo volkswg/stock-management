@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Use the same Drive thumbnail endpoint as the order gallery. */
 
-import { DownOutlined, EditOutlined, RightOutlined, ZoomInOutlined } from "@ant-design/icons";
+import { DownOutlined, EditOutlined, EnvironmentOutlined, RightOutlined, ZoomInOutlined } from "@ant-design/icons";
 import { Button, Modal } from "antd";
 import { useId, useState } from "react";
 import { OrderStatus, type OrderListItem, type OrderProductImage } from "@/modules/orders/contracts";
@@ -121,6 +121,7 @@ export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onRel
                 const badge = comparison?.label ?? (quantity === null ? "Not counted" : "Counted");
                 const state = comparison?.state ?? (quantity === null ? "uncounted" : "counted");
                 const linkLabel = item.productLinked === true ? "Product linked" : item.productLinked === false ? "Product not linked" : "Product link unknown";
+                const movedToShop = item.productLinked === true && item.movedToShop === true;
                 const countLabel = comparison ? `, delivered ${quantity} of ${comparison.quoted} quoted`
                   : quantity === null ? "" : `, delivered ${quantity}`;
                 return (
@@ -130,7 +131,7 @@ export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onRel
                     <button
                       type="button"
                       className={styles.productCopy}
-                      aria-label={`${title}, ${badge.toLowerCase()}${countLabel}, ${linkLabel.toLowerCase()}. Edit delivery count`}
+                      aria-label={`${title}, ${badge.toLowerCase()}${countLabel}, ${linkLabel.toLowerCase()}${movedToShop ? ", moved to shop" : ""}. Edit delivery count`}
                       aria-haspopup="dialog"
                       onClick={() => setEditing({ item, title })}
                     >
@@ -138,8 +139,11 @@ export function OrderMobileCard({ order, expanded, onToggle, onCountSaved, onRel
                       <span className={styles.productLinkLine} data-linked={item.productLinked}>
                         <span>{linkLabel}</span><EditOutlined aria-hidden />
                       </span>
-                      <span className={styles.deliveryBadge} data-state={state}>
-                        {badge}
+                      <span className={styles.productBadges}>
+                        <span className={styles.deliveryBadge} data-state={state}>{badge}</span>
+                        {movedToShop && <span className={styles.movedToShopBadge}>
+                          <EnvironmentOutlined aria-hidden /> Moved to shop
+                        </span>}
                       </span>
                     </button>
                   </li>

@@ -1,0 +1,140 @@
+{
+  "edits": {
+    "src/modules/orders/contracts.ts": {
+      "beforeSha256": "f0b57547f10c30b2b37b102035ab6ff5d743b7ccd267e305ebc88c79e39dc926",
+      "afterSha256": "4abc78677b14c0ddfabe2c8cc2016fa0a777499144af7192caf6712ae3968d2b",
+      "inverse": [
+        {
+          "start": 78,
+          "count": 2,
+          "before": ""
+        }
+      ]
+    },
+    "src/modules/orders/infrastructure/postgres/order-list-reader.ts": {
+      "beforeSha256": "bb88a81ca1d0f49e022f7b5f70fda87bcfbfe47b540d731bc3dcbe68b8916eb7",
+      "afterSha256": "b010790d384e374346f916db253b24b35f65e85e69f1a0252a611927ae8f8cdf",
+      "inverse": [
+        {
+          "start": 61,
+          "count": 1,
+          "before": "    const result = await currentTransaction().query<{ total: string; page: string; ids: string[] }>(`\n"
+        },
+        {
+          "start": 71,
+          "count": 3,
+          "before": "      ) SELECT total::text,page::text,coalesce((SELECT jsonb_agg(p.id ORDER BY p.\"createdAt\" DESC NULLS LAST,p.id COLLATE \"C\" ASC) FROM (\n"
+        },
+        {
+          "start": 76,
+          "count": 1,
+          "before": "      [input.page,input.pageSize,matchingIds,input.status,input.shipmentLink,Object.values(OrderStatus),[OrderStatus.Draft,OrderStatus.WaitingForBillImage,OrderStatus.WaitingForProductImage,OrderStatus.WaitingForTotalPrice]],\n"
+        },
+        {
+          "start": 78,
+          "count": 1,
+          "before": "    const { total, page, ids } = result.rows[0];\n"
+        },
+        {
+          "start": 84,
+          "count": 1,
+          "before": "      input.includeProductLinkStatus ? this.readProductLinks(keys) : null,\n"
+        },
+        {
+          "start": 93,
+          "count": 5,
+          "before": "      group.push(productLinks ? {...item,productLinked:productLinks.has(item.id)} : item);\n"
+        },
+        {
+          "start": 111,
+          "count": 1,
+          "before": "  private async readProductLinks(orderIds: string[]): Promise<Set<string>> {\n"
+        },
+        {
+          "start": 113,
+          "count": 8,
+          "before": "    const result = await currentTransaction().query<{id: string}>(`\n      SELECT i.id::text AS id FROM stock_operational.order_items i\n"
+        },
+        {
+          "start": 123,
+          "count": 1,
+          "before": "    return new Set(result.rows.map(row => row.id));\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/OrderMobileCard.tsx": {
+      "beforeSha256": "89b280c894d4bed379f34c76facf1fcc0df4a34e87b6a16aad55c813ef258a1e",
+      "afterSha256": "1e967e8a8356fb6838f6ce77f555cf22589df6bbdff62a1349b2fe03a529b939",
+      "inverse": [
+        {
+          "start": 3,
+          "count": 1,
+          "before": "import { DownOutlined, EditOutlined, RightOutlined, ZoomInOutlined } from \"@ant-design/icons\";\n"
+        },
+        {
+          "start": 123,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 133,
+          "count": 1,
+          "before": "                      aria-label={`${title}, ${badge.toLowerCase()}${countLabel}, ${linkLabel.toLowerCase()}. Edit delivery count`}\n"
+        },
+        {
+          "start": 141,
+          "count": 5,
+          "before": "                      <span className={styles.deliveryBadge} data-state={state}>\n                        {badge}\n"
+        }
+      ]
+    },
+    "src/modules/orders/ui/ordersMobile.module.css": {
+      "beforeSha256": "86e6642fec2988aceaccd4e89517cdf9b10eae9f32189cd3397934333b5a5c3c",
+      "afterSha256": "25135c2d9c41e723402925a83f2046e4e167fb63f0e671e0900e69bcbab2941d",
+      "inverse": [
+        {
+          "start": 287,
+          "count": 2,
+          "before": ".deliveryBadge {\n"
+        },
+        {
+          "start": 499,
+          "count": 18,
+          "before": ".deliveryBadge {\n"
+        }
+      ]
+    },
+    "tools/order-list/responsive-browser.cjs": {
+      "beforeSha256": "ddf6bb1eaa542d8218d4d959ae1794c38ff4932688e4797a84a7bdb592cecfa9",
+      "afterSha256": "1dc5f469b007fa96f1a06bb5d471c759148ecbab2c6d1cf833bc2673a883ed78",
+      "inverse": [
+        {
+          "start": 8,
+          "count": 1,
+          "before": "  { id: String(n * 10 + 1), productCode: \"TOTE-BAG\", productLinked: true, deliveredQuantity: \"2\", imageUrl: \"https://drive.google.com/file/d/ORDERS_DEMO_BAG/view\" },\n"
+        },
+        {
+          "start": 206,
+          "count": 10,
+          "before": ""
+        }
+      ]
+    },
+    "tools/stock-transfers/postgres.test.cjs": {
+      "beforeSha256": "d87a435062527518dea6c51823316b6aaeb4adeca782f421aa74e148bd5f40be",
+      "afterSha256": "2dcc70e888aec8e74143861668b859f2bc7bdefee82673181db789760429c719",
+      "inverse": [
+        {
+          "start": 12,
+          "count": 1,
+          "before": ""
+        },
+        {
+          "start": 273,
+          "count": 54,
+          "before": ""
+        }
+      ]
+    }
+  }
+}
