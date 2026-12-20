@@ -285,7 +285,8 @@
 }
 
 .status,
-.deliveryBadge {
+.deliveryBadge,
+.movedToShopBadge {
   align-self: flex-start;
   width: fit-content;
   padding: 2px 6px;
@@ -496,7 +497,24 @@
   max-height: 80dvh;
 }
 
-.deliveryBadge {
+.productBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 4px;
+}
+
+.movedToShopBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  background: #e5effc;
+  color: #224d80;
+  white-space: nowrap;
+}
+
+.deliveryBadge,
+.movedToShopBadge {
   font-size: 10px;
   line-height: 1.25;
 }

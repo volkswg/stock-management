@@ -6,7 +6,7 @@ const origin = `http://127.0.0.1:${process.env.STOCK_TEST_PORT || 3200}`;
 const at = "2026-11-30T02:42:00Z";
 const sampleNames = ["Lotus Home", "Siam Studio", "Riverwood Goods", "Bamboo House", "Olive Supply", "Mali Workshop"];
 const items = n => [
-  { id: String(n * 10 + 1), productCode: "TOTE-BAG", productLinked: true, deliveredQuantity: "2", imageUrl: "https://drive.google.com/file/d/ORDERS_DEMO_BAG/view" },
+  { id: String(n * 10 + 1), productCode: "TOTE-BAG", productLinked: true, movedToShop: true, deliveredQuantity: "2", imageUrl: "https://drive.google.com/file/d/ORDERS_DEMO_BAG/view" },
   { id: String(n * 10 + 2), productCode: "CERAMIC-VASE", productLinked: false, deliveredQuantity: "", imageUrl: "https://drive.google.com/file/d/ORDERS_DEMO_VASE/view" },
   { id: String(n * 10 + 3), productCode: "LINEN-NAPKIN", productLinked: true, deliveredQuantity: "4", imageUrl: "" },
   { id: String(n * 10 + 4), productCode: "TEA-CUP", productLinked: false, deliveredQuantity: "6", imageUrl: "" },
@@ -204,6 +204,16 @@ async function verify(browser, width) {
       [/TEA-CUP, extra/, "Product not linked"],
       [/ORGANIZER, counted/, "Product link unknown"],
     ]) await products.getByRole("button", { name }).getByText(status, { exact: true }).waitFor();
+    const movedBadge = products.getByRole("button", { name: /TOTE-BAG, short.*moved to shop/i })
+      .getByText("Moved to shop", { exact: true });
+    await movedBadge.waitFor();
+    assert.equal(await products.getByText("Moved to shop", { exact: true }).count(), 1);
+    const badgeBounds = await movedBadge.evaluate(badge => {
+      const pill = badge.getBoundingClientRect();
+      const tile = badge.closest("li").getBoundingClientRect();
+      return { pillLeft: pill.left, pillRight: pill.right, tileLeft: tile.left, tileRight: tile.right };
+    });
+    assert.ok(badgeBounds.pillLeft >= badgeBounds.tileLeft && badgeBounds.pillRight <= badgeBounds.tileRight);
     assert.doesNotMatch(await products.innerText(), /Delivered (?:\d|—)/i);
     const bagPhoto = products.getByRole("button", { name:"Preview photo for TOTE-BAG",exact:true });
     await bagPhoto.locator("img").evaluate(img => img.decode());
