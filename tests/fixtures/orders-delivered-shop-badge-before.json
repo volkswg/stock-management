@@ -1,0 +1,77 @@
+{
+  "edits": {
+    "src/modules/orders/contracts.ts": {
+      "beforeSha256": "4abc78677b14c0ddfabe2c8cc2016fa0a777499144af7192caf6712ae3968d2b",
+      "afterSha256": "3026436f16c9d3ce3b80cf88fb38852d4cde817560bb4e7a1a119bddccf02033",
+      "inverse": [
+        {
+          "start": 78,
+          "count": 1,
+          "before": "  /** Present when the linked product has an unreversed posted transfer to a shop. */\n"
+        }
+      ]
+    },
+    "src/modules/orders/infrastructure/postgres/order-list-reader.ts": {
+      "beforeSha256": "b010790d384e374346f916db253b24b35f65e85e69f1a0252a611927ae8f8cdf",
+      "afterSha256": "3480c412639db33ff1bcbe87e6f9e46473e6c042ade89a0e57a5a8cd092e1120",
+      "inverse": [
+        {
+          "start": 61,
+          "count": 1,
+          "before": "    const result = await currentTransaction().query<{ total: string; page: string; ids: string[]; hasStockTransfers: boolean }>(`\n"
+        },
+        {
+          "start": 72,
+          "count": 4,
+          "before": "        CASE WHEN $8::boolean THEN to_regclass('stock_operational.stock_transfer_postings') IS NOT NULL ELSE false END AS \"hasStockTransfers\",\n"
+        },
+        {
+          "start": 81,
+          "count": 1,
+          "before": "    const { total, page, ids, hasStockTransfers } = result.rows[0];\n"
+        },
+        {
+          "start": 87,
+          "count": 1,
+          "before": "      input.includeProductLinkStatus ? this.readProductLinks(keys, hasStockTransfers) : null,\n"
+        },
+        {
+          "start": 114,
+          "count": 1,
+          "before": "  private async readProductLinks(orderIds: string[], hasStockTransfers: boolean): Promise<Map<string, boolean>> {\n"
+        },
+        {
+          "start": 116,
+          "count": 6,
+          "before": "    const movedToShop = hasStockTransfers ? `EXISTS (\n      SELECT 1 FROM stock_operational.stock_transfer_postings p\n      JOIN stock_operational.stock_locations l ON l.id=p.\"toLocationId\"\n      WHERE p.\"productId\"=i.\"productId\" AND l.type='shop' AND p.\"reversesId\" IS NULL\n        AND NOT EXISTS (SELECT 1 FROM stock_operational.stock_transfer_postings r WHERE r.\"reversesId\"=p.id)\n"
+        }
+      ]
+    },
+    "tools/stock-transfers/postgres.test.cjs": {
+      "beforeSha256": "2dcc70e888aec8e74143861668b859f2bc7bdefee82673181db789760429c719",
+      "afterSha256": "38cb2a961e362c394ce0bbe8095fa05c6ee137287261d4fd1885528746ff4cee",
+      "inverse": [
+        {
+          "start": 273,
+          "count": 1,
+          "before": "test('Orders show a linked product’s shop posting until its last shop transfer is reversed',async()=>{\n"
+        },
+        {
+          "start": 290,
+          "count": 8,
+          "before": "    INSERT INTO stock_operational.movement_details (id,\"movementMasterId\",\"productId\",quantity,status) VALUES\n      ('MOVED-BADGE-WAREHOUSE','MOVED-BADGE-MASTER',$1,1,'delivered'),\n      ('MOVED-BADGE-SHOP-A','MOVED-BADGE-MASTER',$1,1,'delivered'),\n      ('MOVED-BADGE-SHOP-B','MOVED-BADGE-MASTER',$1,1,'delivered');\n    `,[product]);\n"
+        },
+        {
+          "start": 305,
+          "count": 8,
+          "before": "  const post=async (item,destination)=>{\n    const r=await owner.query(`\n      INSERT INTO stock_operational.stock_transfer_postings (\"movementItemId\",\"productId\",\"fromLocationId\",\"toLocationId\",quantity)\n      VALUES ($1,$2,$3,$4,1) RETURNING id::text\n    `,[item,product,home,destination]);\n    return r.rows[0].id;\n  };\n  const reverse=(id)=>owner.query(`\n    INSERT INTO stock_operational.stock_transfer_postings (\"movementItemId\",\"productId\",\"fromLocationId\",\"toLocationId\",quantity,\"reversesId\",note)\n    SELECT \"movementItemId\",\"productId\",\"toLocationId\",\"fromLocationId\",quantity,id,'Synthetic reversal'\n    FROM stock_operational.stock_transfer_postings WHERE id=$1\n  `,[id]);\n  assert.deepEqual(await badges(),[],'Delivered and identified items without postings do not qualify');\n  await post('MOVED-BADGE-WAREHOUSE',otherWarehouse);\n  assert.deepEqual(await badges(),[],'Warehouse destinations do not qualify');\n  const firstShop=await post('MOVED-BADGE-SHOP-A',shop);\n  const secondShop=await post('MOVED-BADGE-SHOP-B',shop);\n  assert.deepEqual(await badges(),['LINKED-A','LINKED-B'],'Orders reflect shared product history');\n"
+        },
+        {
+          "start": 314,
+          "count": 14,
+          "before": "  await reverse(firstShop);\n  assert.deepEqual(await badges(),['LINKED-A','LINKED-B'],'The second valid posting keeps the badge');\n  await reverse(secondShop);\n"
+        }
+      ]
+    }
+  }
+}

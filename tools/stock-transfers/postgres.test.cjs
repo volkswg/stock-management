@@ -271,7 +271,7 @@ test('a reasoned reversal is append-only and two concurrent withdrawals cannot o
  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
  assert.deepEqual(await balance(),['2','8']);assert.equal((await stock()).transfers.length,3);
 });
-test('Orders show a linked product’s shop posting until its last shop transfer is reversed',async()=>{
+test('Orders show a linked product’s delivered shop movement without any stock posting',async()=>{
   const product=(await owner.query(`
     INSERT INTO stock_operational.products("productName") VALUES ('Synthetic badge product') RETURNING id::text
   `)).rows[0].id;
@@ -288,11 +288,14 @@ test('Orders show a linked product’s shop posting until its last shop transfer
       ('MOVED-BADGE-ORDER-B','LINKED-B',$1);
     `,[product]);
   await owner.query(`
-    INSERT INTO stock_operational.movement_details (id,"movementMasterId","productId",quantity,status) VALUES
-      ('MOVED-BADGE-WAREHOUSE','MOVED-BADGE-MASTER',$1,1,'delivered'),
-      ('MOVED-BADGE-SHOP-A','MOVED-BADGE-MASTER',$1,1,'delivered'),
-      ('MOVED-BADGE-SHOP-B','MOVED-BADGE-MASTER',$1,1,'delivered');
-    `,[product]);
+    INSERT INTO stock_operational.movement_details
+      (id,"movementMasterId","productId","fromLocationId","toLocationId",quantity,status,"deletedAt") VALUES
+      ('MOVED-BADGE-WAREHOUSE','MOVED-BADGE-MASTER',$1,$2,$3,1,'delivered',NULL),
+      ('MOVED-BADGE-SHOP-DRAFT','MOVED-BADGE-MASTER',$1,$2,$4,1,'created',NULL),
+      ('MOVED-BADGE-SHOP-UNLINKED','MOVED-BADGE-MASTER',NULL,$2,$4,1,'delivered',NULL),
+      ('MOVED-BADGE-SHOP-DELETED','MOVED-BADGE-MASTER',$1,$2,$4,1,'delivered',now()),
+      ('MOVED-BADGE-NO-DESTINATION','MOVED-BADGE-MASTER',$1,NULL,NULL,1,'delivered',NULL);
+  `,[product,home,otherWarehouse,shop]);
   const url='/api/orders?page=1&query=MOVED-BADGE-ORDER-';
   const read=async (includeStatus=true)=>{
     const page=await json(orders.GET(request(url+(includeStatus?'&includeProductLinkStatus=1':''))),200);
@@ -300,28 +303,29 @@ test('Orders show a linked product’s shop posting until its last shop transfer
     return page.orders.flatMap(o=>[...o.productImages,...(o.productsWithoutImages??[])]);
   };
   const badges=async()=> (await read()).filter(item=>item.movedToShop===true).map(item=>item.productCode).sort();
-  const post=async (item,destination)=>{
-    const r=await owner.query(`
-      INSERT INTO stock_operational.stock_transfer_postings ("movementItemId","productId","fromLocationId","toLocationId",quantity)
-      VALUES ($1,$2,$3,$4,1) RETURNING id::text
-    `,[item,product,home,destination]);
-    return r.rows[0].id;
-  };
-  const reverse=(id)=>owner.query(`
-    INSERT INTO stock_operational.stock_transfer_postings ("movementItemId","productId","fromLocationId","toLocationId",quantity,"reversesId",note)
-    SELECT "movementItemId","productId","toLocationId","fromLocationId",quantity,id,'Synthetic reversal'
-    FROM stock_operational.stock_transfer_postings WHERE id=$1
-  `,[id]);
-  assert.deepEqual(await badges(),[],'Delivered and identified items without postings do not qualify');
-  await post('MOVED-BADGE-WAREHOUSE',otherWarehouse);
-  assert.deepEqual(await badges(),[],'Warehouse destinations do not qualify');
-  const firstShop=await post('MOVED-BADGE-SHOP-A',shop);
-  const secondShop=await post('MOVED-BADGE-SHOP-B',shop);
-  assert.deepEqual(await badges(),['LINKED-A','LINKED-B'],'Orders reflect shared product history');
+  assert.deepEqual(await badges(),[],'A delivered parent, warehouse, missing destination and deleted or unlinked items do not qualify');
+  await owner.query(`
+    UPDATE stock_operational.movement_details SET status='delivered' WHERE id='MOVED-BADGE-SHOP-DRAFT';
+  `);
+  assert.equal(await scalar(`
+    SELECT count(*)::int AS v FROM stock_operational.stock_transfer_postings WHERE "movementItemId"='MOVED-BADGE-SHOP-DRAFT'
+  `),0);
+  assert.deepEqual(await badges(),['LINKED-A','LINKED-B'],'Both orders reflect the same delivered product');
   assert.ok((await read(false)).every(item=>!Object.hasOwn(item,'movedToShop')));
-  await reverse(firstShop);
-  assert.deepEqual(await badges(),['LINKED-A','LINKED-B'],'The second valid posting keeps the badge');
-  await reverse(secondShop);
+  await owner.query(`
+    WITH posting AS (
+      INSERT INTO stock_operational.stock_transfer_postings
+        ("movementItemId","productId","fromLocationId","toLocationId",quantity)
+      VALUES ('MOVED-BADGE-SHOP-DRAFT',$1,$2,$3,1) RETURNING *
+    ) INSERT INTO stock_operational.stock_transfer_postings
+      ("movementItemId","productId","fromLocationId","toLocationId",quantity,"reversesId",note)
+    SELECT "movementItemId","productId","toLocationId","fromLocationId",quantity,id,'Synthetic reversal' FROM posting;
+  `,[product,home,shop]);
+  assert.deepEqual(await badges(),['LINKED-A','LINKED-B'],'Stock reversal does not change the recorded delivery');
+  await owner.query(`UPDATE stock_operational.movement_details SET "productId"=NULL WHERE id='MOVED-BADGE-SHOP-DRAFT';`);
+  assert.deepEqual(await badges(),[],'Unlinking the delivered item clears the badge');
+  await owner.query(`UPDATE stock_operational.movement_details SET "productId"=$1 WHERE id='MOVED-BADGE-SHOP-DRAFT';`,[product]);
+  await owner.query(`UPDATE stock_operational.movements SET "deletedAt"=now() WHERE id='MOVED-BADGE-MASTER';`);
   assert.deepEqual(await badges(),[]);
 });
 
