@@ -49,7 +49,7 @@
     },
     "tools/stock-transfers/postgres.test.cjs": {
       "beforeSha256": "2dcc70e888aec8e74143861668b859f2bc7bdefee82673181db789760429c719",
-      "afterSha256": "38cb2a961e362c394ce0bbe8095fa05c6ee137287261d4fd1885528746ff4cee",
+      "afterSha256": "fba7aa99f4d496da3919faaf0206315e076a32b999e0140b479e68b5d3b43336",
       "inverse": [
         {
           "start": 273,
@@ -57,17 +57,22 @@
           "before": "test('Orders show a linked product’s shop posting until its last shop transfer is reversed',async()=>{\n"
         },
         {
-          "start": 290,
+          "start": 276,
+          "count": 0,
+          "before": "  `)).rows[0].id;\n  const otherWarehouse=(await owner.query(`\n    INSERT INTO stock_operational.stock_locations(name,type) VALUES ('Badge warehouse','warehouse') RETURNING id::text\n"
+        },
+        {
+          "start": 287,
           "count": 8,
           "before": "    INSERT INTO stock_operational.movement_details (id,\"movementMasterId\",\"productId\",quantity,status) VALUES\n      ('MOVED-BADGE-WAREHOUSE','MOVED-BADGE-MASTER',$1,1,'delivered'),\n      ('MOVED-BADGE-SHOP-A','MOVED-BADGE-MASTER',$1,1,'delivered'),\n      ('MOVED-BADGE-SHOP-B','MOVED-BADGE-MASTER',$1,1,'delivered');\n    `,[product]);\n"
         },
         {
-          "start": 305,
+          "start": 302,
           "count": 8,
           "before": "  const post=async (item,destination)=>{\n    const r=await owner.query(`\n      INSERT INTO stock_operational.stock_transfer_postings (\"movementItemId\",\"productId\",\"fromLocationId\",\"toLocationId\",quantity)\n      VALUES ($1,$2,$3,$4,1) RETURNING id::text\n    `,[item,product,home,destination]);\n    return r.rows[0].id;\n  };\n  const reverse=(id)=>owner.query(`\n    INSERT INTO stock_operational.stock_transfer_postings (\"movementItemId\",\"productId\",\"fromLocationId\",\"toLocationId\",quantity,\"reversesId\",note)\n    SELECT \"movementItemId\",\"productId\",\"toLocationId\",\"fromLocationId\",quantity,id,'Synthetic reversal'\n    FROM stock_operational.stock_transfer_postings WHERE id=$1\n  `,[id]);\n  assert.deepEqual(await badges(),[],'Delivered and identified items without postings do not qualify');\n  await post('MOVED-BADGE-WAREHOUSE',otherWarehouse);\n  assert.deepEqual(await badges(),[],'Warehouse destinations do not qualify');\n  const firstShop=await post('MOVED-BADGE-SHOP-A',shop);\n  const secondShop=await post('MOVED-BADGE-SHOP-B',shop);\n  assert.deepEqual(await badges(),['LINKED-A','LINKED-B'],'Orders reflect shared product history');\n"
         },
         {
-          "start": 314,
+          "start": 311,
           "count": 14,
           "before": "  await reverse(firstShop);\n  assert.deepEqual(await badges(),['LINKED-A','LINKED-B'],'The second valid posting keeps the badge');\n  await reverse(secondShop);\n"
         }

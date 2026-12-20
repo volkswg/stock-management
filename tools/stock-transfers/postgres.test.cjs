@@ -275,9 +275,6 @@ test('Orders show a linked product’s delivered shop movement without any stock
   const product=(await owner.query(`
     INSERT INTO stock_operational.products("productName") VALUES ('Synthetic badge product') RETURNING id::text
   `)).rows[0].id;
-  const otherWarehouse=(await owner.query(`
-    INSERT INTO stock_operational.stock_locations(name,type) VALUES ('Badge warehouse','warehouse') RETURNING id::text
-  `)).rows[0].id;
   await owner.query(`
     INSERT INTO stock_operational.orders(id,status) VALUES ('MOVED-BADGE-ORDER-A','complete'),('MOVED-BADGE-ORDER-B','complete');
     INSERT INTO stock_operational.movements(id,status) VALUES ('MOVED-BADGE-MASTER','delivered');
@@ -289,13 +286,13 @@ test('Orders show a linked product’s delivered shop movement without any stock
     `,[product]);
   await owner.query(`
     INSERT INTO stock_operational.movement_details
-      (id,"movementMasterId","productId","fromLocationId","toLocationId",quantity,status,"deletedAt") VALUES
-      ('MOVED-BADGE-WAREHOUSE','MOVED-BADGE-MASTER',$1,$2,$3,1,'delivered',NULL),
-      ('MOVED-BADGE-SHOP-DRAFT','MOVED-BADGE-MASTER',$1,$2,$4,1,'created',NULL),
-      ('MOVED-BADGE-SHOP-UNLINKED','MOVED-BADGE-MASTER',NULL,$2,$4,1,'delivered',NULL),
-      ('MOVED-BADGE-SHOP-DELETED','MOVED-BADGE-MASTER',$1,$2,$4,1,'delivered',now()),
-      ('MOVED-BADGE-NO-DESTINATION','MOVED-BADGE-MASTER',$1,NULL,NULL,1,'delivered',NULL);
-  `,[product,home,otherWarehouse,shop]);
+      (id,"movementMasterId","productId","shopId","fromLocationId","toLocationId","toLocation",quantity,status,"deletedAt") VALUES
+      ('MOVED-BADGE-SHOP-DRAFT','MOVED-BADGE-MASTER',$1,'UAT-TRANSFER-SHOP',$2,$3,'UAT Transfer Shop',1,'created',NULL),
+      ('MOVED-BADGE-SHOP-UNLINKED','MOVED-BADGE-MASTER',NULL,'UAT-TRANSFER-SHOP',$2,$3,'UAT Transfer Shop',1,'delivered',NULL),
+      ('MOVED-BADGE-SHOP-DELETED','MOVED-BADGE-MASTER',$1,'UAT-TRANSFER-SHOP',$2,$3,'UAT Transfer Shop',1,'delivered',now()),
+      ('MOVED-BADGE-LEGACY-WAREHOUSE','MOVED-BADGE-MASTER',$1,NULL,NULL,NULL,'Home',1,'delivered',NULL),
+      ('MOVED-BADGE-NO-DESTINATION','MOVED-BADGE-MASTER',$1,NULL,NULL,NULL,NULL,1,'delivered',NULL);
+  `,[product,home,shop]);
   const url='/api/orders?page=1&query=MOVED-BADGE-ORDER-';
   const read=async (includeStatus=true)=>{
     const page=await json(orders.GET(request(url+(includeStatus?'&includeProductLinkStatus=1':''))),200);
@@ -303,7 +300,7 @@ test('Orders show a linked product’s delivered shop movement without any stock
     return page.orders.flatMap(o=>[...o.productImages,...(o.productsWithoutImages??[])]);
   };
   const badges=async()=> (await read()).filter(item=>item.movedToShop===true).map(item=>item.productCode).sort();
-  assert.deepEqual(await badges(),[],'A delivered parent, warehouse, missing destination and deleted or unlinked items do not qualify');
+  assert.deepEqual(await badges(),[],'A delivered parent, a legacy warehouse label and missing, deleted or unlinked destinations do not qualify');
   await owner.query(`
     UPDATE stock_operational.movement_details SET status='delivered' WHERE id='MOVED-BADGE-SHOP-DRAFT';
   `);
