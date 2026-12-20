@@ -76,7 +76,7 @@ export type OrderProductImage = {
   createdAt: string;
   /** Only on paged Orders that request Product Master link status. */
   productLinked?: boolean;
-  /** Present when the linked product has an unreversed posted transfer to a shop. */
+  /** Present when the linked product has a delivered movement item to a shop. */
   movedToShop?: true;
 };
 
