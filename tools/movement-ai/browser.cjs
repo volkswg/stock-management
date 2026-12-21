@@ -21,6 +21,7 @@ async function verify(browser, width) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 600, hasTouch: width < 600, serviceWorkers: 'block' });
   const blocked = [], errors = [];
   let calls = 0;
+  let heldCataloguePage;
   await context.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url()), method = req.method();
     if (url.origin !== base) return route.abort();
@@ -42,7 +43,14 @@ async function verify(browser, width) {
       if (local) {
         if (url.pathname === detail) return route.fulfill({ json: { records: [sample], packing: { [item]: null } } });
         if (url.pathname === '/api/movements') return route.fulfill({ json: { records: [] } });
-        if (url.pathname === '/api/products') return route.fulfill({ json: { products: [synthetic] } });
+        if (url.pathname === '/api/products') {
+          const held=heldCataloguePage;
+          if (held && url.searchParams.get('q')===held.query) {
+            await held.pending;
+            return route.fulfill(held.response);
+          }
+          return route.fulfill({ json: { products: [synthetic], nextCursor: null } });
+        }
         if (url.pathname === api) return route.fulfill({ json: { enabled: true } });
         if (url.pathname === stock) return route.fulfill({ json: { review: { revision: '1', productId: null, last: null } } });
       } else if (![detail,'/api/movements','/api/products',api,stock].includes(url.pathname)) {
@@ -94,10 +102,37 @@ async function verify(browser, width) {
     await suggest.click();
     await dialog.getByText('The AI engine timed out while comparing the product photos.').waitFor();
     assert.equal(await picker.isEnabled(),true);
+    const menu=page.locator('.ant-select-dropdown:visible');
+    if(local) {
+      const pendingSearch=async(query,response)=>{
+        let release;
+        const pending=new Promise(resolve=>{release=resolve;});
+        heldCataloguePage={query,response,pending};
+        const request=page.waitForRequest(req=>new URL(req.url()).pathname==='/api/products' &&
+          new URL(req.url()).searchParams.get('q')===query);
+        try {
+          await picker.fill(query);
+          await request;
+          await menu.getByText('Searching products…',{exact:true}).waitFor();
+          assert.equal(await menu.getByText(/No data|No products found/).count(),0);
+        } finally {
+          heldCataloguePage=undefined;
+          release();
+        }
+      };
+      await pendingSearch('Slow Folding',{json:{products:[synthetic],nextCursor:null}});
+      await page.getByRole('option',{name:/Folding chair.*Red/}).waitFor();
+      await pendingSearch('Missing chair',{json:{products:[],nextCursor:null}});
+      await menu.getByText('No products found',{exact:true}).waitFor();
+      await pendingSearch('Failed chair',{status:503,json:{error:'Catalogue temporarily unavailable'}});
+      await menu.getByText('Catalogue temporarily unavailable',{exact:true}).waitFor();
+      assert.equal(await menu.getByText('No products found',{exact:true}).count(),0);
+      await menu.getByRole('button',{name:'Retry products',exact:true}).click();
+      await page.getByRole('option',{name:/Folding chair.*Red/}).waitFor();
+    }
     await picker.fill('Folding');
     const option=page.getByRole('option',{name:/Folding chair.*Red/});
     await option.click({trial:true});
-    const menu=page.locator('.ant-select-dropdown:visible');
     const menuBox=await menu.boundingBox();
     assert.ok(menuBox.width>=Math.min(280,width-64)&&menuBox.x>=0&&menuBox.x+menuBox.width<=width,`Results fit at ${width}px: ${JSON.stringify(menuBox)}`);
     await option.click();
@@ -105,7 +140,7 @@ async function verify(browser, width) {
     assert.equal(calls,4);
     assert.deepEqual(errors,[]);
     assert.deepEqual(blocked,[],'No record changes or provider calls');
-    console.log(`PASS ${width}px: inline picker, comparison, manual search and AI error handling`);
+    console.log(`PASS ${width}px: inline picker, comparison, manual search${local?' loading, empty and retry states':''} and AI error handling`);
   } finally { await context.close(); }
 }
 
