@@ -2,7 +2,7 @@
 
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {PictureOutlined} from '@ant-design/icons';
-import {Alert,Button,Image,Input,Modal,Popconfirm,Select,Space,Tag,Typography} from 'antd';
+import {Alert,Button,Image,Input,Modal,Popconfirm,Select,Space,Spin,Tag,Typography} from 'antd';
 import {searchCataloguePage} from '@/modules/products/browser';
 import type {Product} from '@/modules/products/contracts';
 import type {MovementAIResult} from '../movement-ai-contracts';
@@ -82,11 +82,11 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
   function changeSearch(value:string) {
     if(value===query)return;
     search.current?.controller.abort();
-    setOptions([]);setSearchError('');setSearchBusy(false);setQuery(value);
+    setOptions([]);setSearchError('');setSearchBusy(true);setQuery(value);
   }
 
   function openReview() {
-    setQuery('');setOptions([]);setSearchError('');setSearchBusy(false);
+    setQuery('');setOptions([]);setSearchError('');setSearchBusy(identifying);
     setOpen(true);void load();
   }
 
@@ -151,6 +151,11 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
   const enough=validQty&&review?.available!==null&&review?.available!==undefined&&BigInt(review.available)>=BigInt(review.quantity);
   const canPost=!disabled&&!busy&&!!review?.delivered&&review.eligibleRoute&&!!review.productId&&enough;
   const pickerOptions=[...(aiResult?.suggestions??[]),...options.filter(product=>!aiResult?.suggestions.some(match=>match.id===product.id))];
+  const searchFailure=searchError?<div className={styles.searchFailure}>
+    <Typography.Text type="danger" role="status">{searchError}</Typography.Text>
+    <Button size="small" onMouseDown={event=>event.preventDefault()}
+      onClick={()=>{if(search.current)void loadProducts(search.current,true);}}>Retry products</Button>
+  </div>:null;
   const selected=choice;
   const expandedCompare=identifying&&!pending&&!!review&&!!selected;
   const buttonLabel=identifying?(linkedLabel?'Change product':'Identify product'):'Stock transfer';
@@ -170,6 +175,8 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
                 showSearch={{filterOption:false,onSearch:changeSearch}} value={choice?.id}
                 labelRender={({label})=>choice?productLabel(choice):label}
                 loading={searchBusy}
+                notFoundContent={searchBusy?<Space role="status"><Spin size="small"/>Searching products…</Space>:
+                  searchFailure??'No products found'}
                 onPopupScroll={({currentTarget})=>{
                   const {scrollHeight,scrollTop,clientHeight}=currentTarget;
                   if(search.current?.loaded&&scrollHeight-scrollTop-clientHeight<=48)void loadProducts(search.current);
@@ -177,11 +184,7 @@ export function MovementStockTransfer({master,item,disabled,onChanged,purpose,re
                 disabled={busy||disabled} placeholder="Search products"
                 virtual={false} listHeight={240} popupMatchSelectWidth={false}
                 classNames={{popup:{root:styles.pickerPopup}}}
-                popupRender={menu=><>{menu}{searchError?<div className={styles.searchFailure}>
-                  <Typography.Text type="danger" role="status">{searchError}</Typography.Text>
-                  <Button size="small" onMouseDown={event=>event.preventDefault()}
-                    onClick={()=>{if(search.current)void loadProducts(search.current,true);}}>Retry products</Button>
-                </div>:null}</>}
+                popupRender={menu=><>{menu}{pickerOptions.length>0?searchFailure:null}</>}
                 options={pickerOptions.map(product=>({value:product.id,label:productLabel(product),photo:drivePhotoPreview(product.imageUrl,96).preview}))}
                 optionRender={({data})=><span className={styles.option}>
                   <ProductOptionPhoto key={data.photo} source={data.photo}/>
